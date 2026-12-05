@@ -1,10 +1,25 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
+import { Check, ChevronRight, Copy } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
+import { useBreadcrumbs } from '../components/Layout'
 import { FormShell } from '../components/forms'
 import { useSubmit } from '../lib/useSubmit'
 import { LeaseTerms } from '../components/LeaseTerms'
-import { Amount, Button, Field, Notice, Panel, StatusBadge } from '../components/ui'
+import { Amount, Button, Field, Notice, Panel, StatusBadge } from '../components/app-ui'
 import { ApiError, api } from '../lib/api'
 import { formatCzk, formatDate, formatMonth, parseCzk, todayIso } from '../lib/format'
 import type { Balance, Lease, MonthStatus } from '../lib/types'
@@ -25,6 +40,7 @@ export function LeaseDetail() {
     (location.state as { message?: string } | null)?.message ?? '',
   )
   const navigate = useNavigate()
+  useBreadcrumbs([{ label: 'Smlouvy', to: '/smlouvy' }, { label: lease?.unit_label ?? 'Detail smlouvy' }])
 
   // A message passed by the previous page is shown once, not again after a reload.
   useEffect(() => {
@@ -73,16 +89,9 @@ export function LeaseDetail() {
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Drobečková navigace" className="text-muted-foreground">
-        <Link to="/smlouvy" className="hover:underline">
-          Smlouvy
-        </Link>{' '}
-        / <span className="text-foreground">{lease.unit_label}</span>
-      </nav>
-
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{lease.unit_label}</h1>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-[2rem]">{lease.unit_label}</h1>
           <p className="text-muted-foreground">
             {lease.tenant_names}
             {lease.address && ` · ${lease.address}`}
@@ -185,52 +194,60 @@ export function LeaseDetail() {
 
 function History({ balance }: { balance: Balance }) {
   return (
-    <div className="mt-4 overflow-x-auto">
-      <table className="w-full border-collapse text-left">
-        <thead>
-          <tr className="bg-background text-sm text-muted-foreground">
-            <th className="px-3 py-2 font-medium">Období</th>
-            <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Předepsáno</th>
-            <th className="px-3 py-2 text-right font-medium">Uhrazeno</th>
-            <th className="hidden px-3 py-2 font-medium sm:table-cell">Stav</th>
-          </tr>
-        </thead>
-        <tbody>
+    <div className="mt-4 overflow-hidden rounded-lg ring-1 ring-border">
+      <Table>
+        <TableHeader className="bg-muted/60">
+          <TableRow>
+            <TableHead className="pl-3">Období</TableHead>
+            <TableHead className="hidden text-right sm:table-cell">Předepsáno</TableHead>
+            <TableHead className="text-right">Uhrazeno</TableHead>
+            <TableHead className="hidden pr-3 sm:table-cell">Stav</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {balance.history.map((row) => (
-            <tr key={row.period} className="border-t border-border align-top">
-              <td className="px-3 py-3">
-                <details>
-                  <summary className="cursor-pointer whitespace-nowrap">{formatMonth(row.period)}</summary>
-                  <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-                    {row.items.map((item) => (
-                      <li key={item.id} className="flex justify-between gap-4">
-                        <span>{item.label}</span>
-                        <Amount value={item.amount} />
-                      </li>
-                    ))}
-                    <li>Splatnost {formatDate(row.due_date)}</li>
-                  </ul>
-                </details>
-                <div className="mt-2 sm:hidden">
+            <TableRow key={row.period} className="align-top hover:bg-transparent">
+              <TableCell className="py-3 pl-3 whitespace-normal">
+                <Collapsible>
+                  <CollapsibleTrigger className="group flex items-center gap-1 font-medium whitespace-nowrap">
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+                    />
+                    {formatMonth(row.period)}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <ul className="mt-2 space-y-1 pl-5 text-sm text-muted-foreground">
+                      {row.items.map((item) => (
+                        <li key={item.id} className="flex justify-between gap-4">
+                          <span>{item.label}</span>
+                          <Amount value={item.amount} />
+                        </li>
+                      ))}
+                      <li>Splatnost {formatDate(row.due_date)}</li>
+                    </ul>
+                  </CollapsibleContent>
+                </Collapsible>
+                <div className="mt-2 pl-5 sm:hidden">
                   <StatusBadge status={row.status} />
                 </div>
-              </td>
-              <td className="hidden px-3 py-3 text-right sm:table-cell">
+              </TableCell>
+              <TableCell className="hidden py-3 text-right sm:table-cell">
                 <Amount value={row.charged} />
-              </td>
-              <td className="px-3 py-3 text-right">
-                <Amount value={row.paid} />
+              </TableCell>
+              <TableCell className="py-3 text-right">
+                <Amount value={row.paid} className="font-medium" />
                 <p className="text-sm text-muted-foreground sm:hidden">
                   z <Amount value={row.charged} />
                 </p>
-              </td>
-              <td className="hidden px-3 py-3 sm:table-cell">
+              </TableCell>
+              <TableCell className="hidden py-3 pr-3 sm:table-cell">
                 <StatusBadge status={row.status} />
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }
@@ -242,14 +259,17 @@ function Copyable({ label, value }: { label: string; value: string }) {
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="flex items-center gap-2 font-semibold tabular">
         {value}
-        <button
+        <Button
           type="button"
-          className="text-sm text-primary underline"
+          variant="ghost"
+          size="xs"
+          className="text-primary"
           aria-label={`Zkopírovat ${label.toLowerCase()}`}
           onClick={() => navigator.clipboard?.writeText(value).then(() => setCopied(true))}
         >
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           {copied ? 'Zkopírováno' : 'Kopírovat'}
-        </button>
+        </Button>
       </dd>
     </div>
   )
@@ -369,7 +389,7 @@ function ChargeForm({ base, onDone, onCancel }: { base: string; onDone: (m: stri
         <label htmlFor="kind" className="text-sm font-medium">
           Typ
         </label>
-        <select id="kind" name="kind" className="min-h-11 rounded-[8px] border border-input-border bg-surface px-3">
+        <select id="kind" name="kind" className="min-h-11 rounded-[8px] border border-input bg-card px-3">
           <option value="one_off">Jednorázová položka</option>
           <option value="opening_balance">Počáteční dluh</option>
         </select>
@@ -383,21 +403,12 @@ function ChargeForm({ base, onDone, onCancel }: { base: string; onDone: (m: stri
 }
 
 function Payments({ orgId, balance, onDone }: { orgId: number; balance: Balance; onDone: (m: string) => void }) {
-  const [error, setError] = useState('')
-  async function cancel(id: number) {
-    const reason = window.prompt('Důvod storna platby')
-    if (!reason) return
-    try {
-      await api(`/api/orgs/${orgId}/payments/${id}/cancel/`, { method: 'POST', json: { reason } })
-      onDone('Platba je stornovaná.')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Storno se nepodařilo.')
-    }
-  }
+  const [cancelling, setCancelling] = useState<Balance['payments'][number] | null>(null)
   return (
-    <Panel>
-      <h2 className="font-display text-2xl font-bold">Přijaté platby</h2>
-      {error && <Notice tone="danger">{error}</Notice>}
+    <Panel aria-labelledby="payments-heading">
+      <h2 id="payments-heading" className="font-display text-2xl font-bold">
+        Přijaté platby
+      </h2>
       {balance.payments.length === 0 ? (
         <p className="mt-2 text-muted-foreground">Zatím žádné platby.</p>
       ) : (
@@ -413,7 +424,7 @@ function Payments({ orgId, balance, onDone }: { orgId: number; balance: Balance;
                 {p.cancelled_at ? (
                   <span className="text-sm text-muted-foreground">Storno: {p.cancel_reason}</span>
                 ) : (
-                  <Button variant="ghost" className="min-h-0 px-2" onClick={() => cancel(p.id)}>
+                  <Button variant="ghost" size="sm" className="text-primary" onClick={() => setCancelling(p)}>
                     Stornovat
                   </Button>
                 )}
@@ -422,6 +433,81 @@ function Payments({ orgId, balance, onDone }: { orgId: number; balance: Balance;
           ))}
         </ul>
       )}
+      <CancelPaymentDialog
+        orgId={orgId}
+        payment={cancelling}
+        onClose={() => setCancelling(null)}
+        onDone={(msg) => {
+          setCancelling(null)
+          onDone(msg)
+        }}
+      />
     </Panel>
+  )
+}
+
+function CancelPaymentDialog({
+  orgId,
+  payment,
+  onClose,
+  onDone,
+}: {
+  orgId: number
+  payment: Balance['payments'][number] | null
+  onClose: () => void
+  onDone: (msg: string) => void
+}) {
+  const { busy, error, errors, setErrors, run } = useSubmit(onDone)
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const reason = String(new FormData(event.currentTarget).get('reason')).trim()
+    if (!reason) {
+      setErrors({ reason: 'Uveďte důvod storna.' })
+      return
+    }
+    run(async () => {
+      await api(`/api/orgs/${orgId}/payments/${payment!.id}/cancel/`, { method: 'POST', json: { reason } })
+      return 'Platba je stornovaná.'
+    })
+  }
+  return (
+    <Dialog open={payment !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <form onSubmit={submit} noValidate className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>Stornovat platbu</DialogTitle>
+            <DialogDescription>
+              {payment && `${formatDate(payment.received_on)} · ${formatCzk(payment.amount)}. `}
+              Platba zůstane v historii přeškrtnutá a přestane se započítávat do zůstatku.
+            </DialogDescription>
+          </DialogHeader>
+          {error && <Notice tone="danger">{error}</Notice>}
+          <div className="grid gap-1.5">
+            <Label htmlFor="cancel-reason">Důvod storna</Label>
+            <Textarea
+              id="cancel-reason"
+              name="reason"
+              aria-invalid={Boolean(errors.reason) || undefined}
+              aria-describedby={errors.reason ? 'cancel-reason-error' : undefined}
+            />
+            {errors.reason && (
+              <p id="cancel-reason-error" className="text-sm text-danger-fg">
+                {errors.reason}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary">
+                Zpět
+              </Button>
+            </DialogClose>
+            <Button type="submit" disabled={busy} className="bg-destructive hover:bg-destructive/90">
+              {busy ? 'Stornuji…' : 'Stornovat platbu'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -84,6 +84,23 @@ test('správce založí smlouvu a potvrdí dodatek', async ({ page }, testInfo) 
   await expect(page.getByRole('status')).toContainText('Koncept Dodatek č. 2 je smazaný')
   await expect(terms.getByText('Dodatek č. 2')).toHaveCount(0)
 
+  // A payment is cancelled through a dialog that requires a reason.
+  await page.getByRole('button', { name: 'Zaznamenat platbu' }).click()
+  await page.getByLabel('Datum přijetí').fill('2027-01-05')
+  await page.getByLabel('Částka (Kč)').fill('1 000')
+  await page.getByRole('button', { name: 'Uložit' }).click()
+  await expect(page.getByRole('status')).toContainText('Platba 1 000 Kč je zaznamenaná')
+  await page.getByRole('button', { name: 'Stornovat' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Stornovat platbu' })
+  await dialog.getByRole('button', { name: 'Stornovat platbu' }).click()
+  await expect(dialog.getByText('Uveďte důvod storna.')).toBeVisible()
+  await dialog.getByLabel('Důvod storna').fill('Chybně zadaná částka')
+  await expectAccessible(page)
+  await dialog.getByRole('button', { name: 'Stornovat platbu' }).click()
+  await expect(page.getByRole('status')).toContainText('Platba je stornovaná')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Storno: Chybně zadaná částka')).toBeVisible()
+
   // Survives a reload.
   await page.reload()
   await expect(page.getByRole('status')).toHaveCount(0)

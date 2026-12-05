@@ -52,7 +52,7 @@ cd backend && uv run python manage.py flush --no-input && uv run python manage.p
 cd frontend && npx playwright install chromium && npm run e2e
 ```
 
-Snímky obrazovky se ukládají do `frontend/test-results/`.
+Snímky obrazovky se ukládají do `frontend/test-results/`. Kompletní sadu všech obrazovek pro revizi návrhu (1440 a 390 px) uloží `e2e/screens.spec.ts` do `frontend/test-results/screens/`. Komponenty UI jsou ze shadcn/ui (`frontend/components.json`). Další přidáš příkazem `cd frontend && npx shadcn@latest add <komponenta>`.
 
 ## Obsah repozitáře
 

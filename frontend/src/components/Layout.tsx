@@ -1,58 +1,278 @@
-import { NavLink, Outlet } from 'react-router'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import {
+  Building2,
+  ChevronsUpDown,
+  FileText,
+  Home,
+  Landmark,
+  LayoutDashboard,
+  LogOut,
+  Receipt,
+  ScrollText,
+  Smartphone,
+  Wrench,
+} from 'lucide-react'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Separator } from '@/components/ui/separator'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from '@/components/ui/sidebar'
 import { useSession } from '../session'
 
-export function Logo() {
+export function Logo({ className = '' }: { className?: string }) {
   return (
-    <span className="flex items-center gap-2 font-display text-xl font-extrabold">
-      <svg aria-hidden="true" viewBox="0 0 32 32" className="size-7">
-        <path
-          d="M4 15 16 5l12 10v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"
-          fill="none"
-          stroke="var(--accent-foreground)"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      </svg>
+    <span className={`flex items-center gap-2 font-display text-lg font-extrabold ${className}`}>
+      <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-brand-foreground">
+        <Home aria-hidden="true" className="size-4.5" strokeWidth={2.5} />
+      </span>
       Moje nájemné
     </span>
   )
 }
 
-export function Layout() {
+/* Pages set the last breadcrumb (e.g. the unit label) once their data is loaded. */
+type Crumb = { label: string; to?: string }
+const CrumbContext = createContext<(crumbs: Crumb[]) => void>(() => {})
+
+export function useBreadcrumbs(crumbs: Crumb[]) {
+  const set = useContext(CrumbContext)
+  const key = JSON.stringify(crumbs)
+  useEffect(() => {
+    set(JSON.parse(key) as Crumb[])
+  }, [key, set])
+}
+
+type NavItem = { to: string; label: string; icon: typeof Home; draft?: boolean; end?: boolean }
+
+const MAIN_NAV: NavItem[] = [
+  { to: '/navrhy/prehled', label: 'Přehled', icon: LayoutDashboard, draft: true },
+  { to: '/smlouvy', label: 'Smlouvy', icon: ScrollText },
+  { to: '/navrhy/parovani', label: 'Platby a banka', icon: Landmark, draft: true },
+]
+const LATER_NAV = [
+  { label: 'Dokumenty', icon: FileText },
+  { label: 'Vyúčtování', icon: Receipt },
+]
+const DRAFT_NAV: NavItem[] = [{ to: '/navrhy/portal', label: 'Portál nájemníka', icon: Smartphone, draft: true }]
+
+function NavMenu({ items }: { items: NavItem[] }) {
+  const { pathname } = useLocation()
+  const { setOpenMobile } = useSidebar()
+  return (
+    <SidebarMenu>
+      {items.map((item) => (
+        <SidebarMenuItem key={item.to}>
+          <SidebarMenuButton
+            asChild
+            isActive={pathname === item.to || pathname.startsWith(`${item.to}/`)}
+            tooltip={item.label}
+          >
+            <NavLink to={item.to} onClick={() => setOpenMobile(false)}>
+              <item.icon aria-hidden="true" />
+              <span>{item.label}</span>
+            </NavLink>
+          </SidebarMenuButton>
+          {item.draft && <SidebarMenuBadge className="text-[0.7rem] text-brand-foreground">návrh</SidebarMenuBadge>}
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  )
+}
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+}
+
+function AppSidebar() {
   const { me, organization, logout } = useSession()
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
-      <aside className="border-b border-border bg-background p-4 md:min-h-screen md:border-r md:border-b-0 md:p-6">
-        <div className="flex items-center justify-between md:block">
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <div className="px-2 pt-1 pb-2 group-data-[collapsible=icon]:hidden">
           <Logo />
-          <button className="text-sm text-primary underline md:hidden" onClick={logout}>
-            Odhlásit
-          </button>
         </div>
-        <nav aria-label="Hlavní navigace" className="mt-4 flex gap-2 md:mt-8 md:flex-col">
-          <NavLink
-            to="/smlouvy"
-            className={({ isActive }) =>
-              `rounded-[8px] px-3 py-2 font-medium ${isActive ? 'bg-success-bg text-primary' : 'hover:bg-surface'}`
-            }
-          >
-            Smlouvy
-          </NavLink>
-          <a className="rounded-[8px] px-3 py-2 font-medium hover:bg-surface" href="/admin/">
-            Správa dat
-          </a>
-        </nav>
-        <div className="mt-8 hidden text-sm text-muted-foreground md:block">
-          <p className="font-medium text-foreground">{organization?.name}</p>
-          <p>{me?.name}</p>
-          <button className="mt-2 text-primary underline" onClick={logout}>
-            Odhlásit
-          </button>
-        </div>
-      </aside>
-      <main className="mx-auto w-full max-w-5xl p-4 sm:p-8">
-        <Outlet />
-      </main>
-    </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton size="lg" className="bg-card ring-1 ring-sidebar-border" tooltip="Organizace">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                    <Building2 aria-hidden="true" className="size-4" />
+                  </span>
+                  <span className="grid flex-1 text-left leading-tight">
+                    <span className="truncate text-xs text-muted-foreground">Organizace</span>
+                    <span className="truncate font-semibold">{organization?.name}</span>
+                  </span>
+                  <ChevronsUpDown aria-hidden="true" className="ml-auto" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-60">
+                <DropdownMenuLabel className="text-muted-foreground">Vaše organizace</DropdownMenuLabel>
+                {me?.organizations.map((org) => (
+                  <DropdownMenuItem key={org.id} disabled={org.id !== organization?.id}>
+                    <Building2 aria-hidden="true" />
+                    {org.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <NavMenu items={MAIN_NAV} />
+            <SidebarMenu>
+              {LATER_NAV.map((item) => (
+                <SidebarMenuItem key={item.label}>
+                  <SidebarMenuButton aria-disabled="true" disabled tooltip={`${item.label} (připravujeme)`}>
+                    <item.icon aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </SidebarMenuButton>
+                  <SidebarMenuBadge className="text-[0.7rem]">brzy</SidebarMenuBadge>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Pohled nájemníka</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <NavMenu items={DRAFT_NAV} />
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup className="mt-auto">
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Správa dat">
+                  <a href="/admin/">
+                    <Wrench aria-hidden="true" />
+                    <span>Správa dat</span>
+                  </a>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton size="lg" tooltip="Účet">
+                  <Avatar className="size-8 rounded-md">
+                    <AvatarFallback className="rounded-md bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground">
+                      {initials(me?.name || me?.email || '?')}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="grid flex-1 text-left leading-tight">
+                    <span className="truncate font-medium">{me?.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">{me?.email}</span>
+                  </span>
+                  <ChevronsUpDown aria-hidden="true" className="ml-auto" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="min-w-56">
+                <DropdownMenuLabel className="font-normal text-muted-foreground">{me?.email}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void logout()}>
+                  <LogOut aria-hidden="true" />
+                  Odhlásit
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  )
+}
+
+function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
+  return (
+    <Breadcrumb>
+      <BreadcrumbList>
+        {crumbs.map((crumb, index) => (
+          <BreadcrumbItemGroup key={`${crumb.label}-${index}`} last={index === crumbs.length - 1} crumb={crumb} />
+        ))}
+      </BreadcrumbList>
+    </Breadcrumb>
+  )
+}
+
+function BreadcrumbItemGroup({ crumb, last }: { crumb: Crumb; last: boolean }) {
+  return (
+    <>
+      <BreadcrumbItem className="min-w-0">
+        {last || !crumb.to ? (
+          <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
+        ) : (
+          <BreadcrumbLink asChild>
+            <Link to={crumb.to}>{crumb.label}</Link>
+          </BreadcrumbLink>
+        )}
+      </BreadcrumbItem>
+      {!last && <BreadcrumbSeparator />}
+    </>
+  )
+}
+
+export function Layout({ children }: { children?: ReactNode }) {
+  const [crumbs, setCrumbs] = useState<Crumb[]>([])
+  return (
+    <CrumbContext.Provider value={setCrumbs}>
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+            <SidebarTrigger className="-ml-1" aria-label="Zobrazit nebo skrýt navigaci" />
+            <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+            <Crumbs crumbs={crumbs} />
+          </header>
+          <div className="mx-auto w-full max-w-6xl p-4 sm:p-8">{children ?? <Outlet />}</div>
+        </SidebarInset>
+      </SidebarProvider>
+    </CrumbContext.Provider>
   )
 }

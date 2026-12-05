@@ -1,12 +1,12 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Základ etapy 1 je sloučený do `main` (PR #1). Formuláře smlouvy a dodatku čekají na revizi v samostatném PR.
+**Stav k 5. prosinci 2026** — Základ etapy 1 (PR #1) a formuláře smlouvy a dodatku (PR #2) jsou sloučené do `main`. Přechod rozhraní na shadcn/ui s návrhy dalších obrazovek čeká na revizi v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Základ sloučen (PR #1), formuláře smlouvy a dodatku v revizi | Korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
-| Banka | Plánováno | Získat anonymizované vzorky před ověřením parserů. |
-| Portál | Plánováno | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
+| Evidence nájmu | Základ a formuláře sloučeny (PR #1, #2), rozhraní na shadcn/ui v revizi | Korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
+| Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
+| Portál | Plánováno, návrh na `/navrhy/portal` | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
 
 ## Dokončené kroky
@@ -36,12 +36,23 @@
   - `npm run e2e` po `flush && seed_demo` → 6 passed (nový `e2e/lease-forms.spec.ts` na 1440 i 390 px: založení smlouvy, chyba VS u pole, dodatek 21 000 → 22 700 Kč (+1 700), potvrzení, smazání konceptu, obnovení stránky a axe bez porušení WCAG 2.2 AA na formuláři, dodatku i náhledu).
   - Neověřeno: `docker compose`, protože na tomto počítači neběží Docker.
 
+- **5. prosince 2026 — Rozhraní na shadcn/ui a návrhy obrazovek** (větev `claude/shadcn-ui` z `main` po sloučení PR #2).
+  - *Základ*: shadcn/ui (Radix, styl `radix-nova`, ikony lucide) v `frontend/src/components/ui/`, alias `@/` v `tsconfig` a `vite.config.ts`, `frontend/components.json`. Téma v `frontend/src/index.css` převádí paletu z DESIGN.md na tokeny shadcn. Terakota je v tokenu `brand`, protože `accent` je v shadcn plocha pro hover. Tmavé varianty `dark:` platí jen pod třídou `.dark`, ne podle nastavení systému.
+  - *Aplikační komponenty* (`frontend/src/components/app-ui.tsx`, dřív `ui.tsx`): Button, Field, SelectField (nativní `<select>` ve stylu shadcn), Panel, Notice (Alert), StatusBadge a ToneBadge (Badge), PageHeader. Stránky zůstaly u stejných popisků, takže původní E2E testy prošly bez úprav.
+  - *Rozvržení* (`frontend/src/components/Layout.tsx`): shadcn Sidebar se sbalením na ikony a se Sheet na mobilu. Obsahuje přepínač organizace (zatím jen zobrazuje členství), navigaci, budoucí sekce označené „brzy“, uživatelské menu s odhlášením a hlavičku s drobečkovou navigací (`useBreadcrumbs`).
+  - *Stránky*: seznam smluv jako Table se stavem, detail s historií v Table a rozbalením měsíce (Collapsible). Storno platby používá dialog s povinným důvodem místo `window.prompt`. Nová smlouva používá RadioGroup a Checkbox.
+  - *Návrhy s ukázkovými daty* (`frontend/src/pages/drafts/`, data v `demo.ts`, označené pruhem „Návrh obrazovky“): přehled správce `/navrhy/prehled`, fronta párování `/navrhy/parovani` (na mobilu detail v Sheet) a portál nájemníka `/navrhy/portal` (mobil první, mimo rozvržení správce). Na API nejsou napojené.
+  - *Snímky pro revizi*: `e2e/screens.spec.ts` uloží 1440 a 390 px snímky do `frontend/test-results/screens/`. Ty jsou vložené do `design/mojenajemne.fig` (OpenPencil), stránka „Build shadcn 2026-12-05“. Starší stránka s ručně kreslenými návrhy je nahrazená.
+- **Ověření (lokálně, macOS, PostgreSQL 14)**
+  - `cd frontend && npx tsc -b` → OK. `npm run build` → OK, s varováním o velikosti chunku. `npm run lint` → 0 chyb, jen varování `only-export-components` z vygenerovaných komponent shadcn.
+  - `cd backend && uv run pytest` → 28 passed (backend beze změny).
+  - `npm run e2e` po `flush && seed_demo` → 8 passed. Nově `screens.spec.ts`: všechny obrazovky včetně návrhů bez porušení WCAG 2.2 AA podle axe na 1440 i 390 px. `lease-forms.spec.ts` ověřuje dialog storna, tedy chybu bez důvodu a stornovanou platbu s důvodem.
+
 ## Zbývá v etapě 1
 
 - **Přihlášení přes Google/Facebook a pozvánky** (django-allauth, bez veřejné registrace). Teď funguje jen e-mail a heslo pro uživatele založené v adminu.
 - **Korekce u dodatku se zpětnou účinností** (nejbližší krok). Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.
-- **Přepínač organizace** pro správce ve více organizacích (API ho podporuje, UI bere první členství).
-- **Storno platby** používá pro důvod `window.prompt`, nahradit dialogem.
+- **Přepínač organizace** pro správce ve více organizacích: API ho podporuje a menu v postranním panelu členství zobrazuje, aktivní je ale zatím vždy první.
 - **Úprava smlouvy** (konec, platební údaje) zatím jen přes `/admin/` nebo `PATCH`. `DELETE` smlouvy s předpisy vrací 500 kvůli `PROTECT`, je potřeba ho omezit nebo zakázat.
 
 ## Formát dalšího záznamu

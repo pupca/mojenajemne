@@ -1,17 +1,39 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { Panel } from '../components/ui'
+import { Link, useNavigate } from 'react-router'
+import { Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Notice, PageHeader, Panel, ToneBadge } from '../components/app-ui'
+import { useBreadcrumbs } from '../components/Layout'
 import { api } from '../lib/api'
 import { formatDate } from '../lib/format'
 import type { Lease } from '../lib/types'
 import { useSession } from '../session'
 
-const STATUS = { draft: 'Koncept', active: 'Aktivní', ended: 'Ukončená' }
+const STATUS = {
+  draft: { label: 'Koncept', tone: 'neutral' },
+  active: { label: 'Aktivní', tone: 'success' },
+  ended: { label: 'Ukončená', tone: 'neutral' },
+} as const
+
+function NewLeaseButton() {
+  return (
+    <Button asChild size="lg" className="h-10 px-4 hover:bg-primary-hover">
+      <Link to="/smlouvy/nova">
+        <Plus aria-hidden="true" />
+        Nová smlouva
+      </Link>
+    </Button>
+  )
+}
 
 export function Leases() {
   const { organization } = useSession()
+  const navigate = useNavigate()
   const [leases, setLeases] = useState<Lease[] | null>(null)
   const [error, setError] = useState('')
+  useBreadcrumbs([{ label: 'Smlouvy' }])
 
   useEffect(() => {
     if (!organization) return
@@ -22,40 +44,65 @@ export function Leases() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl font-bold">Nájemní smlouvy</h1>
-        <Link
-          to="/smlouvy/nova"
-          className="inline-flex min-h-11 items-center rounded-[8px] bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary-hover"
-        >
-          Nová smlouva
-        </Link>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {!leases && !error && <p className="text-muted-foreground">Načítám…</p>}
+      <PageHeader
+        title="Nájemní smlouvy"
+        description="Smlouvy, nájemníci a měsíční předpisy vaší organizace."
+        actions={<NewLeaseButton />}
+      />
+      {error && <Notice tone="danger">{error}</Notice>}
+      {!leases && !error && (
+        <div className="space-y-2" aria-label="Načítám smlouvy">
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      )}
       {leases?.length === 0 && (
-        <Panel>
+        <Panel className="flex flex-col items-start gap-3">
           <p>Zatím tu není žádná smlouva.</p>
-          <Link className="text-primary underline" to="/smlouvy/nova">
+          <Link className="font-medium text-primary underline underline-offset-4" to="/smlouvy/nova">
             Založit první smlouvu
           </Link>
         </Panel>
       )}
-      <ul className="space-y-3">
-        {leases?.map((lease) => (
-          <li key={lease.id}>
-            <Link
-              to={`/smlouvy/${lease.id}`}
-              className="block rounded-[12px] border border-border bg-surface p-4 hover:border-primary"
-            >
-              <span className="font-display text-xl font-bold">{lease.unit_label}</span>
-              <span className="block text-muted-foreground">
-                {lease.tenant_names} · od {formatDate(lease.start_date)} · {STATUS[lease.status]}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {leases && leases.length > 0 && (
+        <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-border">
+          <Table>
+            <TableHeader className="bg-muted/60">
+              <TableRow>
+                <TableHead className="pl-4">Jednotka</TableHead>
+                <TableHead>Nájemníci</TableHead>
+                <TableHead className="hidden md:table-cell">Začátek nájmu</TableHead>
+                <TableHead className="pr-4 text-right">Stav</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {leases.map((lease) => (
+                <TableRow
+                  key={lease.id}
+                  className="cursor-pointer"
+                  onClick={() => navigate(`/smlouvy/${lease.id}`)}
+                >
+                  <TableCell className="py-3 pl-4">
+                    <Link
+                      to={`/smlouvy/${lease.id}`}
+                      className="font-semibold hover:underline"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {lease.unit_label}
+                    </Link>
+                    {lease.address && <p className="text-sm text-muted-foreground">{lease.address}</p>}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">{lease.tenant_names}</TableCell>
+                  <TableCell className="hidden tabular md:table-cell">{formatDate(lease.start_date)}</TableCell>
+                  <TableCell className="pr-4 text-right">
+                    <ToneBadge tone={STATUS[lease.status].tone}>{STATUS[lease.status].label}</ToneBadge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   )
 }

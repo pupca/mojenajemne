@@ -19,7 +19,7 @@ Používej sdílené CSS proměnné s významovými názvy. Z nich odvoď tokeny
 | primary | `#165449` | Hlavní tlačítka, odkazy, aktivní navigace |
 | primary-hover | `#0E4037` | Interakce hlavní akce |
 | primary-foreground | `#FFFFFF` | Text na zeleném tlačítku |
-| accent / accent-foreground | `#FBEDE5` / `#9A4229` | Terakotová plocha a text pro značku nebo nenaléhavé zvýraznění |
+| accent / accent-foreground | `#FBEDE5` / `#9A4229` | Terakotová plocha a text pro značku nebo nenaléhavé zvýraznění. V tématu shadcn je pod tokenem `brand`, protože `accent` tam slouží jako plocha pro hover. |
 | border / input-border | `#D4DED8` / `#71857B` | Jemné oddělovače / výrazný obrys formulářových polí |
 | focus-ring | `#165449` | Viditelný fokus na světlém podkladu, u primárního tlačítka se světlým odsazením |
 

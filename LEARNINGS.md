@@ -25,6 +25,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — U krátkých popisků, které jsou součástí jiných, použij `{ exact: true }`.
 - **Důkaz** — `frontend/e2e/lease-forms.spec.ts`.
 
+### 5. prosince 2026 — shadcn: tmavé varianty podle systému a test přístupnosti během animace
+
+- **Příznak** — Po `shadcn init` měla pole v prohlížeči s tmavým režimem systému šedé pozadí. Axe hlásil nízký kontrast textu v mobilním Sheet, i když barvy vyhovovaly.
+- **Příčina** — Komponenty shadcn obsahují třídy `dark:`. Bez `@custom-variant dark` je Tailwind v4 aplikuje podle `prefers-color-scheme`. Axe navíc měřil Sheet ještě během animace průhlednosti. Neaktivní záložky shadcn (`text-foreground/60`) kontrastem nevyhověly ani po dokončení animace. Taby bez panelů hlásí neplatné `aria-controls`.
+- **Prevence** — V `index.css` drž `@custom-variant dark (&:is(.dark *));`. Před kontrolou axe počkej na dokončení animací (`document.getAnimations()`, viz `e2e/screens.spec.ts`). Neaktivní záložky drž v `text-muted-foreground`. Filtr bez panelů stav jako přepínací tlačítka s `aria-pressed`, ne jako Tabs. Vygenerované importy po `shadcn add` zkontroluj, protože CLI zapsal `import { cn } from "cn"` místo `@/lib/utils`.
+- **Důkaz** — `frontend/src/index.css`, `frontend/src/components/ui/tabs.tsx`, `PeriodFilter` v `frontend/src/pages/drafts/OverviewDraft.tsx`; `npm run e2e` → 8 passed.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému
