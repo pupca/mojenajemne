@@ -12,7 +12,7 @@ Práce se plánuje a sleduje v GitHub issues na boardu [MojeNajemne.cz](https://
 
 - **Zadání odkazem na issue.** Issue přečti celé, včetně obrázků a komentářů. Rozeber ho proti requirements.md a kódu: co je chyba, co je přání, co chybí nebo si odporuje. Nejasnosti a rozhodnutí s dopadem na chování si nech potvrdit od zadavatele dřív, než začneš.
 - **Zrevidované issue.** Po vyjasnění přepiš popis issue podle toho, jak mu rozumíš. Uveď, co je problém, co bylo rozhodnuto (i odpovědi zadavatele) a jaké jsou akceptační kritéria, která půjdou ověřit. Původní text zadavatele ponech na konci pod nadpisem „Původní zadání“. Teprve pak issue přesuň na boardu do In progress a začni pracovat. Když se zadání překrývá s jiným issue, řekni to a dohodněte, zda je spojit.
-- **Dokončení.** PR odkazuje issue (`Closes #N`), aby se po sloučení zavřelo. S otevřením PR přesuň issue do In review, po sloučení do Done.
+- **Dokončení.** PR odkazuje issue (`Closes #N`), aby se po sloučení zavřelo. Každý PR přidej na board (`gh project item-add 3 --owner pupca --url <PR>`), i drobnost bez issue. S otevřením PR přesuň PR i issue do In review, po sloučení obojí do Done. Na boardu musí být každý úkol, žádná práce mimo něj.
 - **Nová práce vždy jako issue.** Každá nová práce patří na board, ať vzejde z nápadu, z plánování, z nalezené chyby nebo z navazujícího kroku. Velký nápad rozděl na samostatně dodatelné issues, každé s cílem a akceptačními kritérii, a přidej je do Backlogu. PR bez issue nevytvářej, kromě drobností přímo vyžádaných zadavatelem.
 
 ## Implementace a ověření
