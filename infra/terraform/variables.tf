@@ -38,10 +38,10 @@ variable "inbound_email_domain" {
   default     = "avize.mojenajemne.cz"
 }
 
-variable "github_repository" {
-  description = "Only the deploy branch of this repository may deploy (GitHub OIDC)."
+variable "github_repository_immutable" {
+  description = "Only the deploy branch of this repository may deploy (GitHub OIDC). Owner and repository with their IDs, as in GitHub's immutable OIDC subject."
   type        = string
-  default     = "pupca/mojenajemne"
+  default     = "pupca@88190/mojenajemne@1484711900"
 }
 
 variable "instance_type" {

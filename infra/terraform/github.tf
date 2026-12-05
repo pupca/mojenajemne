@@ -1,5 +1,8 @@
 # GitHub Actions deploys without stored AWS keys: OIDC, and only from the deploy branch
 # (the "production" environment of the repository).
+# The repository sends GitHub's immutable subject (repo:<owner>@<owner id>/<repo>@<repo id>:…,
+# see `gh api repos/OWNER/REPO/actions/oidc/customization/sub`), so a deleted and re-created
+# repository or account with the same name cannot deploy.
 
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
@@ -17,7 +20,7 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:environment:production"
+          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository_immutable}:environment:production"
         }
       }
     }]
