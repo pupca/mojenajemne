@@ -1,10 +1,10 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) rozhraní na shadcn/ui s návrhy obrazovek (PR #3), oddělení nemovitostí a nájemníků (PR #4), fotky a inzerát (PR #5), oprava hlavičky (PR #6) a CI jen na větvi `deploy` (PR #7). Nemovitost bez jednotek je v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) rozhraní na shadcn/ui s návrhy obrazovek (PR #3), oddělení nemovitostí a nájemníků (PR #4), fotky a inzerát (PR #5), oprava hlavičky (PR #6) a CI jen na větvi `deploy` (PR #7) a nemovitost bez jednotek (PR #8). Přehled jako úvodní obrazovka je v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Sloučeno PR #1–#7, nemovitost bez jednotek v revizi | Přehled jako úvodní obrazovka s reálnými daty. Dále korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
+| Evidence nájmu | Sloučeno PR #1–#8, Přehled v revizi | Korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
 | Portál | Plánováno, návrh na `/navrhy/portal` | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
@@ -81,6 +81,16 @@
   - `dropdb && createdb && migrate && seed_demo` → OK. `cd backend && uv run pytest` → 45 passed (nový test CRUD a ochrany nemovitosti), ruff čistý, `makemigrations --check` beze změn.
   - `cd frontend && npx tsc -b` → OK.
   - `npm run e2e` po `flush && seed_demo` → 10 passed. `property-listing.spec.ts` zakládá nemovitost z tabulky, upravuje ji, nahrává fotky, připraví inzerát, smaže ji a ověří, že nemovitost se smlouvou smazat nejde. Axe bez porušení na 1440 i 390 px.
+
+- **5. prosince 2026 — Přehled jako úvodní obrazovka** (větev `claude/prehled`).
+  - *Backend* (`backend/ledger/overview.py`, `GET /api/orgs/<id>/overview/?month=RRRR-MM`): čísla za měsíc a pracovní seznam k dnešku, vše spočítané na serveru. Očekáváno = vystavené předpisy za měsíc + plán podle pravidel u aktivních smluv, kde předpis za měsíc ještě není (`planned`). Přijato = platby přijaté v měsíci. Po splatnosti = součet dluhů po splatnosti k dnešku. Pracovní seznam v pořadí: dluh po splatnosti (od nejvyššího, s datem a počtem dní), chybějící předpis za tento měsíc, čekající splatnost, smlouva končí do 60 dnů, nájem začíná do 30 dnů, dodatek s účinností do 60 dnů, volná nemovitost (bez té, která už má podepsanou budoucí smlouvu). Koncepty smluv a nemovitosti mimo provoz se nezapočítávají. Dále 5 posledních plateb.
+  - *Rozhraní* (`frontend/src/pages/Overview.tsx`, `/prehled`): výchozí stránka po přihlášení, položka Přehled v menu už není návrh. Přepínač měsíce, čtyři karty, tabulka K vyřízení s akcí u každé položky (na mobilu pod textem) a poslední platby. Návrh `/navrhy/prehled` je zrušený a přesměruje sem.
+  - *Demo data*: Byt 1C (Tereza Malá, listopad uhrazen 12 000 z 19 000 Kč) a Garáž G4 (Martin Kolář, smlouva do 31. 1. 2027). Byt 2B má dál prázdnou evidenci kvůli pilotnímu E2E testu.
+- **Ověření (lokálně, macOS, PostgreSQL 14)**
+  - `cd backend && uv run pytest` → 48 passed (3 nové v `tests/test_overview.py`: čísla a pořadí položek s pevným datem, plán bez vystaveného předpisu, budoucí události a ignorované koncepty, API, chybný měsíc 400 a izolace organizací). Ruff čistý.
+  - `cd frontend && npx tsc -b && npm run lint` → OK, 0 chyb.
+  - `npm run e2e` po `flush && seed_demo` → 12 passed. Nový `e2e/overview.spec.ts`: po přihlášení Přehled, dluh Byt 1C 7 000 Kč nahoře, končící smlouva garáže, volný byt s akcí inzerátu, přepnutí měsíce, akce vede na smlouvu, axe bez porušení na 1440 i 390 px.
+  - Akce „Vystavit předpis“ zatím otevře smlouvu, kde se předpis vystaví. Přímé vystavení z přehledu je možné doplnit.
 
 ## Zbývá v etapě 1
 

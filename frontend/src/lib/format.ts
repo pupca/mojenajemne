@@ -26,3 +26,8 @@ export function parseCzk(input: string): number | null {
 }
 
 export const todayIso = () => new Date().toLocaleDateString('sv-SE')
+
+/** Czech plural: plural(2, 'smlouva', 'smlouvy', 'smluv') -> 'smlouvy'. */
+export function plural(n: number, one: string, few: string, many: string) {
+  return n === 1 ? one : n >= 2 && n <= 4 ? few : many
+}

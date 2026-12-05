@@ -150,10 +150,6 @@ export function Properties() {
   )
 }
 
-export function plural(n: number, one: string, few: string, many: string) {
-  return n === 1 ? one : n >= 2 && n <= 4 ? few : many
-}
-
 /** Create (property = null) or edit the basic data of a property. */
 export function PropertyDialog({
   open,

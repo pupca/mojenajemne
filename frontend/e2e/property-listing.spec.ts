@@ -6,7 +6,7 @@ async function login(page: Page) {
   await page.getByLabel('E-mail').fill('spravce@pilot.test')
   await page.getByLabel('Heslo').fill('demo-heslo-2026')
   await page.getByRole('button', { name: 'Přihlásit se' }).click()
-  await expect(page.getByRole('heading', { name: 'Nemovitosti', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
 }
 
 async function expectAccessible(page: Page) {
@@ -37,6 +37,7 @@ test('správce založí nemovitost, doplní parametry a fotky a připraví inzer
   const unit = `Byt 7C ${testInfo.project.name}`
   await login(page)
 
+  await page.goto('/nemovitosti')
   await page.getByRole('button', { name: 'Nová nemovitost' }).click()
   await page.getByLabel('Název').fill(unit)
   await page.getByLabel('Adresa').fill('Pod Dvorem 12, Praha')

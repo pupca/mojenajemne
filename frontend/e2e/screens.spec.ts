@@ -10,7 +10,7 @@ async function login(page: Page) {
   await page.getByLabel('E-mail').fill('spravce@pilot.test')
   await page.getByLabel('Heslo').fill('demo-heslo-2026')
   await page.getByRole('button', { name: 'Přihlásit se' }).click()
-  await expect(page.getByRole('heading', { name: 'Nemovitosti', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
 }
 
 async function check(page: Page, name: string, project: string) {
@@ -24,6 +24,11 @@ async function check(page: Page, name: string, project: string) {
 test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, testInfo) => {
   const project = testInfo.project.name
   await login(page)
+  await expect(page.getByRole('table', { name: 'K vyřízení' })).toBeVisible()
+  await check(page, '0-prehled', project)
+
+  await page.goto('/nemovitosti')
+  await expect(page.getByRole('heading', { name: 'Nemovitosti', level: 1 })).toBeVisible()
   await check(page, '1-nemovitosti', project)
 
   await page.goto('/nemovitosti/1')
@@ -54,11 +59,6 @@ test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, test
   await page.goto('/najemnici/novy')
   await expect(page.getByRole('heading', { name: 'Nový nájemník' })).toBeVisible()
   await check(page, '3-novy-najemnik', project)
-
-  await page.goto('/navrhy/prehled')
-  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
-  await expect(page.getByText('Návrh obrazovky.')).toBeVisible()
-  await check(page, '4-prehled', project)
 
   await page.goto('/navrhy/parovani')
   await expect(page.getByRole('heading', { name: 'Párování plateb' })).toBeVisible()

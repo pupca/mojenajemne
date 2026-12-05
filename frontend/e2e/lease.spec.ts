@@ -6,7 +6,7 @@ async function login(page: Page) {
   await page.getByLabel('E-mail').fill('spravce@pilot.test')
   await page.getByLabel('Heslo').fill('demo-heslo-2026')
   await page.getByRole('button', { name: 'Přihlásit se' }).click()
-  await expect(page.getByRole('heading', { name: 'Nemovitosti', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
 }
 
 test('pilot: předpis, částečná platba a zůstatek', async ({ page }, testInfo) => {
@@ -45,7 +45,7 @@ test('jiná organizace nevidí pilotní smlouvu', async ({ page }) => {
   await page.getByLabel('E-mail').fill('spravce@druha.test')
   await page.getByLabel('Heslo').fill('demo-heslo-2026')
   await page.getByRole('button', { name: 'Přihlásit se' }).click()
-  await expect(page.getByRole('heading', { name: 'Nemovitosti', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
   await expect(page.getByText('Byt 2B')).toHaveCount(0)
   await page.goto('/smlouvy/1')
   await expect(page.getByRole('alert')).toContainText('nemáte přístup')

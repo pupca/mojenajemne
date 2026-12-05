@@ -9,6 +9,8 @@ from django.db import transaction
 from PIL import Image, ImageDraw
 
 from leasing.models import ChargeRule, Lease, Property, PropertyPhoto, Tenant
+from ledger.models import Payment
+from ledger.services import generate_charges
 from organizations.models import Membership, Organization
 
 DEMO_PASSWORD = "demo-heslo-2026"
@@ -146,6 +148,44 @@ class Command(BaseCommand):
                 photo.image.save("demo.jpg", ContentFile(demo_room(wall, floor)), save=False)
                 photo.save()
 
+        # More synthetic rentals for the overview: a flat with a partly paid November
+        # and a garage whose lease ends soon. Byt 2B keeps an empty ledger for the pilot test.
+        self._rental(
+            pilot,
+            property_defaults={
+                "address": "Korunní 18, Praha",
+                "layout": "1+kk",
+                "area": Decimal("34"),
+            },
+            name="Byt 1C",
+            tenant=("Tereza Malá", "tereza.mala@example.test"),
+            start=dt.date(2026, 9, 1),
+            end=None,
+            vs="2026009",
+            rules=[
+                ("rent", "rent", "Nájemné", 16_500_00),
+                ("advance-services", "advance", "Zálohy na služby", 2_500_00),
+            ],
+            months=[dt.date(2026, 9, 1), dt.date(2026, 10, 1), dt.date(2026, 11, 1)],
+            payments=[
+                (dt.date(2026, 9, 12), 19_000_00),
+                (dt.date(2026, 10, 14), 19_000_00),
+                (dt.date(2026, 11, 18), 12_000_00),
+            ],
+        )
+        self._rental(
+            pilot,
+            property_defaults={"address": "Na Výsluní 7, Praha", "kind": Property.Kind.GARAGE},
+            name="Garáž G4",
+            tenant=("Martin Kolář", ""),
+            start=dt.date(2025, 2, 1),
+            end=dt.date(2027, 1, 31),
+            vs="2025004",
+            rules=[("rent", "rent", "Nájemné", 1_800_00)],
+            months=[],
+            payments=[],
+        )
+
         Property.objects.get_or_create(
             organization=other, name="Byt 1A", defaults={"address": "Na Kopci 3, Brno"}
         )
@@ -156,3 +196,45 @@ class Command(BaseCommand):
                 f"(druhá organizace: spravce@druha.test)"
             )
         )
+
+    def _rental(
+        self, org, *, name, property_defaults, tenant, start, end, vs, rules, months, payments
+    ):
+        prop, _ = Property.objects.get_or_create(
+            organization=org, name=name, defaults=property_defaults
+        )
+        lease, created = Lease.objects.get_or_create(
+            organization=org,
+            property=prop,
+            start_date=start,
+            defaults={
+                "end_date": end,
+                "status": Lease.Status.ACTIVE,
+                "due_day": 15,
+                "variable_symbol": vs,
+                "bank_account": "19-2000145399/0800",
+            },
+        )
+        if not created:
+            return
+        person, _ = Tenant.objects.get_or_create(
+            organization=org, name=tenant[0], defaults={"email": tenant[1]}
+        )
+        lease.tenants.add(person)
+        for key, kind, label, amount in rules:
+            ChargeRule.objects.create(
+                organization=org,
+                lease=lease,
+                item_key=key,
+                kind=kind,
+                label=label,
+                amount=amount,
+                valid_from=start,
+                valid_to=end,
+            )
+        for month in months:
+            generate_charges(lease, month)
+        for day, amount in payments:
+            Payment.objects.create(
+                organization=org, lease=lease, received_on=day, amount=amount, variable_symbol=vs
+            )

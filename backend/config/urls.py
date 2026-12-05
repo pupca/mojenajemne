@@ -12,6 +12,7 @@ org.register("tenants", leasing_api.TenantViewSet, basename="tenant")
 org.register("leases", leasing_api.LeaseViewSet, basename="lease")
 org.register("payments", ledger_api.PaymentViewSet, basename="payment")
 org.register("income", ledger_api.IncomeView, basename="income")
+org.register("overview", ledger_api.OverviewView, basename="overview")
 
 lease = SimpleRouter()
 lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")

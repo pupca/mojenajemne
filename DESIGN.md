@@ -43,7 +43,7 @@ Kontrast spočítaný pro navržené dvojice je 8,76:1 u hlavního tlačítka, 7
 
 | Obrazovka | Hlavní obsah a akce |
 |---|---|
-| Přehled správce | Přepínač organizace, filtr období, očekávané platby, přijaté platby a dluh po splatnosti. Pod přehledem je pracovní seznam smluv a položek k vyřízení. |
+| Přehled správce | Úvodní obrazovka po přihlášení (`/prehled`). Přepínač měsíce, čtyři čísla: očekáváno (vystavené předpisy plus plán podle smluv), přijato s podílem, po splatnosti k dnešku a obsazenost nemovitostí. Pod nimi **K vyřízení**: dluhy po splatnosti, chybějící předpis za tento měsíc, čekající splatnost, končící a začínající smlouvy, dodatky s blízkou účinností a volné nemovitosti, každá položka s akcí. Dole poslední platby. |
 | Nemovitosti | Tabulka nemovitostí (název a adresa s titulní fotkou, typ, stav, nájemník nebo nabízená cena) s akcí **Nová nemovitost** a menu Upravit / Smazat v řádku. Detail nemovitosti ukazuje aktuální smlouvu, historii nájemníků, parametry a nabídku, fotky a u volné nemovitosti akci pro nového nájemníka a zvýrazněnou kartu Inzerát (text ke zkopírování a fotky jako ZIP). |
 | Nájemníci | Seznam osob s aktuální nemovitostí a stavem úhrad. Detail nájemníka zobrazuje kontakty, jeho smlouvy a zůstatek. Hlavní akcí je **Nový nájemník**: osoba, potom nemovitost a podmínky smlouvy. |
 | Detail nájemní smlouvy | Byt a nájemníci v hlavičce, částka k úhradě a příští splatnost, historie po měsících, rozpad na nájemné a služby. V etapě 1 jsou odsud dostupné předpisy i ruční úhrada. Sekce **Smlouva a dodatky** ukazuje aktuální podmínky, budoucí změny s datem účinnosti a historii. Správce vidí dopad dodatku na jednotlivé položky i celkovou částku před potvrzením. |

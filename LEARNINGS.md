@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 5. prosince 2026 — Odkazy nad sebou v buňce tabulky porušují velikost cíle
+
+- **Příznak** — Axe hlásí `target-size` u odkazu na nemovitost a jména nájemníka v pracovním seznamu Přehledu.
+- **Příčina** — Dva textové odkazy na sousedních řádcích mají výšku řádku pod 24 px a jejich cílové oblasti se překrývají (WCAG 2.2, 2.5.8).
+- **Prevence** — Odkazy nad sebou dávej s výškou aspoň 24 px (`inline-flex min-h-6 items-center`, řádek s `leading-6`) a tlačítka v úzkém zobrazení přesuň pod text místo samostatného sloupce.
+- **Důkaz** — `frontend/src/pages/Overview.tsx`, `e2e/screens.spec.ts` a `e2e/overview.spec.ts`.
+
 ### 5. prosince 2026 — Pole modelu `property` zastíní dekorátor `@property`
 
 - **Příznak** — `makemigrations` spadne s `TypeError: 'ForeignKey' object is not callable` na řádku `@property` v modelu `Lease`.
