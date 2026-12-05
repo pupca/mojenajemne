@@ -95,7 +95,7 @@ def test_delete_only_without_history(pilot, outsider):
             "property": p["parking"].pk,
             "tenants": [p["tenant"].pk],
             "start_date": "2027-01-01",
-            "status": "active",
+            "status": "draft",
             "initial_rules": [{"kind": "rent", "label": "Nájemné", "amount": 1_500_00}],
         },
         format="json",

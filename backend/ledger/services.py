@@ -61,6 +61,69 @@ def generate_charges(lease: Lease, period: dt.date) -> tuple[list[Charge], int]:
     return charges, created
 
 
+def issue_due(lease: Lease, today: dt.date | None = None) -> int:
+    """Issue what should already exist for one lease (as the daily job would), right after it is
+    created, activated or given a rule, so a new lease does not wait for the next run. A lease
+    from 1 December created on 6 December gets December and January. Idempotent."""
+    if lease.status != Lease.Status.ACTIVE:
+        return 0
+    today = today or timezone.localdate()
+    return sum(generate_charges(lease, period)[1] for period in lease.periods_to_issue(today))
+
+
+def _start_periods(lease: Lease, today: dt.date, past: bool) -> list[dt.date]:
+    """Months issued when the lease starts: what the daily job issues by today (this month and
+    the next) and, with `past`, every earlier month since the lease began."""
+    due = lease.periods_to_issue(today)
+    if not past or not due:
+        return due
+    periods, period = [], month_start(lease.start_date)
+    while period <= due[-1]:
+        periods.append(period)
+        period = add_months(period, 1)
+    return periods
+
+
+def start_preview(lease: Lease, today: dt.date | None = None) -> list[dict]:
+    """The charges that starting the lease today issues right away, month by month. Months
+    before the current one are marked `past`: the manager may leave them out (a lease moved
+    into the app that was paid elsewhere)."""
+    today = today or timezone.localdate()
+    months = []
+    for period in _start_periods(lease, today, past=True):
+        rules = ChargeRule.objects.filter(lease=lease, valid_from__lte=month_end(period)).exclude(
+            valid_to__lt=period
+        )
+        items = [{"label": r.label, "amount": r.amount} for r in rules]
+        if items:
+            months.append(
+                {
+                    "period": period,
+                    "due_date": lease.charge_due_date(period),
+                    "amount": sum(i["amount"] for i in items),
+                    "past": period < month_start(today),
+                    "items": items,
+                }
+            )
+    return months
+
+
+@transaction.atomic
+def start_lease(lease: Lease, today: dt.date | None = None, past: bool = True) -> int:
+    """A draft becomes active: from now on it has charges. Issues every month since the lease
+    began up to the next one (`past=False`: only this month and the next, as the daily job
+    would) and returns how many charges were created."""
+    today = today or timezone.localdate()
+    lease = Lease.objects.select_for_update().get(pk=lease.pk)
+    if lease.status != Lease.Status.DRAFT:
+        raise LedgerError(
+            "Nájem už běží." if lease.status == Lease.Status.ACTIVE else "Smlouva je ukončená."
+        )
+    lease.status = Lease.Status.ACTIVE
+    lease.save(update_fields=["status"])
+    return sum(generate_charges(lease, p)[1] for p in _start_periods(lease, today, past))
+
+
 def generate_due(organization_id: int | None, today: dt.date) -> int:
     """Daily job: issue every month that should be issued by today (see Lease.periods_to_issue).
 

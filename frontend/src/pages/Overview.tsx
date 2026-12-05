@@ -208,8 +208,20 @@ export function Overview() {
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <Kpi title="Očekáváno" icon={CalendarClock} value={formatCzk(data.expected)}>
-              {data.active_leases} {plural(data.active_leases, 'aktivní smlouva', 'aktivní smlouvy', 'aktivních smluv')}
-              {data.planned > 0 && <> · {formatCzk(data.planned)} zatím bez vystaveného předpisu</>}
+              {/* Only issued charges due this month; nájem is paid ahead, so December expects January. */}
+              {data.expected_by_period.length === 0
+                ? 'Žádné předpisy splatné v tomto měsíci'
+                : data.expected_by_period.map((row) => (
+                    <span key={row.period ?? 'other'} className="block">
+                      {row.period ? `Za ${monthName(row.period)}` : 'Jednorázové položky'} · {formatCzk(row.amount)}
+                    </span>
+                  ))}
+              {data.missing > 0 && (
+                <span className="mt-1 block font-semibold text-warning-fg">
+                  {data.missing_leases} {plural(data.missing_leases, 'smlouvě', 'smlouvám', 'smlouvám')} chybí předpis
+                  za {formatCzk(data.missing)}, viz K vyřízení
+                </span>
+              )}
             </Kpi>
             <Kpi title="Přijato" icon={ArrowDownLeft} value={formatCzk(data.received)}>
               <Progress value={share} aria-label={`Přijato ${share} % očekávané částky`} className="mb-2 h-2" />

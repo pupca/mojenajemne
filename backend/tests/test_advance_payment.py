@@ -72,11 +72,17 @@ def test_overview_expects_next_month_and_flags_missing_issue(advance):
     for month in (9, 10, 11, 12):
         generate_charges(lease, D(2026, month, 1))
 
-    # December cash: the January rent is due on 15 December, not yet issued → planned.
-    december = month_totals(p["org"].pk, D(2026, 12, 1))
-    assert (december["expected"], december["planned"]) == (28_000 * KC, 28_000 * KC)
+    # December cash: the January rent is due on 15 December. Not issued yet, so it is not
+    # expected but flagged as missing (it should exist since 1 December).
+    december = month_totals(p["org"].pk, D(2026, 12, 1), D(2026, 12, 5))
+    assert (december["expected"], december["missing"], december["missing_leases"]) == (
+        0,
+        28_000 * KC,
+        1,
+    )
     # November expected the December rent (due 15 November).
-    assert month_totals(p["org"].pk, D(2026, 11, 1))["expected"] == 28_000 * KC
+    november = month_totals(p["org"].pk, D(2026, 11, 1), D(2026, 12, 5))
+    assert november["expected_by_period"] == [{"period": D(2026, 12, 1), "amount": 28_000 * KC}]
 
     items = overview(p["org"].pk, D(2026, 12, 1), D(2026, 12, 5))["worklist"]
     missing = [i for i in items if i["kind"] == "no_charges"]
@@ -84,7 +90,8 @@ def test_overview_expects_next_month_and_flags_missing_issue(advance):
 
     call_command("generate_charges")  # Without --period: what should exist by today.
     generate_due(None, D(2026, 12, 5))
-    december = month_totals(p["org"].pk, D(2026, 12, 1))
-    assert (december["expected"], december["planned"]) == (28_000 * KC, 0)
+    december = month_totals(p["org"].pk, D(2026, 12, 1), D(2026, 12, 5))
+    assert (december["expected"], december["missing"]) == (28_000 * KC, 0)
+    assert december["expected_by_period"] == [{"period": D(2027, 1, 1), "amount": 28_000 * KC}]
     items = overview(p["org"].pk, D(2026, 12, 1), D(2026, 12, 5))["worklist"]
     assert not [i for i in items if i["kind"] == "no_charges"]

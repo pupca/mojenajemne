@@ -302,11 +302,17 @@ export function TenantNew() {
             Nájemné se platí předem: nájem za leden je splatný v den splatnosti v prosinci, první měsíc při začátku
             nájmu.
           </p>
-          <div className="flex min-h-11 items-center gap-2">
-            <Checkbox id="active" name="active" defaultChecked />
-            <Label htmlFor="active" className="text-base font-normal">
-              Smlouva je platná, vystavovat předpisy
-            </Label>
+          <div className="grid gap-1">
+            <div className="flex min-h-11 items-center gap-2">
+              <Checkbox id="active" name="active" aria-describedby="active-help" />
+              <Label htmlFor="active" className="text-base font-normal">
+                Spustit nájem hned a vystavit předpisy
+              </Label>
+            </div>
+            <p id="active-help" className="text-sm text-muted-foreground">
+              Bez zaškrtnutí vznikne koncept: smlouvu můžete upravit, poslat k náhledu a podepsat a nájem spustit
+              později v detailu smlouvy. Hned spusťte jen nájem, který už běží.
+            </p>
           </div>
         </Panel>
 

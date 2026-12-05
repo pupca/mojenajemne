@@ -12,6 +12,11 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Koncept a spuštění nájmu, Očekáváno jen z předpisů, spolehlivé vystavování** (#41, #43; větev `ocekavane-predpisy`, nenasazeno).
+  - *Vystavování*: úloha `generate-monthly-charges` běží podle hodin (`crontab(minute=5)`), ne „24 h od startu beat“. Beat drží stav v `/tmp`, takže se po každém nasazení interval začínal znovu a úloha v provozu nikdy neproběhla (log beat 6. 12.: jen `fetch-bank-notices`, v produkci 0 předpisů).
+  - *Koncept a spuštění*: průvodce zakládá koncept (volba „Spustit nájem hned“ výchozí vypnutá). `GET/POST …/leases/<id>/start/` (`ledger.services.start_preview`, `start_lease`): náhled a spuštění vystaví měsíce od začátku nájmu do příštího (`past: false` vynechá uplynulé). Stav smlouvy úpravou změnit nejde. Detail konceptu má panel „Koncept smlouvy“ a dialog s náhledem předpisů a volbou „Vystavit i uplynulé měsíce“. Aktivní smlouva založená přes API, nebo nové pravidlo u aktivní smlouvy, vystaví hned, co má existovat (`issue_due`).
+  - *Přehled*: `expected` = jen vystavené předpisy splatné v měsíci, `expected_by_period` (rozpad „Za leden · 25 000 Kč“), `missing`/`missing_leases` místo dřívějšího dopočtu `planned`. Karta upozorní na chybějící předpis.
+  - *Ověření*: `uv run pytest` → 137 passed (nové `tests/test_lease_start.py`: 6. 12. → prosinec 1. 12. + leden 15. 12., od 1. 10. → říjen až leden, bez uplynulých jen prosinec a leden, pozdější začátek čeká, API včetně 409 při opakování a 400 při změně stavu, plán crontab). Nové e2e `lease-start.spec.ts` (desktop i mobil, axe dialogu). Vzhled karty, panelu a dialogu zkontrolovaný v prohlížeči.
 - **6. prosince 2026 — Nestabilní axe kontrast v `bank.spec.ts`** (PR #47, nenasazeno).
   - Na stránce Platby se hláška o výsledku (např. „Avízo je načtené…“) zobrazila dřív, než se znovu načetly seznamy, a tlačítka byla do té doby zakázaná (`opacity-50`). Test po hlášce spustil axe, během kontroly se tlačítka povolila a axe je změřil v půlce přechodu průhlednosti (kontrast 3,07 a 2,31). Teď se hláška nastaví až po načtení seznamů (`frontend/src/pages/Bank.tsx`).
   - *Ověření*: před opravou 1 selhání z 10–15 opakování (`npx playwright test e2e/bank.spec.ts --project desktop --repeat-each 15`), po opravě 40/40 na desktopu a 20/20 na mobilu, celá sada 32 passed, lint a `tsc` čisté.
