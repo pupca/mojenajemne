@@ -1,6 +1,6 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#25: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, stránka Podpisy, úprava a mazání smlouvy, lidé v organizaci a bankovní avíza Air Bank s frontou párování. Produkční provoz (jeden server v AWS) je připravený v samostatném PR a čeká na `terraform apply`.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#25: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, stránka Podpisy, úprava a mazání smlouvy, lidé v organizaci a bankovní avíza Air Bank s frontou párování. Produkční server v AWS běží (PR #26), aplikace na něm je nasazená a čeká na DNS domény.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
@@ -8,7 +8,7 @@
 | Banka | Avíza Air Bank a fronta párování sloučené (PR #25) | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
-| Provoz | Infrastruktura a nasazení připravené, nic zatím nevytvořeno | `terraform apply`, DNS záznamy, produkční přístup SES, první nasazení. |
+| Provoz | Server běží, aplikace nasazená (3.65.242.82), zálohy ověřené | DNS záznamy domény, produkční přístup SES, proměnné repozitáře pro deploy, Google klient, schránka avíz. |
 
 ## Dokončené kroky
 
@@ -241,8 +241,13 @@
   - *Django*: `DJANGO_BEHIND_PROXY` (`SECURE_PROXY_SSL_HEADER`), SMTP přihlášení a TLS pro SES (`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`), `STATIC_ROOT` z prostředí. Závislost `gunicorn`.
   - *Deploy workflow*: job `production` na `ubuntu-24.04-arm` sestaví a nahraje obrazy, nahraje `infra/server/` do S3 a přes Session Manager spustí `deploy.sh`.
 - **Ověření** — `terraform validate` OK; `terraform plan` proti účtu (bez S3 backendu, v dočasné kopii): 57 to add, 0 to change, 0 to destroy. Lokální běh produkčního `infra/server/compose.yaml` s obrazy z obou Dockerfile (APP_DOMAIN=localhost, interní certifikát Caddy): migrace a collectstatic prošly, všech šest služeb běží, `/` a `/prehled` 200, `/admin/` a `/static/…` zvenku 404, admin a statika přes lokální port 200, HTTP → 308, hlavičky HSTS, nosniff a DENY, `/assets/*` s immutable cache. Přihlášení `spravce@pilot.test` přes HTTPS 200 se Secure cookie, `/api/auth/me/` vrací organizaci Pilot, přihlášení s cizím Refererem 403. Worker zapisuje do `/data/media`, `pg_dump` vytvoří dump s 32 tabulkami. `uv run pytest` 116 passed, ruff čistý.
-- **Neověřeno** — Skutečné `terraform apply`, cloud-init na serveru, certifikát Let's Encrypt, odeslání přes SES, job `production` v GitHub Actions a obnova ze zálohy na serveru. Ověří se při založení.
-- **Zbývá** — Rozhodnutí zadavatele: DNS domény `mojenajemne.cz` (kde se spravuje) a souhlas s `terraform apply`. Pak DNS záznamy, žádost o produkční přístup SES, proměnné repozitáře, Google klient pro produkční doménu, schránka avíz a první nasazení se zkouškou obnovy.
+- **Založení 5. 12. 2026** — `infra/bootstrap-state.sh` a `terraform apply`: 57 zdrojů. První běh selhal na popisu pravidla security group s apostrofem (AWS ho odmítá, opraveno), druhý doplnil zbylá 2. Následný `terraform plan -detailed-exitcode` vrací 0 (bez změn). Server `i-01901a652c15f1e67`, IP `3.65.242.82`, bucket `mojenajemne-prod-993298895423`.
+  - cloud-init doběhl za 145 s: Docker Compose v5.8.1, datový disk 20 GB na `/srv/data`, swap 2 GB, časovače záloh a aktualizací. Session Manager hlásí Online.
+  - První nasazení ručně z tohoto počítače (stejné kroky jako job `production`: obrazy arm64 do ECR, `infra/server/` do S3, `deploy.sh` přes SSM) s tagem `e71665b`: migrace prošly, běží všech šest služeb, kontrola backendu prošla.
+  - Zvenku: `http://3.65.242.82/` vrací 308 na HTTPS. Porty 22, 5432, 6379, 8000 a 8080 jsou zavřené.
+  - Záloha: ruční spuštění `mojenajemne-backup.service` nahrálo dump do S3; obnova do zkušební databáze `restore_check` prošla (41 záznamů v `django_migrations`), databáze pak smazána.
+- **Neověřeno** — Certifikát Let's Encrypt a přístup přes doménu (DNS `mojenajemne.cz` zatím nemá A ani NS záznamy), odeslání e-mailu přes SES, job `production` v GitHub Actions (chybí proměnné repozitáře).
+- **Zbývá** — DNS záznamy z `terraform output dns_records` u správce domény, žádost o produkční přístup SES, proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET`, Google klient s produkčním URI přesměrování, schránka avíz (`BANK_IMAP_*`), první správce v produkci (`createsuperuser` nebo `add_member`).
 
 ## Zbývá v etapě 1
 

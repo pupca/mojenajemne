@@ -179,6 +179,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — `backend/Dockerfile` zakládá skupinu `app` (`groupadd --gid 10001`) a uživatele v ní.
 - **Důkaz** — `docker compose exec worker id` ukazoval `gid=10001` bez jména; po opravě log workeru varování neobsahuje.
 
+### 5. 12. 2026 — AWS odmítá apostrof v popisu pravidla security group
+
+- **Příznak** — `terraform apply` selhal u `aws_vpc_security_group_ingress_rule` s `InvalidParameterValue: Invalid rule description`; `terraform validate` i `plan` prošly.
+- **Příčina** — Popis pravidla security group smí obsahovat jen písmena, číslice, mezery a znaky `._-:/()#,@[]+=&;{}!$*`. Apostrof ani diakritika nejsou povolené a kontroluje to až API.
+- **Prevence** — Popisy v `infra/terraform/network.tf` piš bez apostrofů a diakritiky.
+- **Důkaz** — Druhý `terraform apply` po úpravě popisů: 2 added; následný plan bez změn.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému
