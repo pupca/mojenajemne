@@ -109,7 +109,7 @@ jobs:
       id-token: write
       contents: read
     env:
-      AWS_REGION: eu-central-1
+      AWS_REGION: eu-north-1
       TAG: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4

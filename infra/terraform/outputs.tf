@@ -19,7 +19,7 @@ output "ops_bucket" {
 }
 
 output "dns_records" {
-  description = "Records to create at the DNS provider of the domain."
+  description = "Records to keep at the DNS provider of the domain (Forpsi, DNSSEC on)."
   value = concat(
     [{ name = var.app_domain, type = "A", value = aws_eip.app.public_ip }],
     [for t in aws_sesv2_email_identity.mail.dkim_signing_attributes[0].tokens : {
@@ -30,7 +30,9 @@ output "dns_records" {
     [
       { name = "bounce.${var.mail_domain}", type = "MX", value = "10 feedback-smtp.${var.region}.amazonses.com" },
       { name = "bounce.${var.mail_domain}", type = "TXT", value = "v=spf1 include:amazonses.com ~all" },
-      { name = "_dmarc.${var.mail_domain}", type = "TXT", value = "v=DMARC1; p=none;" },
+      { name = var.mail_domain, type = "TXT", value = "v=spf1 -all" },
+      { name = "_dmarc.${var.mail_domain}", type = "TXT", value = "v=DMARC1; p=quarantine; adkim=r; aspf=r" },
+      { name = var.mail_domain, type = "CAA", value = "0 issue \"letsencrypt.org\"" },
     ],
   )
 }

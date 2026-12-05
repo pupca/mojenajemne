@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-time: the private, versioned bucket that holds the Terraform state. Safe to run again.
 set -euo pipefail
-export AWS_PROFILE="${AWS_PROFILE:-veracity-serverless}" AWS_REGION=eu-central-1
-BUCKET=mojenajemne-tfstate-993298895423
+export AWS_PROFILE="${AWS_PROFILE:-veracity-serverless}" AWS_REGION=eu-north-1
+BUCKET=mojenajemne-tfstate-eu-north-1-993298895423
 
 [ "$(aws sts get-caller-identity --query Account --output text)" = 993298895423 ] || {
   echo "Wrong AWS account" >&2
