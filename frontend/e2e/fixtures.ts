@@ -10,12 +10,12 @@ export type Demo = {
   /** The namespaced address of a seeded account: tereza.mala@example.test → tereza.mala+NS@example.test. */
   email: (address: string) => string
   manager: string
-  pilot: number
-  other: number
-  lease_2b: number
-  property_2b: number
-  property_3a: number
-  tenant_jana: number
+  pilot: string
+  other: string
+  lease_2b: string
+  property_2b: string
+  property_3a: string
+  tenant_jana: string
 }
 
 function seed(ns: string): Demo {

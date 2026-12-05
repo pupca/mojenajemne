@@ -309,7 +309,7 @@ function PaymentForm({
   onDone,
   onCancel,
 }: {
-  orgId: number
+  orgId: string
   lease: Lease
   onDone: (msg: string) => void
   onCancel: () => void
@@ -414,7 +414,7 @@ function ChargeForm({ base, onDone, onCancel }: { base: string; onDone: (m: stri
   )
 }
 
-function Payments({ orgId, balance, onDone }: { orgId: number; balance: Balance; onDone: (m: string) => void }) {
+function Payments({ orgId, balance, onDone }: { orgId: string; balance: Balance; onDone: (m: string) => void }) {
   const [cancelling, setCancelling] = useState<Balance['payments'][number] | null>(null)
   return (
     <Panel aria-labelledby="payments-heading">
@@ -464,7 +464,7 @@ function CancelPaymentDialog({
   onClose,
   onDone,
 }: {
-  orgId: number
+  orgId: string
   payment: Balance['payments'][number] | null
   onClose: () => void
   onDone: (msg: string) => void

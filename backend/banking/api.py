@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
+from config.ids import parse_id
 from leasing.models import Lease
 from organizations.models import Membership, new_inbound_token
 from organizations.permissions import OrganizationScopedMixin
@@ -109,7 +110,7 @@ class BankTransactionViewSet(
     @action(detail=True, methods=["post"])
     def confirm(self, request, *args, **kwargs):
         tx = self.get_object()
-        lease_id = request.data.get("lease") or tx.suggested_lease_id
+        lease_id = parse_id(request.data.get("lease") or tx.suggested_lease_id)
         lease = Lease.objects.filter(organization=self.organization, pk=lease_id).first()
         if lease is None:
             return Response({"lease": ["Vyberte smlouvu."]}, status=400)

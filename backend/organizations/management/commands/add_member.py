@@ -5,6 +5,8 @@ The user gets no usable password: they sign in with Google using the same e-mail
 administrator sets a password in /admin. Running it again only updates the membership.
 """
 
+import uuid
+
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -17,7 +19,9 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("email")
-        parser.add_argument("--organization", type=int, help="ID organizace (výchozí: jediná)")
+        parser.add_argument(
+            "--organization", type=uuid.UUID, help="ID organizace (výchozí: jediná)"
+        )
         parser.add_argument(
             "--role", choices=Membership.Role.values, default=Membership.Role.MANAGER
         )

@@ -12,6 +12,13 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — UUID identifikátory** (větev `uuid-identifikatory`, nenasazeno).
+  - Všech 16 modelů aplikace má primární klíč UUIDv7 (`config/ids.py`: 74 náhodných bitů, začátek je čas vzniku, takže řazení podle `id` dál znamená pořadí vzniku, na kterém stojí např. pořadí podepisujících nebo předpisů se stejnou splatností). Uživatelé Django (`auth.User`) zůstávají celočíselní, v URL ani API se neobjevují.
+  - Migrace všech pěti aplikací přegenerované od `0001_initial` (zachované `BtreeGistExtension`). URL `<uuid:…>`, ID od klienta (`order` u fotek, `?lease=` u plateb, `lease` při zápisu avíza) přes `parse_id`: neplatné ID je 404/400, ne chyba 500. Frontend: ID jsou řetězce.
+  - `manage.py reset_to_uuid [--execute]`: jednorázový převod databáze se starým schématem. Zachová organizace (název, adresa pro avíza) a členství, smaže ostatní tabulky aplikace a nahrané soubory, migruje znovu. Na databázi s UUID nic nedělá.
+  - *Ověření*: `uv run pytest` → vše prošlo (nové `tests/test_ids.py`: verze 7 a rostoucí pořadí 5000 ID, řazení podle vzniku, neplatná ID v URL a parametrech → 404 / prázdný seznam, avízo s neplatnou smlouvou → 400). `makemigrations --check` bez změn. `npx playwright test` → 31 passed, 1 nestabilní axe kontrast v `bank.spec.ts` (stejně jako na `main`, při opakování 9 z 10 prošlo). `reset_to_uuid` vyzkoušený na vývojové databázi se starým schématem: 2 organizace s adresami pro avíza a 3 členství zachované, druhý běh nic nedělá, `migrate --check` čisté.
+  - *Nasazení (čeká na pokyn)*: produkce má jen zkušební data (2 organizace, 2 členství, 1 nemovitost, 1 smlouva, 1 dokument, 1 podpis), zadavatel zvolil začít znovu. Po nasazení `deploy.sh` spustí `migrate`, který nic neudělá (`0001_initial` je zapsané), takže hned potom na serveru `docker compose exec backend python manage.py reset_to_uuid` (kontrola) a `--execute`. Do té doby API vrací chyby.
+
 - **5. prosince 2026 — Skutečná IP adresa za Caddy** (PR #39, nenasazeno).
   - Příznak v provozu: záznam o podpisu ukazoval IP `172.18.0.6` (kontejner Caddy). `client_ip` četl `REMOTE_ADDR`; stejně tak limity přihlášení v allauth, takže všichni návštěvníci sdíleli jeden limit.
   - Oprava: při `DJANGO_BEHIND_PROXY=1` (v provozu nastaveno) bere `signing.api.client_ip` poslední položku `X-Forwarded-For` a `ALLAUTH_TRUSTED_PROXY_COUNT = 1`.

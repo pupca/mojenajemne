@@ -111,6 +111,8 @@ Počítej částky v haléřích nebo pomocí databázového desetinného typu. 
 
 Použij modulární monolit v **Pythonu, Django a Django REST Framework**, frontend **React + TypeScript**, databázi **PostgreSQL** a soukromé souborové úložiště. Frontend a API provozuj pod stejnou doménou se session přihlášením a CSRF ochranou. Běhy předpisů, importů a upomínek implementuj jako opakovatelně spustitelné úlohy. Pro lokální vývoj dodávej Docker Compose, migrace, demo data pro dvě organizace, zkušební schránku nebo zachytávání e-mailů a README s postupem spuštění.
 
+Identifikátory záznamů v URL a API jsou UUID (verze 7), aby nešly uhodnout ani neprozradily počet záznamů (rozhodnutí zadavatele 6. prosince 2026). Oprávnění se přesto ověřuje u každého objektu.
+
 Plán etap a hranice prvního úkolu jsou v [ROADMAP.md](ROADMAP.md). Vizuální styl a ověření uživatelského rozhraní jsou v [DESIGN.md](DESIGN.md).
 
 ## Akceptační scénáře

@@ -99,7 +99,9 @@ def test_portal_shows_only_own_lease(pilot, outsider, jana, django_capture_on_co
     Payment.objects.create(
         organization=p["org"], lease=p["lease"], received_on=dt.date(2026, 6, 3), amount=28_000_00
     )
-    assert [lease["id"] for lease in client.get("/api/portal/leases/").json()] == [p["lease"].pk]
+    assert [lease["id"] for lease in client.get("/api/portal/leases/").json()] == [
+        str(p["lease"].pk)
+    ]
     detail = client.get(f"/api/portal/leases/{p['lease'].pk}/").json()
     assert detail["variable_symbol"] == "2026002"
     assert [m["amount"] for m in detail["monthly"]] == [25_000_00, 3_000_00]

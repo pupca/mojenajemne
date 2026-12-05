@@ -183,7 +183,7 @@ function OpenItem({
   tx: BankTransaction
   leases: Lease[]
   busy: boolean
-  onConfirm: (lease?: number) => void
+  onConfirm: (lease?: string) => void
   onIgnore: () => void
 }) {
   const [choice, setChoice] = useState('')
@@ -249,7 +249,7 @@ function OpenItem({
               variant="outline"
               className="h-10 px-4"
               disabled={busy || !choice}
-              onClick={() => onConfirm(Number(choice))}
+              onClick={() => onConfirm(choice)}
             >
               Zapsat k vybrané
             </Button>

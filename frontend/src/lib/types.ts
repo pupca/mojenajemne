@@ -1,7 +1,7 @@
 export type MemberRole = 'owner' | 'manager'
-export type LeaseRef = { id: number; label: string }
+export type LeaseRef = { id: string; label: string }
 export type BankTransaction = {
-  id: number
+  id: string
   source: 'email' | 'upload'
   bank: string
   bank_label: string
@@ -24,9 +24,9 @@ export type BankTransaction = {
   received_at: string
   decided_at: string | null
 }
-export type Organization = { id: number; name: string; role: MemberRole }
+export type Organization = { id: string; name: string; role: MemberRole }
 export type Member = {
-  id: number
+  id: string
   name: string
   email: string
   role: MemberRole
@@ -37,7 +37,7 @@ export type Member = {
   is_me: boolean
 }
 export type Me = {
-  id: number
+  id: string
   email: string
   name: string
   is_staff: boolean
@@ -51,27 +51,27 @@ export type PortalStatus = 'none' | 'invited' | 'active'
 export type ChargeRuleKind = 'rent' | 'advance' | 'extra_rent'
 
 export type ChargeRule = {
-  id: number
+  id: string
   item_key: string
   kind: ChargeRuleKind
   label: string
-  property: number | null
+  property: string | null
   amount: number
   valid_from: string
   valid_to: string | null
-  amendment: number | null
+  amendment: string | null
 }
 
 export type PropertyKind = 'flat' | 'house' | 'garage' | 'parking' | 'commercial' | 'other'
 
 export type LeaseStatus = 'draft' | 'active' | 'ended'
 
-export type TenantRef = { id: number; name: string }
+export type TenantRef = { id: string; name: string }
 
 /** A lease as listed under a property or a tenant. */
 export type LeaseSummary = {
-  id: number
-  property: number
+  id: string
+  property: string
   property_name: string
   address: string
   tenants: TenantRef[]
@@ -86,7 +86,7 @@ export type Occupancy = 'occupied' | 'vacant' | 'inactive'
 
 /** The rented thing itself: a flat, garage or parking space at an address. */
 export type Property = {
-  id: number
+  id: string
   name: string
   address: string
   kind: PropertyKind
@@ -105,14 +105,14 @@ export type Property = {
   cover_photo: string | null
 }
 
-export type PropertyPhoto = { id: number; url: string; width: number; height: number; position: number }
+export type PropertyPhoto = { id: string; url: string; width: number; height: number; position: number }
 
 export type PropertyDetail = Property & { leases: LeaseSummary[]; photos: PropertyPhoto[] }
 
 export type Listing = { title: string; text: string; photo_count: number }
 
 export type Tenant = {
-  id: number
+  id: string
   name: string
   email: string
   phone: string
@@ -125,18 +125,18 @@ export type Tenant = {
 }
 
 export type AmendmentChange = {
-  id?: number
+  id?: string
   kind: 'set_amount' | 'add_item'
   item_key?: string
   charge_kind?: ChargeRuleKind | ''
   label?: string
-  property?: number | null
+  property?: string | null
   amount: number
   valid_to?: string | null
 }
 
 export type Amendment = {
-  id: number
+  id: string
   label: string
   signed_on: string | null
   effective_from: string
@@ -157,21 +157,21 @@ export type AmendmentPreview = {
   }[]
   monthly_total_before: number
   monthly_total_after: number
-  affected_issued_charges: { id: number; label: string; period: string; amount: number }[]
+  affected_issued_charges: { id: string; label: string; period: string; amount: number }[]
   warnings: string[]
 }
 
 export type Lease = {
-  id: number
-  property: number
+  id: string
+  property: string
   property_name: string
   address: string
-  tenants: number[]
+  tenants: string[]
   tenant_names: string
   tenant_list: TenantRef[]
-  contact: number | null
+  contact: string | null
   contact_detail: {
-    id: number
+    id: string
     name: string
     email: string
     portal_status: PortalStatus
@@ -198,11 +198,11 @@ export type HistoryRow = {
   paid: number
   remaining: number
   status: MonthStatus
-  items: { id: number; kind: string; label: string; amount: number }[]
+  items: { id: string; kind: string; label: string; amount: number }[]
 }
 
 export type Payment = {
-  id: number
+  id: string
   received_on: string
   amount: number
   variable_symbol: string
@@ -212,7 +212,7 @@ export type Payment = {
 }
 
 export type Deposit = {
-  id: number
+  id: string
   amount: number
   received_on: string | null
   returned_on: string | null
@@ -248,10 +248,10 @@ export type OverviewItemKind =
 /** One thing to handle on the home screen, computed by the server. */
 export type OverviewItem = {
   kind: OverviewItemKind
-  property: number
+  property: string
   property_name: string
   address: string
-  lease: number | null
+  lease: string | null
   tenants: TenantRef[]
   amount: number | null
   date: string | null
@@ -259,7 +259,7 @@ export type OverviewItem = {
   label: string
   photo_count?: number
   /** Document items (sign_me, awaiting_tenant, unsigned): the document and its title in `label`. */
-  document?: number
+  document?: string
   pdf?: boolean
   declined?: boolean
 }
@@ -278,10 +278,10 @@ export type Overview = {
   vacant: number
   worklist: OverviewItem[]
   recent_payments: {
-    id: number
+    id: string
     received_on: string
     amount: number
-    lease: number
+    lease: string
     property_name: string
     tenant_names: string
   }[]
@@ -290,11 +290,11 @@ export type Overview = {
 export type DocumentKind = 'contract' | 'amendment' | 'handover' | 'settlement' | 'other'
 
 export type LeaseDocument = {
-  id: number
+  id: string
   kind: DocumentKind
   kind_label: string
   title: string
-  amendment: number | null
+  amendment: string | null
   amendment_label: string
   original_name: string
   content_type: string
@@ -309,7 +309,7 @@ export type LeaseDocument = {
 }
 
 export type SignatureHistoryItem = {
-  id: number
+  id: string
   method: Signature['method']
   status: Signature['status']
   status_label: string
@@ -319,7 +319,7 @@ export type SignatureHistoryItem = {
 }
 
 export type SignatureSigner = {
-  id: number
+  id: string
   role: 'tenant' | 'landlord'
   name: string
   email: string
@@ -334,7 +334,7 @@ export type SignatureSigner = {
 }
 
 export type Signature = {
-  id: number
+  id: string
   method: 'in_app' | 'external'
   status: 'pending' | 'completed' | 'declined' | 'cancelled'
   status_label: string
@@ -351,7 +351,7 @@ export type Signature = {
 }
 
 export type PortalLeaseSummary = {
-  id: number
+  id: string
   property_name: string
   address: string
   organization: string
@@ -373,12 +373,12 @@ export type PortalLease = PortalLeaseSummary & {
   next_due: { date: string; amount: number } | null
   history: HistoryRow[]
   qr_payment: string | null
-  payments: { id: number; received_on: string; amount: number }[]
+  payments: { id: string; received_on: string; amount: number }[]
   documents_to_sign: number
 }
 
 export type PortalDocument = {
-  id: number
+  id: string
   title: string
   kind_label: string
   created_at: string

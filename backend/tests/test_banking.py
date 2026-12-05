@@ -151,6 +151,8 @@ def test_ignore_reopen_and_choose_another_lease(pilot):
     p = pilot
     tx, _ = services.ingest(notice(address(p), vs=""))
     assert p["client"].post(url(p, f"transactions/{tx.pk}/confirm/")).status_code == 400
+    bad = p["client"].post(url(p, f"transactions/{tx.pk}/confirm/"), {"lease": "12"}, format="json")
+    assert bad.status_code == 400
     assert p["client"].post(url(p, f"transactions/{tx.pk}/ignore/")).data["status"] == "ignored"
     assert p["client"].post(url(p, f"transactions/{tx.pk}/reopen/")).data["status"] == "review"
     response = p["client"].post(

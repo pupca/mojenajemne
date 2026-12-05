@@ -13,6 +13,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from config.ids import uuid_pk
 from leasing.models import LeaseDocument, Tenant
 from organizations.models import Organization
 
@@ -31,6 +32,8 @@ def signed_document_path(request: "SignatureRequest", filename: str) -> str:
 class SignatureRequest(models.Model):
     """One round of signing. EXTERNAL marks a document signed outside the app (paper, another
     tool): it has no signers and is completed right away."""
+
+    id = uuid_pk()
 
     class Method(models.TextChoices):
         IN_APP = "in_app", "V aplikaci"
@@ -86,6 +89,8 @@ class SignatureRequest(models.Model):
 
 
 class Signer(models.Model):
+    id = uuid_pk()
+
     class Role(models.TextChoices):
         TENANT = "tenant", "Nájemník"
         LANDLORD = "landlord", "Pronajímatel"

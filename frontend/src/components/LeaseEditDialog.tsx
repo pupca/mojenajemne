@@ -14,7 +14,7 @@ import { useSubmit } from '../lib/useSubmit'
 import { Button, Field, Notice } from './app-ui'
 
 type Props = {
-  orgId: number
+  orgId: string
   lease: Lease
   open: boolean
   onClose: () => void

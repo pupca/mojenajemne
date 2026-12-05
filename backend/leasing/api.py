@@ -15,6 +15,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from config.ids import parse_id
 from organizations.permissions import OrganizationScopedMixin
 from portal import invites
 from signing import services as signing
@@ -638,8 +639,9 @@ class PropertyPhotoViewSet(
     def reorder(self, request, *args, **kwargs):
         """Body {"order": [photo ids]}: the first one becomes the cover photo."""
         order = request.data.get("order")
+        order = [parse_id(i) for i in order] if isinstance(order, list) else None
         current = set(self.get_queryset().values_list("id", flat=True))
-        if not isinstance(order, list) or set(order) != current or len(order) != len(current):
+        if order is None or set(order) != current or len(order) != len(current):
             return Response(
                 {"order": "Pošlete pořadí všech fotek nemovitosti."},
                 status=status.HTTP_400_BAD_REQUEST,

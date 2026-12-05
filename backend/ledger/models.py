@@ -2,12 +2,15 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from config.ids import uuid_pk
 from leasing.models import ChargeRule, Lease
 from organizations.models import Organization
 
 
 class Charge(models.Model):
     """Předpis: a concrete amount the tenant owes for an item and period."""
+
+    id = uuid_pk()
 
     class Kind(models.TextChoices):
         RENT = "rent", "Nájemné"
@@ -53,6 +56,8 @@ class Charge(models.Model):
 class Payment(models.Model):
     """Přijatá platba. Counts towards the lease total; mistakes are cancelled, not deleted."""
 
+    id = uuid_pk()
+
     class Source(models.TextChoices):
         MANUAL = "manual", "Ruční zadání"
         BANK = "bank", "Z banky"
@@ -95,6 +100,8 @@ class Payment(models.Model):
 
 class Deposit(models.Model):
     """Jistota. Tracked on its own and never part of the lease balance."""
+
+    id = uuid_pk()
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
     lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="deposits")

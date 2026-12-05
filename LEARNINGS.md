@@ -213,3 +213,11 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Příčina** — Za Caddy je `REMOTE_ADDR` vždy proxy. Skutečná adresa je v `X-Forwarded-For`; Caddy bez `trusted_proxies` hlavičku od klienta zahodí a zapíše adresu spojení (ověřeno kontejnerem `caddy:2-alpine`).
 - **Prevence** — IP návštěvníka ber jen přes `signing.api.client_ip` (poslední položka `X-Forwarded-For` při `BEHIND_PROXY`), allauth má `ALLAUTH_TRUSTED_PROXY_COUNT`. Kdyby před Caddy přibyla další proxy (CDN, load balancer), zvyš počet důvěryhodných proxy na obou místech.
 - **Ověření** — `backend/tests/test_client_ip.py`.
+
+### 6. prosince 2026 — UUID klíče a pořadí podle `id`
+
+- **Příznak** — Řada řazení používá `id`/`pk` jako pořadí vzniku (podepisující nájemník před pronajímatelem, předpisy se stejnou splatností, pořadí organizací). Náhodné UUIDv4 by je zamíchaly.
+- **Příčina** — S celočíselným klíčem bylo `id` zároveň časová osa; kód s tím počítal, aniž to někde stálo.
+- **Prevence** — Klíče jsou UUIDv7 z `config.ids.uuid7` (čas + čítač v rámci milisekundy), takže pořadí vzniku platí dál. Kde na pořadí záleží napříč procesy, řaď podle explicitního pole (datum, `position`). ID od klienta mimo URL parsuj přes `config.ids.parse_id`, filtr UUID sloupce neplatnou hodnotou spadne.
+- **Ověření** — `backend/tests/test_ids.py`, `tests/test_signing.py` (pořadí podepisujících).
+

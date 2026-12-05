@@ -3,6 +3,7 @@ from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from config.ids import parse_id
 from core.bank import BankAccountError, spayd
 from core.dates import month_end, parse_period
 from leasing.api import LeaseChildViewSet, OrgRelatedField
@@ -168,7 +169,7 @@ class PaymentViewSet(
     def get_queryset(self):
         qs = Payment.objects.filter(organization=self.organization)
         lease = self.request.query_params.get("lease")
-        return qs.filter(lease_id=lease) if lease else qs
+        return qs.filter(lease_id=parse_id(lease)) if lease else qs
 
     def perform_create(self, serializer):
         serializer.save(organization=self.organization, recorded_by=self.request.user)

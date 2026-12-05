@@ -65,7 +65,7 @@ const TENANT_PASSWORD = 'Pevne-heslo-2026'
 
 /** Logs the tenant into the portal: from the invitation link the first time, else with the password. */
 async function tenantLogin(tenant: Page, page: Page, title: string, since: number, email: string) {
-  const mail = await mailMatch(title, /(\/heslo\/[\w-]+\/[\w-]+|\/portal\/\d+)/, since)
+  const mail = await mailMatch(title, /(\/heslo\/[\w-]+\/[\w-]+|\/portal\/[\da-f-]{36})/, since)
   if (mail.startsWith('/heslo/')) {
     await tenant.goto(new URL(mail, page.url()).href)
     await tenant.getByLabel('Nové heslo').fill(TENANT_PASSWORD)
@@ -165,7 +165,7 @@ test('nájemnice vidí v portálu platby a předpisy', async ({ page, demo }) =>
   await expectAccessible(page)
   // No manager pages for a tenant.
   await page.goto('/prehled')
-  await expect(page).toHaveURL(/\/portal\/\d+/)
+  await expect(page).toHaveURL(/\/portal\/[\da-f-]{36}/)
 })
 
 test('správce nahraje dokument a rovnou vyžádá podpis', async ({ page, demo }, testInfo) => {

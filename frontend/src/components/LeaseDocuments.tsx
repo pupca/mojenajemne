@@ -71,12 +71,12 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
   // A link from Přehled (?dokument=ID, with &podpis=1 for the request) opens the document right away.
   const [params, setParams] = useSearchParams()
   const [opened, setOpened] = useState(() => ({
-    id: params.get('dokument') ? Number(params.get('dokument')) : null,
+    id: params.get('dokument') || null,
     request: params.get('podpis') === '1',
     n: 0,
   }))
   const detail = documents?.find((d) => d.id === opened.id) ?? null
-  const openDetail = (id: number, request = false) => setOpened((o) => ({ id, request, n: o.n + 1 }))
+  const openDetail = (id: string, request = false) => setOpened((o) => ({ id, request, n: o.n + 1 }))
 
   const done = (text: string) => {
     setEditing(null)
@@ -565,7 +565,7 @@ function EditDocumentDialog({
     const payload = {
       title: String(form.get('title')).trim(),
       kind: form.get('kind'),
-      amendment: form.get('amendment') ? Number(form.get('amendment')) : null,
+      amendment: form.get('amendment') || null,
     }
     run(async () => {
       const saved = await api<LeaseDocument>(`${url}${document.id}/`, { method: 'PATCH', json: payload })

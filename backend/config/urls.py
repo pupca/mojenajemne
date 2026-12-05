@@ -45,7 +45,7 @@ urlpatterns = [
     path("api/auth/password/set/", org_api.password_set),
     path("api/auth/password/reset/", org_api.password_reset),
     path("api/portal/", include("portal.urls")),
-    path("api/orgs/<int:org_id>/", include(org.urls)),
-    path("api/orgs/<int:org_id>/leases/<int:lease_id>/", include(lease.urls)),
-    path("api/orgs/<int:org_id>/properties/<int:property_id>/", include(prop.urls)),
+    path("api/orgs/<uuid:org_id>/", include(org.urls)),
+    path("api/orgs/<uuid:org_id>/leases/<uuid:lease_id>/", include(lease.urls)),
+    path("api/orgs/<uuid:org_id>/properties/<uuid:property_id>/", include(prop.urls)),
 ]

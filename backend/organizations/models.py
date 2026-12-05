@@ -3,6 +3,8 @@ import secrets
 from django.conf import settings
 from django.db import models
 
+from config.ids import uuid_pk
+
 
 def new_inbound_token() -> str:
     """Random local part of the organization's address for bank notices; never the ID."""
@@ -11,6 +13,7 @@ def new_inbound_token() -> str:
 
 
 class Organization(models.Model):
+    id = uuid_pk()
     name = models.CharField("název", max_length=200)
     default_due_day = models.PositiveSmallIntegerField("výchozí den splatnosti", default=15)
     inbound_token = models.CharField(
@@ -31,6 +34,8 @@ class Organization(models.Model):
 
 
 class Membership(models.Model):
+    id = uuid_pk()
+
     class Role(models.TextChoices):
         OWNER = "owner", "Vlastník organizace"
         MANAGER = "manager", "Správce"

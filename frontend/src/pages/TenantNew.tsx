@@ -101,12 +101,12 @@ export function TenantNew() {
       bank_account: text('bank_account'),
       initial_rules: initialRules,
     }
-    if (tenantMode === 'existing') payload.tenants = [Number(form.get('tenant'))]
+    if (tenantMode === 'existing') payload.tenants = [String(form.get('tenant'))]
     else
       payload.new_tenants = people
         .filter((p, i) => i === 0 || p.name.trim())
         .map((p) => ({ name: p.name.trim(), email: p.email.trim(), phone: p.phone.trim() }))
-    if (propertyMode === 'existing') payload.property = Number(form.get('property')) || undefined
+    if (propertyMode === 'existing') payload.property = (form.get('property') as string) || undefined
     else
       payload.new_property = {
         name: text('property_name'),

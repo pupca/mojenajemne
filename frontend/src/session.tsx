@@ -9,7 +9,7 @@ type Session = {
   google: boolean
   organization: Organization | null
   /** Switches the active organization (remembered in this browser). */
-  selectOrganization: (id: number) => void
+  selectOrganization: (id: string) => void
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
   /** Takes over a session the server just started (after setting a password). */
@@ -23,7 +23,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
   const [google, setGoogle] = useState(false)
-  const [selected, setSelected] = useState<number | null>(() => Number(localStorage.getItem(ORG_KEY)) || null)
+  const [selected, setSelected] = useState<string | null>(() => localStorage.getItem(ORG_KEY) || null)
 
   useEffect(() => {
     api<{ google: boolean }>('/api/auth/csrf/')
@@ -46,7 +46,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setMe(null)
   }, [])
 
-  const selectOrganization = useCallback((id: number) => {
+  const selectOrganization = useCallback((id: string) => {
     localStorage.setItem(ORG_KEY, String(id))
     setSelected(id)
   }, [])
