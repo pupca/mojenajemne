@@ -35,6 +35,14 @@ test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, test
   await expect(page.getByRole('region', { name: 'Historie nájemníků' })).toContainText('Tomáš Beneš')
   await check(page, '1c-jednotka', project)
 
+  await page.goto('/jednotky/3')
+  await expect(page.getByRole('heading', { name: 'Byt 3A', level: 1 })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Fotky' }).getByRole('img')).toHaveCount(2)
+  await check(page, '1d-volna-jednotka', project)
+  await page.getByRole('button', { name: 'Připravit inzerát' }).click()
+  await expect(page.getByLabel('Text inzerátu')).toHaveValue(/Pronájem bytu 2\+kk/)
+  await check(page, '1e-inzerat', project)
+
   await page.goto('/najemnici')
   await expect(page.getByRole('heading', { name: 'Nájemníci', level: 1 })).toBeVisible()
   await check(page, '2-najemnici', project)

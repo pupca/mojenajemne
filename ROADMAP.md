@@ -16,7 +16,7 @@ Požadavky a akceptace jsou v [requirements.md](requirements.md). Aktuální sta
 2. **Přístup a nájem.** Přidej přihlášení správce, členství v organizaci, jednotku a nájemní smlouvu. Připrav demo data pro dvě organizace a integrační ověření přístupu přes přímé ID. Zahrň účinné dodatky a vazbu smlouvy na vedlejší jednotku.
 3. **Měsíční předpis.** Ke smlouvě nastav nájemné a jednu zálohu a umožni opakovat generování za stejné období bez duplicit. Po ověření základního toku přidej zvýšení nájmu a časově omezený pronájem stání jako samostatnou položku.
 4. **Úhrada a saldo.** Umožni ručně zaevidovat příchozí platbu ke smlouvě, včetně částečné úhrady a storna. Saldo je součet předpisů minus součet plateb. Projdi ve správní části aplikace scénář 28 000 Kč → 20 000 Kč → 8 000 Kč → nulový zůstatek.
-5. **Nemovitosti a nájemníci.** Odděl nájemníka jako osobu od smlouvy a postav navigaci kolem nemovitostí a nájemníků, včetně historie nájemníků u jednotky. Potom přidej fotky, parametry jednotky a přípravu inzerátu.
+5. **Nemovitosti a nájemníci.** Odděl nájemníka jako osobu od smlouvy a postav navigaci kolem nemovitostí a nájemníků, včetně historie nájemníků u jednotky. Potom přidej fotky, parametry jednotky a přípravu inzerátu. (Hotovo, viz PROGRESS.md.)
 6. **Předání.** Ověř čerstvé lokální spuštění, migrace, demo data, izolaci organizací a opakované generování předpisů. Aktualizuj stav projektu.
 
 ## Vstupy pro pozdější etapy

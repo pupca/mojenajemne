@@ -94,6 +94,10 @@ TIME_ZONE = "Europe/Prague"
 USE_I18N = True
 USE_TZ = True
 
+# Uploaded files (unit photos) are private: no MEDIA_URL, the API serves them after a
+# permission check. In production point MEDIA_ROOT at persistent, backed-up storage.
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 

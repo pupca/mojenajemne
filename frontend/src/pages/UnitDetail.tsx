@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Camera, FileText, UserPlus } from 'lucide-react'
+import { FileText, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Notice, PageHeader, Panel } from '../components/app-ui'
 import { LeaseStatusBadge, OccupancyBadge, TenantLinks, leasePeriod, unitKindLabel } from '../components/domain'
 import { useBreadcrumbs } from '../components/Layout'
+import { ListingCard, UnitParameters, UnitPhotos } from '../components/UnitListing'
 import type { UnitDetail as UnitDetailData } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useSession } from '../session'
@@ -13,10 +15,9 @@ import { useSession } from '../session'
 export function UnitDetail() {
   const { organization } = useSession()
   const { unitId } = useParams()
-  const { data: unit, error } = useApi<UnitDetailData>(
-    organization ? `/api/orgs/${organization.id}/units/${unitId}/` : null,
-    'Jednotka neexistuje nebo k ní nemáte přístup.',
-  )
+  const url = organization ? `/api/orgs/${organization.id}/units/${unitId}/` : null
+  const [message, setMessage] = useState('')
+  const { data: unit, error, reload } = useApi<UnitDetailData>(url, 'Jednotka neexistuje nebo k ní nemáte přístup.')
   useBreadcrumbs([
     { label: 'Nemovitosti', to: '/nemovitosti' },
     ...(unit ? [{ label: unit.property_name, to: `/nemovitosti/${unit.property}` }] : []),
@@ -26,6 +27,10 @@ export function UnitDetail() {
   if (error) return <Notice tone="danger">{error}</Notice>
   if (!unit) return <Skeleton className="h-40 w-full" />
   const current = unit.current_lease
+  const changed = (text: string) => {
+    setMessage(text)
+    void reload()
+  }
   const newTenant = (
     <Button asChild className="h-10 px-4 hover:bg-primary-hover">
       <Link to={`/najemnici/novy?jednotka=${unit.id}`}>
@@ -37,6 +42,7 @@ export function UnitDetail() {
 
   return (
     <div className="space-y-6">
+      {message && <Notice tone="success">{message}</Notice>}
       <PageHeader
         title={unit.label}
         description={`${unitKindLabel(unit.kind)} · ${unit.address || unit.property_name}`}
@@ -74,16 +80,11 @@ export function UnitDetail() {
             </p>
           )}
         </Panel>
-        <Panel aria-labelledby="listing-heading" className="space-y-2 bg-muted/40 shadow-none">
-          <h2 id="listing-heading" className="flex items-center gap-2 font-display text-lg font-bold">
-            <Camera aria-hidden="true" className="size-5 text-brand-foreground" />
-            Fotky a inzerát
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Připravujeme: fotky, parametry jednotky a text inzerátu ke zkopírování, například na Facebook.
-          </p>
-        </Panel>
+        <ListingCard unit={unit} url={url!} />
       </div>
+
+      <UnitParameters unit={unit} url={url!} onSaved={changed} />
+      <UnitPhotos unit={unit} url={url!} onChanged={changed} />
 
       <Panel aria-labelledby="history-heading" className="space-y-4">
         <h2 id="history-heading" className="font-display text-lg font-bold">

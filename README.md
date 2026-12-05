@@ -38,6 +38,8 @@ npm install
 npm run dev                              # http://localhost:5173, /api a /admin jdou na Django
 ```
 
+Fotky jednotek se ukládají do `MEDIA_ROOT` (výchozí `backend/media/`, mimo git) a stahují se jen přes API. `flush` je nesmaže; staré demo soubory můžeš smazat ručně (`rm -rf backend/media/units`).
+
 Ruční vystavení předpisů: `uv run python manage.py generate_charges --period 2026-12`.
 
 ### Testy a kontroly

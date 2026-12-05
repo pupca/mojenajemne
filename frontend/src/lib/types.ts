@@ -56,9 +56,23 @@ export type Unit = {
   status: 'available' | 'rented' | 'inactive'
   occupancy: Occupancy
   current_lease: LeaseSummary | null
+  /** Decimal as a string, e.g. "54.0". */
+  area: string | null
+  layout: string
+  floor: number | null
+  asking_rent: number | null
+  asking_services: number | null
+  available_from: string | null
+  description: string
+  photo_count: number
+  cover_photo: string | null
 }
 
-export type UnitDetail = Unit & { leases: LeaseSummary[] }
+export type UnitPhoto = { id: number; url: string; width: number; height: number; position: number }
+
+export type UnitDetail = Unit & { leases: LeaseSummary[]; photos: UnitPhoto[] }
+
+export type Listing = { title: string; text: string; photo_count: number }
 
 export type Tenant = {
   id: number
