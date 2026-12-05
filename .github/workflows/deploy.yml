@@ -73,25 +73,19 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
-      - name: Start backend with demo data
+      - name: Install backend
         working-directory: backend
-        run: |
-          uv sync --frozen
-          uv run python manage.py migrate
-          uv run python manage.py seed_demo
-          nohup uv run python manage.py runserver 127.0.0.1:8000 > /tmp/django.log 2>&1 &
-      - name: Start frontend
+        run: uv sync --frozen
+      - name: Install frontend
         working-directory: frontend
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          nohup npx vite > /tmp/vite.log 2>&1 &
-          npx wait-on -t 60000 http-get://127.0.0.1:8000/api/auth/csrf/ http-get://127.0.0.1:5173/api/auth/csrf/
+      # Playwright starts the backend (mojenajemne_e2e database) and Vite itself and seeds
+      # demo data per worker, see frontend/playwright.config.ts.
       - name: Playwright + axe (390 and 1440 px)
         working-directory: frontend
         run: npx playwright test --trace off
-      - if: failure()
-        run: tail -n 50 /tmp/django.log /tmp/vite.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:

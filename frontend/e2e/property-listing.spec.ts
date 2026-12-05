@@ -1,13 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, signIn, test, unique } from './fixtures'
 
-async function login(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('E-mail').fill('spravce@pilot.test')
-  await page.getByLabel('Heslo').fill('demo-heslo-2026')
-  await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
-}
 
 async function expectAccessible(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
@@ -31,11 +25,11 @@ async function syntheticJpeg(page: Page, color: string) {
   return Buffer.from(dataUrl.split(',')[1], 'base64')
 }
 
-test('správce založí nemovitost, doplní parametry a fotky a připraví inzerát', async ({ page, context }, testInfo) => {
+test('správce založí nemovitost, doplní parametry a fotky a připraví inzerát', async ({ page, context, demo }, testInfo) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   // Both projects share one database, so each creates its own property.
-  const unit = `Byt 7C ${testInfo.project.name}`
-  await login(page)
+  const unit = `Byt 7C ${unique(testInfo)}`
+  await signIn(page, demo.manager)
 
   await page.goto('/nemovitosti')
   await page.getByRole('button', { name: 'Nová nemovitost' }).click()

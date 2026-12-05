@@ -72,12 +72,17 @@ cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check
 cd frontend && npm run lint && npm run build
 ```
 
-Backendové testy běží proti PostgreSQL (databázová omezení a souběh). **E2E testy** (Playwright + axe, šířky 390 a 1440 px) potřebují běžící backend i frontend s čerstvými demo daty, protože zapisují platby:
+Backendové testy běží proti PostgreSQL (databázová omezení a souběh). **E2E testy** (Playwright + axe, šířky 390 a 1440 px) si spustí vlastní backend (port 8001, databáze `mojenajemne_e2e`) a frontend (port 5174). Vývojové servery ani vývojová data se jich netýkají. Stačí běžící PostgreSQL a nainstalovaný backend (`backend/.venv`):
 
 ```sh
-cd backend && uv run python manage.py flush --no-input && uv run python manage.py seed_demo
 cd frontend && npx playwright install chromium && npm run e2e
+npx playwright test e2e/signing.spec.ts --project desktop   # jen jeden spec, při ladění
 ```
+
+- Každý běh dostane čistou databázi zkopírovanou ze šablony `mojenajemne_e2e_tpl` (`manage.py e2e_db`, asi 2 s). Šablona se přestaví jen po změně migrací.
+- Každý worker si založí vlastní sadu demo dat (`seed_demo --namespace desktop-p0`, e-maily `spravce+desktop-p0@pilot.test`), proto testy běží paralelně (`frontend/e2e/fixtures.ts`). Přihlašují se přes API; přihlašovací formulář pokrývá `overview.spec.ts`.
+- Test, který mění zaseté záznamy, použije `freshDemo` (vlastní data jen pro sebe).
+- Média a e-maily e2e běhu jsou v `backend/.e2e/` (mimo git).
 
 Snímky obrazovky se ukládají do `frontend/test-results/`. Kompletní sadu všech obrazovek pro revizi návrhu (1440 a 390 px) uloží `e2e/screens.spec.ts` do `frontend/test-results/screens/`. Komponenty UI jsou ze shadcn/ui (`frontend/components.json`). Další přidáš příkazem `cd frontend && npx shadcn@latest add <komponenta>`.
 

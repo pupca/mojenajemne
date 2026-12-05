@@ -130,6 +130,20 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Pohled, který se zobrazuje v iframe, má `@xframe_options_sameorigin`; backendový test kontroluje hlavičku. Náhled PDF ověřit v prohlížeči s PDF prohlížečem (panel aplikace), ne headless screenshotem.
 - **Důkaz** — `test_full_flow_in_portal` (bez opravy `assert 'DENY' == 'SAMEORIGIN'`).
 
+### 5. prosince 2026 — Paralelní e2e testy vyčerpaly spojení do PostgreSQL
+
+- **Příznak** — Při 6–8 workerech padaly testy s `remaining connection slots are reserved for non-replication superuser connections`.
+- **Příčina** — `conn_max_age=60` drží spojení po dobu 60 s, ale `runserver` obsluhuje každý požadavek v novém vlákně. Každé vlákno si otevře vlastní spojení, které po dobu `conn_max_age` zůstane otevřené.
+- **Prevence** — `DJANGO_CONN_MAX_AGE` v `config/settings.py` (výchozí 60); e2e backend ho nastavuje na 0 (`frontend/e2e/env.ts`). Trvalá spojení mají smysl jen u serveru s trvalými vlákny (gunicorn).
+- **Důkaz** — `npx playwright test --workers 8` → 22 passed po změně, předtím 4 failed s chybou spojení.
+
+### 5. prosince 2026 — E2E testy závislé na pořadí a sdílených datech
+
+- **Příznak** — Test portálu prošel jen v celé sadě (předpisy pro Byt 2B vytvořil dřívější `lease.spec.ts`), sada běžela s `workers: 1` a vyžadovala ruční `flush && seed_demo` nad vývojovou databází.
+- **Příčina** — Všechny testy četly i měnily tytéž zaseté záznamy jedné databáze.
+- **Prevence** — Worker Playwrightu běží vždy jen pro jeden projekt, takže jmenný prostor `projekt-pN` (`seed_demo --namespace`) odděluje desktop i mobil i workery. Názvy vytvořených záznamů mají příponu `unique(testInfo)`, test měnící zaseté záznamy používá `freshDemo`. Ověřit `--repeat-each 2`.
+- **Důkaz** — `npx playwright test --repeat-each 2 --workers 6` → 44 passed.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

@@ -1,17 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, signIn, test } from './fixtures'
 
-// Runs last (alphabetical order, one worker), so the pilot lease already has charges and payments.
 // Design drafts (/navrhy/…) render demo data; this checks they load, are accessible
 // and saves screenshots for design review in test-results/screens/.
 
-async function login(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('E-mail').fill('spravce@pilot.test')
-  await page.getByLabel('Heslo').fill('demo-heslo-2026')
-  await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
-}
 
 async function check(page: Page, name: string, project: string) {
   // Sheets and dialogs slide in; axe would otherwise sample half-transparent text.
@@ -23,9 +16,9 @@ async function check(page: Page, name: string, project: string) {
   await page.screenshot({ path: `test-results/screens/${project}-${name}.png`, fullPage: true })
 }
 
-test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, testInfo) => {
+test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page, demo }, testInfo) => {
   const project = testInfo.project.name
-  await login(page)
+  await signIn(page, demo.manager)
   await expect(page.getByRole('table', { name: 'K vyřízení' })).toBeVisible()
   await check(page, '0-prehled', project)
 
@@ -33,12 +26,12 @@ test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, test
   await expect(page.getByRole('heading', { name: 'Nemovitosti', level: 1 })).toBeVisible()
   await check(page, '1-nemovitosti', project)
 
-  await page.goto('/nemovitosti/1')
+  await page.goto(`/nemovitosti/${demo.property_2b}`)
   await expect(page.getByRole('heading', { name: 'Historie nájemníků' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Historie nájemníků' })).toContainText('Tomáš Beneš')
   await check(page, '1b-nemovitost', project)
 
-  await page.goto('/nemovitosti/3')
+  await page.goto(`/nemovitosti/${demo.property_3a}`)
   await expect(page.getByRole('heading', { name: 'Byt 3A', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Fotky' }).getByRole('img')).toHaveCount(2)
   await check(page, '1c-volna-nemovitost', project)
@@ -50,11 +43,11 @@ test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, test
   await expect(page.getByRole('heading', { name: 'Nájemníci', level: 1 })).toBeVisible()
   await check(page, '2-najemnici', project)
 
-  await page.goto('/najemnici/1')
+  await page.goto(`/najemnici/${demo.tenant_jana}`)
   await expect(page.getByRole('heading', { name: 'Jana Nováková' })).toBeVisible()
   await check(page, '2b-najemnik', project)
 
-  await page.goto('/smlouvy/1')
+  await page.goto(`/smlouvy/${demo.lease_2b}`)
   await expect(page.getByRole('heading', { name: 'Byt 2B' })).toBeVisible()
   await check(page, '2c-smlouva', project)
 
