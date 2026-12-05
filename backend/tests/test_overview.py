@@ -42,22 +42,24 @@ def test_month_numbers_and_worklist_order(pilot):
         ("vacant", "Stání G12"),
     ]
     overdue = data["worklist"][0]
+    # The rest of November, due in advance on 15 October.
     assert (overdue["amount"], overdue["date"], overdue["days"]) == (
         8_000 * KC,
-        dt.date(2026, 11, 15),
-        20,
+        dt.date(2026, 10, 15),
+        51,
     )
     assert overdue["lease"] == p["lease"].pk
     assert overdue["tenants"] == [{"id": p["tenant"].pk, "name": "Jana Nováková"}]
     assert [row["amount"] for row in data["recent_payments"]] == [20_000 * KC, 140_000 * KC]
 
-    # December is not issued yet: the rules still say what to expect.
+    # December expects the January rent (due 15 December), not issued yet: the rules plan it.
     december = overview(p["org"].pk, dt.date(2026, 12, 1), TODAY)
     assert (december["expected"], december["planned"]) == (28_000 * KC, 28_000 * KC)
 
-    # Once December is issued and nothing is overdue, the lease shows what is due next.
+    # December and January issued, everything up to December paid: January is due next.
     generate_charges(p["lease"], dt.date(2026, 12, 1))
-    pay(p, dt.date(2026, 12, 1), 8_000 * KC)
+    generate_charges(p["lease"], dt.date(2027, 1, 1))
+    pay(p, dt.date(2026, 12, 1), 36_000 * KC)
     data = overview(p["org"].pk, dt.date(2026, 12, 1), TODAY)
     assert kinds(data) == [("due", "Byt 2B"), ("vacant", "Stání G12")]
     assert (data["worklist"][0]["amount"], data["worklist"][0]["date"]) == (
@@ -67,7 +69,7 @@ def test_month_numbers_and_worklist_order(pilot):
     assert (data["expected"], data["planned"], data["received"], data["overdue"]) == (
         28_000 * KC,
         0,
-        8_000 * KC,
+        36_000 * KC,
         0,
     )
 
@@ -75,7 +77,9 @@ def test_month_numbers_and_worklist_order(pilot):
 def test_upcoming_events_and_ignored_drafts(pilot):
     p = pilot
     generate_charges(p["lease"], dt.date(2026, 12, 1))
+    generate_charges(p["lease"], dt.date(2027, 1, 1))
     lease = p["lease"]
+    pay(p, dt.date(2026, 11, 10), 28_000 * KC)  # December, paid in advance.
     lease.end_date = dt.date(2027, 1, 31)
     lease.save()
     Amendment.objects.create(

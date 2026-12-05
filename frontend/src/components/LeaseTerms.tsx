@@ -60,10 +60,7 @@ export function LeaseTerms({ orgId, lease, onChanged }: Props) {
         </Button>
       </div>
       <p className="mt-1 text-muted-foreground">
-        Nájem {period(lease.start_date, lease.end_date)} ·{' '}
-        {lease.pays_in_advance
-          ? `platí se předem, do ${lease.due_day}. dne předchozího měsíce`
-          : `splatnost ${lease.due_day}. den v měsíci`}
+        Nájem {period(lease.start_date, lease.end_date)} · platí se předem, do {lease.due_day}. dne předchozího měsíce
       </p>
 
       {formOpen && (

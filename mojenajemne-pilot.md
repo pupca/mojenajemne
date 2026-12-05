@@ -4,7 +4,7 @@ Tento scénář slouží jako referenční test pro správce, Codex i Claude. Vy
 
 ## První ověření se správcem
 
-Založ organizaci **Pilot**, byt **2B**, vedlejší jednotku **Stání G12** a nájemní smlouvu s pravidelnou splatností 15. dne v měsíci. Smlouva je aktivní před prosincem. K 1. prosinci je počáteční saldo nulové. Pro demo zvol libovolný testovací VS.
+Založ organizaci **Pilot**, byt **2B**, vedlejší jednotku **Stání G12** a nájemní smlouvu s pravidelnou splatností 15. dne v měsíci. Nájem se platí předem, takže předpis za prosinec je splatný 15. listopadu. Smlouva je aktivní před prosincem. K 1. prosinci je počáteční saldo nulové. Pro demo zvol libovolný testovací VS.
 
 | Krok | Vstup a akce správce | Očekávaný výsledek |
 |---|---|---|

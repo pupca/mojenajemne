@@ -49,7 +49,7 @@ def test_pilot_scenario(pilot):
     assert dec["charged"] == 28_000 * KC
     december = dec["history"][0]
     assert [i["amount"] for i in december["items"]] == [25_000 * KC, 3_000 * KC]
-    assert december["due_date"] == dt.date(2026, 12, 15)
+    assert december["due_date"] == dt.date(2026, 11, 15)  # Paid in advance.
 
     # 2. Partial payment on 10 December.
     pay(p, "2026-12-10", 20_000 * KC)

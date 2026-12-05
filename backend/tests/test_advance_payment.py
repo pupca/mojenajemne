@@ -1,4 +1,4 @@
-"""Rent paid a month ahead: January is due on the due day in December, issued on 1 December."""
+"""Rent is always paid a month ahead: January is due on the due day in December."""
 
 import datetime as dt
 
@@ -18,7 +18,7 @@ D = dt.date
 def advance(pilot):
     """The pilot flat let from September 2026, paid in advance by the 15th."""
     lease = pilot["lease"]
-    Lease.objects.filter(pk=lease.pk).update(pays_in_advance=True, start_date=D(2026, 9, 1))
+    Lease.objects.filter(pk=lease.pk).update(start_date=D(2026, 9, 1))
     ChargeRule.objects.filter(lease=lease).update(valid_from=D(2026, 9, 1))
     lease.refresh_from_db()
     return {**pilot, "lease": lease}
@@ -31,8 +31,6 @@ def test_due_dates(advance):
     assert lease.charge_due_date(D(2027, 1, 1)) == D(2026, 12, 15)
     lease.start_date = D(2026, 9, 20)  # Started after the due day: October is due on the start.
     assert lease.charge_due_date(D(2026, 10, 1)) == D(2026, 9, 20)
-    lease.pays_in_advance = False
-    assert lease.charge_due_date(D(2027, 1, 1)) == D(2027, 1, 15)
 
 
 def test_first_of_month_issues_next_month(advance):
@@ -90,11 +88,3 @@ def test_overview_expects_next_month_and_flags_missing_issue(advance):
     assert (december["expected"], december["planned"]) == (28_000 * KC, 0)
     items = overview(p["org"].pk, D(2026, 12, 1), D(2026, 12, 5))["worklist"]
     assert not [i for i in items if i["kind"] == "no_charges"]
-
-
-def test_lease_api_exposes_payment_timing(advance):
-    p = advance
-    url = f"/api/orgs/{p['org'].pk}/leases/{p['lease'].pk}/"
-    assert p["client"].get(url).data["pays_in_advance"] is True
-    response = p["client"].patch(url, {"pays_in_advance": False}, format="json")
-    assert response.status_code == 200 and response.data["pays_in_advance"] is False
