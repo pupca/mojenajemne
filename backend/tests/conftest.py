@@ -24,6 +24,7 @@ def pilot(db):
         start_date=dt.date(2026, 6, 1),
         status=Lease.Status.ACTIVE,
         due_day=15,
+        pays_in_advance=False,  # The pilot scenario pays within the month.
         variable_symbol="2026002",
         bank_account="19-2000145399/0800",
     )

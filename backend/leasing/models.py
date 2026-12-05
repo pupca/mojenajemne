@@ -1,4 +1,5 @@
 import builtins
+import datetime as dt
 import uuid
 
 from django.contrib.postgres.constraints import ExclusionConstraint
@@ -6,6 +7,7 @@ from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
 from django.db.models import F, Func, Q
 
+from core.dates import add_months, due_date_in, month_start
 from organizations.models import Organization
 
 
@@ -114,6 +116,9 @@ class Lease(models.Model):
     end_date = models.DateField("konec", null=True, blank=True)
     status = models.CharField("stav", max_length=20, choices=Status.choices, default=Status.DRAFT)
     due_day = models.PositiveSmallIntegerField("den splatnosti", default=15)
+    # Czech leases usually pay a month ahead: the rent for January is due on the due day in
+    # December. The first month is then due on the day the lease starts.
+    pays_in_advance = models.BooleanField("platba předem", default=True)
     variable_symbol = models.CharField("variabilní symbol", max_length=10, blank=True)
     bank_account = models.CharField("cílový účet", max_length=50, blank=True)
     payment_reference = models.CharField("platební reference", max_length=50, blank=True)
@@ -135,6 +140,23 @@ class Lease(models.Model):
 
     def __str__(self) -> str:
         return f"{self.property.name} · {self.tenant_names}"
+
+    def charge_due_date(self, period: dt.date) -> dt.date:
+        """When the charges for the month `period` are due under this lease."""
+        if not self.pays_in_advance:
+            return due_date_in(period, self.due_day)
+        if period <= month_start(self.start_date):
+            return self.start_date
+        return max(due_date_in(add_months(period, -1), self.due_day), self.start_date)
+
+    def periods_to_issue(self, today: dt.date) -> list[dt.date]:
+        """Months whose charges should exist by `today`: this month, and next month when paid
+        in advance (issued on the 1st, so they are ready before the due day)."""
+        months = [month_start(today)]
+        if self.pays_in_advance:
+            months.append(add_months(today, 1))
+        last = month_start(self.end_date) if self.end_date else None
+        return [m for m in months if m >= month_start(self.start_date) and (not last or m <= last)]
 
     # `property` is a field on this model, so the decorator comes from builtins.
     @builtins.property

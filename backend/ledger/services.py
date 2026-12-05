@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from core.dates import due_date_in, month_end, month_start
+from core.dates import add_months, month_end, month_start
 from leasing.models import ChargeRule, Lease
 
 from .models import Charge, Payment
@@ -49,7 +49,7 @@ def generate_charges(lease: Lease, period: dt.date) -> tuple[list[Charge], int]:
                         "lease": lease,
                         "kind": rule.kind,
                         "label": rule.label,
-                        "due_date": due_date_in(period, lease.due_day),
+                        "due_date": lease.charge_due_date(period),
                         "amount": rule.amount,
                     },
                 )
@@ -59,6 +59,24 @@ def generate_charges(lease: Lease, period: dt.date) -> tuple[list[Charge], int]:
         created += was_created
         charges.append(charge)
     return charges, created
+
+
+def generate_due(organization_id: int | None, today: dt.date) -> int:
+    """Daily job: issue every month that should be issued by today (see Lease.periods_to_issue).
+
+    On the 1st this issues the current month and, for leases paid in advance, the next one.
+    Safe to repeat: a missed day is caught up by the next run.
+    """
+    leases = Lease.objects.filter(
+        status=Lease.Status.ACTIVE, start_date__lte=month_end(add_months(today, 1))
+    ).exclude(end_date__lt=month_start(today))
+    if organization_id:
+        leases = leases.filter(organization_id=organization_id)
+    return sum(
+        generate_charges(lease, period)[1]
+        for lease in leases
+        for period in lease.periods_to_issue(today)
+    )
 
 
 def generate_for_organization(organization_id: int | None, period: dt.date) -> int:
@@ -96,7 +114,8 @@ def cancel_payment(payment: Payment, reason: str, user=None) -> Payment:
 def _charges(lease: Lease, as_of: dt.date | None):
     charges = Charge.objects.filter(lease=lease)
     if as_of:
-        charges = charges.filter(Q(period__lte=as_of) | Q(period__isnull=True, due_date__lte=as_of))
+        # A month paid in advance is due (and owed) before the month itself starts.
+        charges = charges.filter(Q(period__lte=as_of) | Q(due_date__lte=as_of))
     return charges
 
 

@@ -124,6 +124,7 @@ export type Lease = {
   end_date: string | null
   status: LeaseStatus
   due_day: number
+  pays_in_advance: boolean
   variable_symbol: string
   bank_account: string
   payment_reference: string

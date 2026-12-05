@@ -293,6 +293,7 @@ class LeaseSerializer(serializers.ModelSerializer):
             "end_date",
             "status",
             "due_day",
+            "pays_in_advance",
             "variable_symbol",
             "bank_account",
             "payment_reference",

@@ -61,7 +61,7 @@ Přístup je jen na pozvánku: Google přihlásí jen existujícího aktivního 
 
    Bez `--organization` funguje jen při jediné organizaci; jinak příkaz vypíše jejich ID. Uživatel nemá heslo, přihlašuje se přes Google (heslo může nastavit správce v `/admin`).
 
-Ruční vystavení předpisů: `uv run python manage.py generate_charges --period 2026-12`.
+Ruční vystavení předpisů: `uv run python manage.py generate_charges` vystaví, co má k dnešku existovat (tento měsíc a u smluv placených předem i příští). `--period 2026-12` vystaví jeden měsíc. Lokálně neběží Celery, takže se předpisy samy nevystaví.
 
 ### Testy a kontroly
 
