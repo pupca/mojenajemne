@@ -120,6 +120,8 @@ export type Lease = {
   tenants: number[]
   tenant_names: string
   tenant_list: TenantRef[]
+  contact: number | null
+  contact_detail: { id: number; name: string; email: string } | null
   start_date: string
   end_date: string | null
   status: LeaseStatus

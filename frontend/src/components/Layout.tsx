@@ -252,7 +252,10 @@ function BreadcrumbItemGroup({ crumb, last }: { crumb: Crumb; last: boolean }) {
           <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
         ) : (
           <BreadcrumbLink asChild>
-            <Link to={crumb.to}>{crumb.label}</Link>
+            {/* min-h-6: a 24 px touch target even when the sticky header overlaps a form control. */}
+            <Link to={crumb.to} className="inline-flex min-h-6 items-center">
+              {crumb.label}
+            </Link>
           </BreadcrumbLink>
         )}
       </BreadcrumbItem>

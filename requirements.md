@@ -24,6 +24,7 @@ Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 - **Oprava platby** je storno s důvodem. Stornovaná platba zůstává v historii a nezapočítává se.
 - **Bez poplatků z prodlení** a úroků z prodlení v první verzi.
 - **Jistota** se eviduje samostatně (výše, přijetí, vrácení) a nezapočítává se do zůstatku.
+- **Kontaktní osoba smlouvy.** Smlouva může mít více nájemníků, ale právě jeden z nich je kontaktní osoba (rozhodnutí zadavatele 5. 12. 2026). Na ni chodí e-maily, ona podepisuje dokumenty a později se přihlašuje do portálu. Výchozí je první nájemník. Když kontaktní osoba ze smlouvy odejde, přejde role na dalšího nájemníka.
 - **Nájemné se platí vždy předem** (rozhodnutí zadavatele 5. 12. 2026, bez volby u smlouvy). Předpis za měsíc splatný v den splatnosti předchozího měsíce, například nájem za leden 15. prosince. První měsíc je splatný v den začátku nájmu. Předpis za příští měsíc vzniká 1. dne předchozího měsíce, aby existoval před splatností. Přehled počítá očekávané platby podle splatnosti v měsíci. V prosinci tedy očekává nájem za leden.
 - **Neúplné měsíce** mají vždy plnou měsíční částku. Správce může přidat vlastní jednorázovou položku k úhradě nebo počáteční dluh a zaznamenat libovolnou platbu.
 - **QR platba.** Detail smlouvy i portál nájemníka ukazují český QR kód pro platbu (formát SPAYD) se zbývající částkou, účtem a VS.

@@ -275,6 +275,8 @@ class LeaseSerializer(serializers.ModelSerializer):
     new_tenants = NewTenantSerializer(many=True, write_only=True, required=False)
     tenant_names = serializers.CharField(read_only=True)
     tenant_list = serializers.SerializerMethodField()
+    contact = OrgRelatedField(queryset=Tenant.objects.all(), required=False, allow_null=True)
+    contact_detail = serializers.SerializerMethodField()
     property_name = serializers.CharField(source="property.name", read_only=True)
     address = serializers.CharField(source="property.address", read_only=True)
     charge_rules = ChargeRuleSerializer(many=True, read_only=True)
@@ -290,6 +292,8 @@ class LeaseSerializer(serializers.ModelSerializer):
             "new_tenants",
             "tenant_names",
             "tenant_list",
+            "contact",
+            "contact_detail",
             "start_date",
             "end_date",
             "status",
@@ -304,6 +308,10 @@ class LeaseSerializer(serializers.ModelSerializer):
 
     def get_tenant_list(self, obj):
         return [{"id": t.id, "name": t.name} for t in sorted(obj.tenants.all(), key=lambda t: t.id)]
+
+    def get_contact_detail(self, obj):
+        c = obj.contact
+        return {"id": c.id, "name": c.name, "email": c.email} if c else None
 
     def validate_variable_symbol(self, value):
         if value and not value.isdigit():
@@ -330,6 +338,18 @@ class LeaseSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"property": "Zadejte buď existující, nebo novou nemovitost."}
             )
+        contact = attrs.get("contact")
+        if contact is not None:
+            if "tenants" in attrs:
+                tenant_ids = {t.id for t in attrs["tenants"]}
+            elif self.instance is not None:
+                tenant_ids = set(self.instance.tenants.values_list("id", flat=True))
+            else:
+                tenant_ids = set()
+            if contact.id not in tenant_ids:
+                raise serializers.ValidationError(
+                    {"contact": "Kontaktní osoba musí být jeden z nájemníků smlouvy."}
+                )
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end < start:
@@ -353,7 +373,7 @@ class LeaseSerializer(serializers.ModelSerializer):
                 organization=organization, **new_property
             )
         lease = Lease.objects.create(**validated_data)
-        lease.tenants.set(tenants)
+        lease.tenants.set(tenants)  # Sets the first tenant as the contact unless one was given.
         taken: set[str] = set()
         for rule in rules:
             key = rule.get("item_key")
@@ -370,6 +390,12 @@ class LeaseSerializer(serializers.ModelSerializer):
                 valid_from=lease.start_date,
                 valid_to=lease.end_date,
             )
+        return lease
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        lease = super().update(instance, validated_data)
+        lease.ensure_contact()
         return lease
 
 
@@ -607,7 +633,7 @@ class LeaseViewSet(OrgModelViewSet):
         return (
             super()
             .get_queryset()
-            .select_related("property")
+            .select_related("property", "contact")
             .prefetch_related("charge_rules", "tenants")
         )
 

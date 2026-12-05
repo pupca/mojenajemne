@@ -201,4 +201,9 @@ class Migration(migrations.Migration):
                 'ordering': ['-created_at', '-id'],
             },
         ),
+        migrations.AddField(
+            model_name='lease',
+            name='contact',
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='contact_for', to='leasing.tenant', verbose_name='kontaktní osoba'),
+        ),
     ]
