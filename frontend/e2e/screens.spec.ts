@@ -9,7 +9,7 @@ async function login(page: Page) {
   await page.goto('/')
   await page.getByLabel('E-mail').fill('spravce@pilot.test')
   await page.getByLabel('Heslo').fill('demo-heslo-2026')
-  await page.getByRole('button', { name: 'Přihlásit se' }).click()
+  await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
 }
 

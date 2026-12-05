@@ -5,6 +5,8 @@ import type { Me, Organization } from './lib/types'
 type Session = {
   me: Me | null
   loading: boolean
+  /** Google login is configured on the server. */
+  google: boolean
   organization: Organization | null
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
@@ -15,10 +17,14 @@ const SessionContext = createContext<Session | null>(null)
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
+  const [google, setGoogle] = useState(false)
 
   useEffect(() => {
-    api('/api/auth/csrf/')
-      .then(() => api<Me>('/api/auth/me/'))
+    api<{ google: boolean }>('/api/auth/csrf/')
+      .then((auth) => {
+        setGoogle(auth.google)
+        return api<Me>('/api/auth/me/')
+      })
       .then(setMe)
       .catch(() => setMe(null))
       .finally(() => setLoading(false))
@@ -37,7 +43,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Organization switching comes with the overview screen; for now the first membership is active.
   const organization = me?.organizations[0] ?? null
   return (
-    <SessionContext.Provider value={{ me, loading, organization, login, logout }}>
+    <SessionContext.Provider value={{ me, loading, google, organization, login, logout }}>
       {children}
     </SessionContext.Provider>
   )

@@ -5,6 +5,7 @@ from rest_framework.routers import SimpleRouter
 from leasing import api as leasing_api
 from ledger import api as ledger_api
 from organizations import api as org_api
+from organizations.auth_adapters import google_urlpatterns
 
 org = SimpleRouter()
 org.register("properties", leasing_api.PropertyViewSet, basename="property")
@@ -28,6 +29,8 @@ admin.site.site_title = "Moje nájemné"
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # Only the Google redirect and callback; allauth's own pages (signup, password) stay off.
+    path("accounts/", include(google_urlpatterns)),
     path("api/auth/csrf/", org_api.csrf),
     path("api/auth/login/", org_api.login_view),
     path("api/auth/logout/", org_api.logout_view),

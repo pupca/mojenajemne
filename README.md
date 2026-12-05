@@ -35,10 +35,31 @@ uv run python manage.py runserver        # http://localhost:8000
 
 cd ../frontend
 npm install
-npm run dev                              # http://localhost:5173, /api a /admin jdou na Django
+npm run dev                              # http://localhost:5173, /api, /admin a /accounts jdou na Django
 ```
 
 Fotky nemovitostí se ukládají do `MEDIA_ROOT` (výchozí `backend/media/`, mimo git) a stahují se jen přes API. `flush` je nesmaže; staré demo soubory můžeš smazat ručně (`rm -rf backend/media/properties`).
+
+### Přihlášení přes Google
+
+Přístup je jen na pozvánku: Google přihlásí jen existujícího aktivního uživatele se stejným e-mailem, který Google uvádí jako ověřený. Při prvním přihlášení se Google účet k uživateli připojí. Registrace přes Google není. Bez nastaveného klienta se tlačítko na přihlašovací stránce nezobrazí.
+
+1. V [Google Cloud Console](https://console.cloud.google.com/apis/credentials) založ *OAuth consent screen* (External, v režimu Testing přidej své adresy jako testovací uživatele) a pak *Create credentials → OAuth client ID → Web application*.
+2. *Authorized JavaScript origins*: `http://localhost:5173`. *Authorized redirect URIs*: `http://localhost:5173/accounts/google/login/callback/` (v produkci stejná cesta na produkční doméně).
+3. Klientské údaje dej do `backend/.env` (je mimo git, launch konfigurace i `set -a; . ./.env` ho načtou):
+
+   ```sh
+   GOOGLE_CLIENT_ID=…apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=…
+   ```
+
+4. Přidej sebe do organizace a restartuj backend:
+
+   ```sh
+   uv run python manage.py add_member tvuj@gmail.com --role owner --name "Jméno Příjmení"
+   ```
+
+   Bez `--organization` funguje jen při jediné organizaci; jinak příkaz vypíše jejich ID. Uživatel nemá heslo, přihlašuje se přes Google (heslo může nastavit správce v `/admin`).
 
 Ruční vystavení předpisů: `uv run python manage.py generate_charges --period 2026-12`.
 
