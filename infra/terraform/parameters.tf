@@ -27,11 +27,15 @@ locals {
     EMAIL_HOST_USER             = aws_iam_access_key.smtp.id
     INBOUND_EMAIL_DOMAIN        = var.inbound_email_domain
     BACKUP_BUCKET               = aws_s3_bucket.ops.bucket
+    FILES_S3_BUCKET             = aws_s3_bucket.files.bucket
+    FILES_S3_REGION             = var.region
+    FILES_S3_ACCESS_KEY_ID      = aws_iam_access_key.files.id
   }
   secret = {
-    DJANGO_SECRET_KEY   = random_password.django_secret.result
-    POSTGRES_PASSWORD   = random_password.postgres.result
-    EMAIL_HOST_PASSWORD = aws_iam_access_key.smtp.ses_smtp_password_v4
+    DJANGO_SECRET_KEY          = random_password.django_secret.result
+    POSTGRES_PASSWORD          = random_password.postgres.result
+    EMAIL_HOST_PASSWORD        = aws_iam_access_key.smtp.ses_smtp_password_v4
+    FILES_S3_SECRET_ACCESS_KEY = aws_iam_access_key.files.secret
   }
 }
 

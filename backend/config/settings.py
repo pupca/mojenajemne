@@ -107,6 +107,28 @@ USE_TZ = True
 # Uploaded files (unit photos) are private: no MEDIA_URL, the API serves them after a
 # permission check. In production point MEDIA_ROOT at persistent, backed-up storage.
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+# Production keeps uploads in a private, versioned S3 bucket (infra/terraform/files.tf): each file
+# is durable as soon as it is uploaded. Downloads still go through the API's permission checks
+# (the app streams the file), so the bucket is never readable from outside.
+FILES_S3_BUCKET = os.environ.get("FILES_S3_BUCKET", "")
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+if FILES_S3_BUCKET:
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": FILES_S3_BUCKET,
+            "region_name": os.environ.get("FILES_S3_REGION", ""),
+            "access_key": os.environ.get("FILES_S3_ACCESS_KEY_ID", ""),
+            "secret_key": os.environ.get("FILES_S3_SECRET_ACCESS_KEY", ""),
+            "file_overwrite": False,  # Same names get a suffix, as on disk.
+            "default_acl": None,  # The bucket enforces private ownership.
+            "querystring_auth": True,
+            "querystring_expire": 60,
+        },
+    }
 
 STATIC_URL = "static/"
 STATIC_ROOT = Path(os.environ.get("STATIC_ROOT", BASE_DIR / "staticfiles"))

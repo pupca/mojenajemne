@@ -34,7 +34,7 @@ umask 022
 aws ecr get-login-password --region "$REGION" |
   docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
 
-install -d -o 10001 -g 10001 /srv/data/media /srv/data/static /srv/data/inbound
+install -d -o 10001 -g 10001 /srv/data/static /srv/data/inbound
 install -d /srv/data/postgres /srv/data/caddy
 
 docker compose pull --quiet
