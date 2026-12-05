@@ -101,9 +101,9 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   const item = panel.getByRole('row').filter({ hasText: title })
   await expect(item).toContainText('Bez podpisu')
 
-  await item.getByRole('button', { name: title, exact: true }).click()
+  // The table offers the request right in the row; the dialog opens on it.
+  await item.getByRole('button', { name: `Vyžádat podpis: ${title}` }).click()
   const dialog = page.getByRole('dialog', { name: title })
-  await dialog.getByRole('button', { name: 'Vyžádat podpis' }).click()
   await expect(dialog).toContainText('Tereza Malá podepíše dokument v portálu nájemníka')
   await expect(dialog.getByLabel('Podepíšu i já jako pronajímatel')).toBeChecked()
   await expectAccessible(page)
@@ -111,6 +111,7 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   await expect(dialog.getByText('Žádost o podpis je odeslaná na tereza.mala@example.test.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Zavřít' }).first().click()
   await expect(item).toContainText('Čeká na podpis · 0 z 2')
+  await expect(item.getByRole('button', { name: `Vyžádat podpis: ${title}` })).toHaveCount(0)
 
   // The tenant logs into the portal (a fresh context, not the manager's session).
   const tenantContext = await browser.newContext({ viewport: page.viewportSize() })
@@ -171,6 +172,24 @@ test('nájemnice vidí v portálu platby a předpisy', async ({ page }) => {
   // No manager pages for a tenant.
   await page.goto('/prehled')
   await expect(page).toHaveURL(/\/portal\/\d+/)
+})
+
+test('správce nahraje dokument a rovnou vyžádá podpis', async ({ page }, testInfo) => {
+  const title = `Dodatek k podpisu ${testInfo.project.name}`
+  await login(page)
+  await page.getByRole('link', { name: 'Otevřít smlouvu: Byt 1C' }).first().click()
+  const panel = page.getByRole('region', { name: 'Dokumenty' })
+  await panel.getByRole('button', { name: 'Nahrát dokumenty' }).click()
+  const upload = page.getByRole('dialog', { name: 'Nahrát dokumenty' })
+  await upload.getByLabel('Soubory').setInputFiles([{ name: `${title}.pdf`, mimeType: 'application/pdf', buffer: PDF }])
+  await upload.getByLabel('Vyžádat podpis od nájemníka').check()
+  await expect(upload).toContainText('Tereza Malá podepíše v portálu nájemníka')
+  await upload.getByLabel('Podepíšu i já jako pronajímatel').uncheck()
+  await expectAccessible(page)
+  await upload.getByRole('button', { name: 'Nahrát a odeslat k podpisu' }).click()
+  await expect(upload).toBeHidden()
+  await expect(panel.getByText('Nahráno 1 dokument a odesláno k podpisu na tereza.mala@example.test.')).toBeVisible()
+  await expect(panel.getByRole('row').filter({ hasText: title })).toContainText('Čeká na podpis · 0 z 1')
 })
 
 test('už podepsaný dokument se nahraje jako podepsaný a jde označit i dodatečně', async ({ page }, testInfo) => {

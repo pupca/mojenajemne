@@ -176,6 +176,13 @@
   - Stránku Podpisy a záznam o podpisu jsem prohlédl ve vygenerovaném PDF, portál na 1280 px i na iPhone 13.
   - Zbývá: přístup nájemníka po skončení smlouvy (12 měsíců), vyúčtování v portálu, kvalifikované časové razítko.
 
+- **5. prosince 2026 — Vyžádání podpisu z tabulky a při nahrání** (PR #18).
+  - V tabulce dokumentů má nepodepsané PDF v řádku tlačítko „Vyžádat podpis“ (na úzké obrazovce pod názvem) a stejnou položku v menu. Dialog dokumentu se otevře rovnou na žádosti (`startWithRequest` v `DocumentDialog.tsx`).
+  - Dialog nahrávání má volbu Podpis: Bez podpisu, Vyžádat podpis od nájemníka (s „Podepíšu i já jako pronajímatel“), Dokumenty jsou už podepsané. Backend přijímá `request_signature` a `landlord_signs` při `POST documents/`; žádost běží ve stejné transakci, takže když selže (ne-PDF, kontakt bez e-mailu, nečitelné PDF), dokument se neuloží a soubor zůstane v dialogu s chybou.
+- **Ověření (lokálně)**
+  - `pytest` → 84 passed (nový `test_upload_and_request_signature_at_once`). Ruff čistý.
+  - `tsc -b`, lint 0 chyb; po `flush && seed_demo` Playwright → 22 passed (podpis z tlačítka v řádku, nový test nahrání s žádostí, axe). Řádek a dialogy jsem prohlédl na 1440 a 390 px.
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.

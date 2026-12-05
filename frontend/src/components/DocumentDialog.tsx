@@ -64,14 +64,17 @@ export function DocumentDialog({
   contact,
   onClose,
   onChanged,
+  startWithRequest = false,
 }: {
   document: LeaseDocument | null
   url: string
   contact: Lease['contact_detail']
   onClose: () => void
   onChanged: () => Promise<void> | void
+  /** Open straight on the signature request (the "Vyžádat podpis" button in the table). */
+  startWithRequest?: boolean
 }) {
-  const [mode, setMode] = useState<Mode>('idle')
+  const [mode, setMode] = useState<Mode>(startWithRequest ? 'request' : 'idle')
   const [landlord, setLandlord] = useState(true)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')

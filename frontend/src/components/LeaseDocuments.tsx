@@ -1,8 +1,20 @@
 /* Documents of a lease: contract, amendments, handover reports, settlements. Private files. */
 import { useState, type FormEvent } from 'react'
-import { Download, Eye, EyeOff, FileSignature, FileText, MoreHorizontal, Pencil, Trash2, Upload } from 'lucide-react'
+import {
+  Download,
+  Eye,
+  EyeOff,
+  FileSignature,
+  FileText,
+  MoreHorizontal,
+  Pencil,
+  Send,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Button as UiButton } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -35,10 +47,15 @@ const DOCUMENT_KINDS: [DocumentKind, string][] = [
 function uploadError(e: unknown) {
   if (e instanceof ApiError && e.data && typeof e.data === 'object') {
     const data = e.data as Record<string, unknown>
-    const first = data.file ?? data.amendment ?? data.kind ?? data.title
+    const first = data.file ?? data.signature ?? data.amendment ?? data.kind ?? data.title
     if (first) return String(Array.isArray(first) ? first[0] : first)
   }
   return 'nahrání selhalo'
+}
+
+/** An unsigned PDF (or one whose last request was declined) can be sent for signing. */
+function canRequestSignature(doc: LeaseDocument) {
+  return doc.content_type === 'application/pdf' && !doc.locked
 }
 
 export function LeaseDocuments({ base, contact }: { base: string; contact: Lease['contact_detail'] }) {
@@ -49,8 +66,10 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
   const [message, setMessage] = useState('')
   const [editing, setEditing] = useState<LeaseDocument | null>(null)
   const [deleting, setDeleting] = useState<LeaseDocument | null>(null)
-  const [detailId, setDetailId] = useState<number | null>(null)
-  const detail = documents?.find((d) => d.id === detailId) ?? null
+  // `n` remounts the dialog on every opening, so it starts in the requested mode.
+  const [opened, setOpened] = useState({ id: null as number | null, request: false, n: 0 })
+  const detail = documents?.find((d) => d.id === opened.id) ?? null
+  const openDetail = (id: number, request = false) => setOpened((o) => ({ id, request, n: o.n + 1 }))
 
   const done = (text: string) => {
     setEditing(null)
@@ -103,6 +122,7 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
             <TableBody>
               {documents.map((doc) => {
                 const badge = signatureBadge(doc.signature)
+                const canRequest = canRequestSignature(doc)
                 return (
                   <TableRow key={doc.id}>
                     <TableCell className="min-w-56 py-3 pl-4 whitespace-normal">
@@ -111,7 +131,7 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
                         <div className="min-w-0">
                           <button
                             type="button"
-                            onClick={() => setDetailId(doc.id)}
+                            onClick={() => openDetail(doc.id)}
                             className="inline-flex min-h-6 items-center text-left font-semibold [overflow-wrap:anywhere] hover:underline"
                           >
                             {doc.title}
@@ -126,16 +146,42 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
                               .filter(Boolean)
                               .join(' · ')}
                           </p>
+                          {canRequest && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="mt-2 md:hidden"
+                              aria-label={`Vyžádat podpis: ${doc.title}`}
+                              onClick={() => openDetail(doc.id, true)}
+                            >
+                              <Send aria-hidden="true" />
+                              Vyžádat podpis
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">{doc.kind_label}</TableCell>
                     <TableCell className="whitespace-normal">
-                      {badge ? (
-                        <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>
-                      ) : (
-                        <span className="text-muted-foreground">Bez podpisu</span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {badge ? (
+                          <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>
+                        ) : (
+                          <span className="text-muted-foreground">Bez podpisu</span>
+                        )}
+                        {canRequest && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="hidden md:inline-flex"
+                            aria-label={`Vyžádat podpis: ${doc.title}`}
+                            onClick={() => openDetail(doc.id, true)}
+                          >
+                            <Send aria-hidden="true" />
+                            Vyžádat podpis
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="hidden tabular xl:table-cell">
                       {formatDate(doc.created_at.slice(0, 10))}
@@ -155,10 +201,16 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
                           </UiButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setDetailId(doc.id)}>
+                          <DropdownMenuItem onSelect={() => openDetail(doc.id)}>
                             <FileSignature aria-hidden="true" />
                             Detail a podpis
                           </DropdownMenuItem>
+                          {canRequest && (
+                            <DropdownMenuItem onSelect={() => openDetail(doc.id, true)}>
+                              <Send aria-hidden="true" />
+                              Vyžádat podpis
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem asChild>
                             <a href={doc.url}>
                               <Download aria-hidden="true" />
@@ -193,6 +245,7 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
       <UploadDialog
         open={uploading}
         url={url}
+        contact={contact}
         amendments={amendments ?? []}
         onClose={() => setUploading(false)}
         onUploaded={(text) => {
@@ -208,10 +261,12 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
         onDone={done}
       />
       <DocumentDialog
+        key={opened.n}
         document={detail}
+        startWithRequest={opened.request}
         url={url}
         contact={contact}
-        onClose={() => setDetailId(null)}
+        onClose={() => setOpened((o) => ({ ...o, id: null }))}
         onChanged={reload}
       />
       <DeleteDocumentDialog document={deleting} url={url} onClose={() => setDeleting(null)} onDone={done} />
@@ -219,16 +274,20 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
   )
 }
 
-/** Upload one or more files with the same type; optionally they are already signed. */
+type UploadSigning = 'none' | 'request' | 'signed'
+
+/** Upload one or more files with the same type; send them for signing, or mark them as already signed. */
 function UploadDialog({
   open,
   url,
+  contact,
   amendments,
   onClose,
   onUploaded,
 }: {
   open: boolean
   url: string
+  contact: Lease['contact_detail']
   amendments: Amendment[]
   onClose: () => void
   onUploaded: (message: string) => void
@@ -236,7 +295,8 @@ function UploadDialog({
   const [kind, setKind] = useState<DocumentKind>('contract')
   const [amendment, setAmendment] = useState('')
   const [files, setFiles] = useState<File[]>([])
-  const [alreadySigned, setAlreadySigned] = useState(false)
+  const [signing, setSigning] = useState<UploadSigning>('none')
+  const [landlord, setLandlord] = useState(true)
   const [signedOn, setSignedOn] = useState('')
   const [progress, setProgress] = useState('')
   const [failed, setFailed] = useState<string[]>([])
@@ -252,7 +312,8 @@ function UploadDialog({
     setFiles([])
     setFailed([])
     setMissing('')
-    setAlreadySigned(false)
+    setSigning('none')
+    setLandlord(true)
     setSignedOn('')
     setAmendment('')
   }
@@ -276,9 +337,13 @@ function UploadDialog({
       body.append('file', file)
       body.append('kind', kind)
       if (amendment) body.append('amendment', amendment)
-      if (alreadySigned) {
+      if (signing === 'signed') {
         body.append('signed', '1')
         if (signedOn) body.append('signed_on', signedOn)
+      }
+      if (signing === 'request') {
+        body.append('request_signature', '1')
+        if (landlord) body.append('landlord_signs', '1')
       }
       try {
         await api(url, { method: 'POST', body })
@@ -288,7 +353,12 @@ function UploadDialog({
     }
     setProgress('')
     const ok = files.length - errors.length
-    if (ok) onUploaded(`Nahráno ${ok} ${ok === 1 ? 'dokument' : ok < 5 ? 'dokumenty' : 'dokumentů'}.`)
+    if (ok) {
+      const count = `${ok} ${ok === 1 ? 'dokument' : ok < 5 ? 'dokumenty' : 'dokumentů'}`
+      onUploaded(
+        signing === 'request' ? `Nahráno ${count} a odesláno k podpisu na ${contact?.email}.` : `Nahráno ${count}.`,
+      )
+    }
     if (errors.length) {
       // Keep the dialog open with just the files that failed.
       setFailed(errors)
@@ -393,17 +463,49 @@ function UploadDialog({
               ))}
             </SelectField>
           )}
-          <div className="flex min-h-11 items-center gap-2">
-            <Checkbox
-              id="upload-signed"
-              checked={alreadySigned}
-              onCheckedChange={(v) => setAlreadySigned(v === true)}
-            />
-            <Label htmlFor="upload-signed" className="text-base font-normal">
-              Dokumenty jsou už podepsané
-            </Label>
-          </div>
-          {alreadySigned && (
+          <fieldset className="grid gap-1">
+            <legend className="mb-1 text-sm font-medium">Podpis</legend>
+            <RadioGroup value={signing} onValueChange={(v) => setSigning(v as UploadSigning)} className="gap-0">
+              {(
+                [
+                  ['none', 'Bez podpisu'],
+                  ['request', 'Vyžádat podpis od nájemníka'],
+                  ['signed', 'Dokumenty jsou už podepsané'],
+                ] as const
+              ).map(([value, label]) => (
+                <div key={value} className="flex min-h-11 items-center gap-2">
+                  <RadioGroupItem value={value} id={`upload-signing-${value}`} />
+                  <Label htmlFor={`upload-signing-${value}`} className="text-base font-normal">
+                    {label}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </fieldset>
+          {signing === 'request' && (
+            <div className="space-y-2 rounded-lg p-3 ring-1 ring-border">
+              {contact?.email ? (
+                <p className="text-sm">
+                  Jen PDF. {contact.name} podepíše v portálu nájemníka, upozornění dostane na {contact.email}
+                  {contact.portal_status === 'none' && ' i s pozvánkou do portálu'}. Dokument se zamkne a po podpisu
+                  půjde stáhnout jen podepsané PDF.
+                </p>
+              ) : (
+                <Notice tone="danger">Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.</Notice>
+              )}
+              <div className="flex min-h-11 items-center gap-2">
+                <Checkbox
+                  id="upload-landlord-signs"
+                  checked={landlord}
+                  onCheckedChange={(v) => setLandlord(v === true)}
+                />
+                <Label htmlFor="upload-landlord-signs" className="text-base font-normal">
+                  Podepíšu i já jako pronajímatel
+                </Label>
+              </div>
+            </div>
+          )}
+          {signing === 'signed' && (
             <Field
               label="Podepsáno dne (nepovinné)"
               name="upload-signed-on"
@@ -417,9 +519,9 @@ function UploadDialog({
             <Button type="button" variant="secondary" onClick={close} disabled={Boolean(progress)}>
               Zrušit
             </Button>
-            <Button type="submit" disabled={Boolean(progress)}>
-              <Upload aria-hidden="true" />
-              {progress || 'Nahrát'}
+            <Button type="submit" disabled={Boolean(progress) || (signing === 'request' && !contact?.email)}>
+              {signing === 'request' ? <Send aria-hidden="true" /> : <Upload aria-hidden="true" />}
+              {progress || (signing === 'request' ? 'Nahrát a odeslat k podpisu' : 'Nahrát')}
             </Button>
           </DialogFooter>
         </form>

@@ -869,6 +869,9 @@ class LeaseDocumentViewSet(
             **serializer.validated_data,
         )
         signed = str(request.data.get("signed", "")).lower() in {"1", "true"}
+        # Upload and ask for the signature at once; if the request fails, nothing is saved.
+        ask = not signed and str(request.data.get("request_signature", "")).lower() in {"1", "true"}
+        landlord = str(request.data.get("landlord_signs", "")).lower() in {"1", "true"}
         signed_on = None
         if signed and request.data.get("signed_on"):
             signed_on = serializers.DateField().run_validation(request.data["signed_on"])
@@ -879,6 +882,11 @@ class LeaseDocumentViewSet(
                 if signed:
                     # Uploading a document that was signed before (on paper or elsewhere).
                     signing.mark_signed(document, request.user, signed_on)
+                if ask:
+                    signing.request_signature(document, request.user, landlord)
+        except signing.SigningError as exc:
+            document.file.storage.delete(document.file.name)
+            return Response({"signature": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
             document.file.storage.delete(document.file.name)  # No orphaned file.
             raise
@@ -937,11 +945,14 @@ class LeaseDocumentViewSet(
     @action(detail=True, methods=["post"], url_path="signature/cancel")
     def cancel_signature(self, request, *args, **kwargs):
         """Cancels the pending request or removes the "signed outside the app" mark."""
-        open_request = self._open_request() or SignatureRequest.objects.filter(
-            document=self.get_object(),
-            method=SignatureRequest.Method.EXTERNAL,
-            status=SignatureRequest.Status.COMPLETED,
-        ).first()
+        open_request = (
+            self._open_request()
+            or SignatureRequest.objects.filter(
+                document=self.get_object(),
+                method=SignatureRequest.Method.EXTERNAL,
+                status=SignatureRequest.Status.COMPLETED,
+            ).first()
+        )
         if open_request is None:
             return Response({"detail": "Žádná žádost nečeká."}, status=status.HTTP_409_CONFLICT)
         return self._signature_action(lambda: signing.cancel(open_request))

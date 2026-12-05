@@ -226,3 +226,26 @@ def test_already_signed_upload_and_mark(pilot):
     response = upload(p, signed="1", signed_on="zítra")
     assert response.status_code == 400
     assert not LeaseDocument.objects.filter(original_name="smlouva.pdf").exists()
+
+
+def test_upload_and_request_signature_at_once(pilot, django_capture_on_commit_callbacks):
+    p = pilot
+    # Without the contact's e-mail the request fails and nothing is stored.
+    response = upload(p, request_signature="1", landlord_signs="1")
+    assert response.status_code == 400 and "e-mail" in response.data["signature"]
+    assert not LeaseDocument.objects.filter(lease=p["lease"]).exists()
+    response = upload(
+        p, name="sken.jpg", content=b"\xff\xd8\xff\xe0" + b"0" * 20, request_signature="1"
+    )
+    assert response.status_code == 400 and "PDF" in response.data["signature"]
+    assert not LeaseDocument.objects.filter(lease=p["lease"]).exists()
+
+    Tenant.objects.filter(pk=p["tenant"].pk).update(email="jana@example.test")
+    with django_capture_on_commit_callbacks(execute=True):
+        response = upload(p, request_signature="1", landlord_signs="1")
+    assert response.status_code == 201, response.data
+    data = response.data
+    assert data["locked"] is True
+    assert data["signature"]["status"] == "pending"
+    assert [s["role"] for s in data["signature"]["signers"]] == ["tenant", "landlord"]
+    assert any("jana@example.test" in m.to for m in mail.outbox)
