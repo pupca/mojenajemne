@@ -204,8 +204,8 @@
   - Neověřeno: CI job e2e (běží jen na větvi `deploy`).
 
 - **5. prosince 2026 — Stránka Podpisy jako podpis rukou** (větev `claude/signature-script`).
-  - `backend/signing/pdf.py`: jméno psacím písmem Alex Brush (OFL, `signing/fonts/AlexBrush-Regular.ttf` s licencí) nad přerušovanou linkou, mírně natočené podle jména, pod linkou tištěné jméno, role a „podepsáno elektronicky …, ověřeno …“. Zelená razítka zmizela, DejaVu Serif Italic je pryč. Pro písmena, která písmo nemá, je záložní DejaVu.
-  - Písmo vybrané ze tří kandidátů (Great Vibes, Allura, Alex Brush) podle vykreslení české diakritiky; Allura má špatně umístěný háček u Ť.
+  - `backend/signing/pdf.py`: jméno písmem Ms Madi (OFL, `signing/fonts/MsMadi-Regular.ttf` s licencí), které vypadá jako rychlý podpis propiskou: modrý inkoust, sklon, mírně do kopce, slova nestejně velká a posazená, křestní jméno menší, u většiny jmen tah pod podpisem. Odchylky se odvozují ze jména, takže stejné jméno se vykreslí vždy stejně. Pod přerušovanou linkou je tištěné jméno, role a „podepsáno elektronicky …, ověřeno …“. Bez zelených razítek. Pro písmena, která písmo nemá, je záložní DejaVu.
+  - Písmo vybrané podle vykreslení české diakritiky. Alex Brush (předchozí volba) vypadalo jako kaligrafie, Allura má špatně umístěný háček u Ť, Mrs Saint Delafield a Herr Von Muellerhoff nemají Ř, ř, ť, Ď, ď. Ověřeno: `pytest tests/test_signing.py` (9 passed) a náhled stránky Podpisy se jmény Martin Popelak, Jana Nováková, Řehoř Šťastný-Ďurďová.
   - Jméno pronajímatele se bere z účtu v okamžiku podpisu (dřív při vyžádání), takže změna jména v účtu se projeví i u rozeslaných žádostí.
 - **Ověření** — `pytest` → 86 passed (nový `test_landlord_signs_with_the_current_name`), `npx playwright test e2e/signing.spec.ts` → 8 passed (26 s). Stránku jsem prohlédl na náhledu se syntetickými jmény včetně „Řehoř Šťastný-Ďurďová“.
 

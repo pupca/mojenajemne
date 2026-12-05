@@ -144,6 +144,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Worker Playwrightu běží vždy jen pro jeden projekt, takže jmenný prostor `projekt-pN` (`seed_demo --namespace`) odděluje desktop i mobil i workery. Názvy vytvořených záznamů mají příponu `unique(testInfo)`, test měnící zaseté záznamy používá `freshDemo`. Ověřit `--repeat-each 2`.
 - **Důkaz** — `npx playwright test --repeat-each 2 --workers 6` → 44 passed.
 
+### 5. 12. 2026 — Psací písmo bez českých znaků
+
+- **Příznak** — Písma Mrs Saint Delafield a Herr Von Muellerhoff vynechala ve jméně „Řehoř Šťastný-Ďurďová“ písmena Ř, ř, ť, Ď, ď; fpdf2 to hlásí jen varováním a jméno se vykreslí neúplné.
+- **Příčina** — Písma pokrývají jen část Latin Extended-A.
+- **Prevence** — Nové písmo pro PDF zkontroluj na celou českou abecedu. Test `test_signature_font_has_all_czech_letters` hlídá písmo podpisů.
+- **Důkaz** — `backend/tests/test_signing.py`, náhled stránky Podpisy se jmény s háčky.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému
