@@ -137,7 +137,7 @@ class ChargeViewSet(
                     self.lease.bank_account,
                     data["outstanding"],
                     self.lease.variable_symbol,
-                    f"Najem {self.lease.unit.label}",
+                    f"Najem {self.lease.property.name}",
                 )
             except BankAccountError:
                 pass

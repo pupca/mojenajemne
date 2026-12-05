@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from leasing.models import ChargeRule, Lease, Property, Tenant, Unit
+from leasing.models import ChargeRule, Lease, Property, Tenant
 from organizations.models import Membership, Organization
 
 
@@ -14,14 +14,13 @@ def pilot(db):
     org = Organization.objects.create(name="Pilot")
     user = get_user_model().objects.create_user("spravce@pilot.test", password="x")
     Membership.objects.create(user=user, organization=org, role=Membership.Role.OWNER)
-    house = Property.objects.create(organization=org, name="Pod Dvorem 12")
-    flat = Unit.objects.create(organization=org, property=house, label="Byt 2B")
-    parking = Unit.objects.create(
-        organization=org, property=house, label="Stání G12", kind=Unit.Kind.PARKING
+    flat = Property.objects.create(organization=org, name="Byt 2B", address="Pod Dvorem 12")
+    parking = Property.objects.create(
+        organization=org, name="Stání G12", address="Pod Dvorem 12", kind=Property.Kind.PARKING
     )
     lease = Lease.objects.create(
         organization=org,
-        unit=flat,
+        property=flat,
         start_date=dt.date(2026, 6, 1),
         status=Lease.Status.ACTIVE,
         due_day=15,

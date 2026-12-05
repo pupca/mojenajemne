@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 5. prosince 2026 — Pole modelu `property` zastíní dekorátor `@property`
+
+- **Příznak** — `makemigrations` spadne s `TypeError: 'ForeignKey' object is not callable` na řádku `@property` v modelu `Lease`.
+- **Příčina** — V těle třídy je `property = models.ForeignKey(...)` definované dřív než metoda s dekorátorem, takže `@property` odkazuje na pole, ne na vestavěnou funkci.
+- **Prevence** — V modelech s polem `property` použij `@builtins.property` (viz `leasing/models.py`, `Lease.tenant_names`).
+- **Důkaz** — `uv run python manage.py check` a `uv run pytest` → 45 passed.
+
 ### 5. prosince 2026 — Svislý Separator ze shadcn ignoruje třídy ze starších ukázek
 
 - **Příznak** — Čára vedle tlačítka navigace v hlavičce vede přes celou výšku hlavičky až k hornímu okraji a vypadá jako cizí prvek.

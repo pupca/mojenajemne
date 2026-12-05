@@ -24,9 +24,8 @@ from .models import (
     ChargeRule,
     Lease,
     Property,
+    PropertyPhoto,
     Tenant,
-    Unit,
-    UnitPhoto,
 )
 
 
@@ -46,22 +45,22 @@ def is_current(lease: Lease, today: dt.date) -> bool:
     )
 
 
-def current_lease(unit: Unit, today: dt.date) -> Lease | None:
-    return next((lease for lease in unit.leases.all() if is_current(lease, today)), None)
+def current_lease(prop: Property, today: dt.date) -> Lease | None:
+    return next((lease for lease in prop.leases.all() if is_current(lease, today)), None)
 
 
-def occupancy(unit: Unit, today: dt.date) -> str:
-    if unit.status == Unit.Status.INACTIVE:
+def occupancy(prop: Property, today: dt.date) -> str:
+    if prop.status == Property.Status.INACTIVE:
         return "inactive"
-    return "occupied" if current_lease(unit, today) else "vacant"
+    return "occupied" if current_lease(prop, today) else "vacant"
 
 
 def lease_summary(lease: Lease) -> dict:
     return {
         "id": lease.id,
-        "unit": lease.unit_id,
-        "unit_label": lease.unit.label,
-        "property_name": lease.unit.property.name,
+        "property": lease.property_id,
+        "property_name": lease.property.name,
+        "address": lease.property.address,
         "tenants": [
             {"id": t.id, "name": t.name} for t in sorted(lease.tenants.all(), key=lambda t: t.id)
         ],
@@ -75,65 +74,41 @@ def lease_summary(lease: Lease) -> dict:
 # Leases with everything lease_summary needs, newest first.
 LEASES_FOR_SUMMARY = Prefetch(
     "leases",
-    queryset=Lease.objects.select_related("unit__property")
+    queryset=Lease.objects.select_related("property")
     .prefetch_related("tenants")
     .order_by("-start_date", "-id"),
 )
 
 
-class PropertySerializer(serializers.ModelSerializer):
-    unit_count = serializers.SerializerMethodField()
-    occupied_count = serializers.SerializerMethodField()
-    vacant_count = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Property
-        fields = ["id", "name", "address", "unit_count", "occupied_count", "vacant_count"]
-
-    def _states(self, obj):
-        today = timezone.localdate()
-        return [occupancy(u, today) for u in obj.units.all()]
-
-    def get_unit_count(self, obj):
-        return len(obj.units.all())
-
-    def get_occupied_count(self, obj):
-        return self._states(obj).count("occupied")
-
-    def get_vacant_count(self, obj):
-        return self._states(obj).count("vacant")
+def photo_url(photo: PropertyPhoto) -> str:
+    return (
+        f"/api/orgs/{photo.organization_id}/properties/{photo.property_id}/photos/{photo.pk}/file/"
+    )
 
 
-def photo_url(photo: UnitPhoto) -> str:
-    return f"/api/orgs/{photo.organization_id}/units/{photo.unit_id}/photos/{photo.pk}/file/"
-
-
-class UnitPhotoSerializer(serializers.ModelSerializer):
+class PropertyPhotoSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
 
     class Meta:
-        model = UnitPhoto
+        model = PropertyPhoto
         fields = ["id", "url", "width", "height", "position"]
 
     def get_url(self, obj):
         return photo_url(obj)
 
 
-class UnitSerializer(serializers.ModelSerializer):
-    property = OrgRelatedField(queryset=Property.objects.all())
-    property_name = serializers.CharField(source="property.name", read_only=True)
-    address = serializers.CharField(source="property.address", read_only=True)
+class PropertySerializer(serializers.ModelSerializer):
     occupancy = serializers.SerializerMethodField()
     current_lease = serializers.SerializerMethodField()
+    photo_count = serializers.SerializerMethodField()
+    cover_photo = serializers.SerializerMethodField()
 
     class Meta:
-        model = Unit
+        model = Property
         fields = [
             "id",
-            "property",
-            "property_name",
+            "name",
             "address",
-            "label",
             "kind",
             "status",
             "occupancy",
@@ -155,8 +130,10 @@ class UnitSerializer(serializers.ModelSerializer):
             "asking_services": {"min_value": 0},
         }
 
-    photo_count = serializers.SerializerMethodField()
-    cover_photo = serializers.SerializerMethodField()
+    def validate_name(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Zadejte název nemovitosti.")
+        return value.strip()
 
     def get_photo_count(self, obj):
         return len(obj.photos.all())
@@ -173,14 +150,14 @@ class UnitSerializer(serializers.ModelSerializer):
         return lease_summary(lease) if lease else None
 
 
-class UnitDetailSerializer(UnitSerializer):
-    """A unit with its tenant history: every lease, newest first."""
+class PropertyDetailSerializer(PropertySerializer):
+    """A property with its tenant history (every lease, newest first) and photos."""
 
     leases = serializers.SerializerMethodField()
-    photos = UnitPhotoSerializer(many=True, read_only=True)
+    photos = PropertyPhotoSerializer(many=True, read_only=True)
 
-    class Meta(UnitSerializer.Meta):
-        fields = [*UnitSerializer.Meta.fields, "leases", "photos"]
+    class Meta(PropertySerializer.Meta):
+        fields = [*PropertySerializer.Meta.fields, "leases", "photos"]
 
     def get_leases(self, obj):
         return [lease_summary(lease) for lease in obj.leases.all()]
@@ -239,21 +216,17 @@ class NewTenantSerializer(serializers.Serializer):
         return value.strip()
 
 
-class NewUnitSerializer(serializers.Serializer):
-    """A unit created together with a lease, in an existing or a new property."""
+class NewPropertySerializer(serializers.Serializer):
+    """A property created together with a lease."""
 
-    property = OrgRelatedField(queryset=Property.objects.all(), required=False, allow_null=True)
-    property_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
-    property_address = serializers.CharField(max_length=300, required=False, allow_blank=True)
-    label = serializers.CharField(max_length=100)
-    kind = serializers.ChoiceField(choices=Unit.Kind.choices, default=Unit.Kind.FLAT)
+    name = serializers.CharField(max_length=200)
+    address = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    kind = serializers.ChoiceField(choices=Property.Kind.choices, default=Property.Kind.FLAT)
 
-    def validate(self, attrs):
-        if not attrs.get("property") and not attrs.get("property_name", "").strip():
-            raise serializers.ValidationError(
-                {"property_name": "Vyberte nemovitost nebo zadejte název nové."}
-            )
-        return attrs
+    def validate_name(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Zadejte název nemovitosti.")
+        return value.strip()
 
 
 class InitialRuleSerializer(serializers.Serializer):
@@ -266,7 +239,7 @@ class InitialRuleSerializer(serializers.Serializer):
 
 
 class ChargeRuleSerializer(serializers.ModelSerializer):
-    unit = OrgRelatedField(queryset=Unit.objects.all(), required=False, allow_null=True)
+    property = OrgRelatedField(queryset=Property.objects.all(), required=False, allow_null=True)
 
     class Meta:
         model = ChargeRule
@@ -275,7 +248,7 @@ class ChargeRuleSerializer(serializers.ModelSerializer):
             "item_key",
             "kind",
             "label",
-            "unit",
+            "property",
             "amount",
             "valid_from",
             "valid_to",
@@ -294,24 +267,22 @@ def unique_item_key(label: str, taken: set[str], fallback: str = "item") -> str:
 
 
 class LeaseSerializer(serializers.ModelSerializer):
-    unit = OrgRelatedField(queryset=Unit.objects.all(), required=False)
-    new_unit = NewUnitSerializer(write_only=True, required=False)
+    property = OrgRelatedField(queryset=Property.objects.all(), required=False)
+    new_property = NewPropertySerializer(write_only=True, required=False)
     initial_rules = InitialRuleSerializer(many=True, write_only=True, required=False)
     tenants = OrgRelatedField(queryset=Tenant.objects.all(), many=True, required=False)
     new_tenants = NewTenantSerializer(many=True, write_only=True, required=False)
     tenant_names = serializers.CharField(read_only=True)
     tenant_list = serializers.SerializerMethodField()
-    unit_label = serializers.CharField(source="unit.label", read_only=True)
-    property_name = serializers.CharField(source="unit.property.name", read_only=True)
-    address = serializers.CharField(source="unit.property.address", read_only=True)
+    property_name = serializers.CharField(source="property.name", read_only=True)
+    address = serializers.CharField(source="property.address", read_only=True)
     charge_rules = ChargeRuleSerializer(many=True, read_only=True)
 
     class Meta:
         model = Lease
         fields = [
             "id",
-            "unit",
-            "unit_label",
+            "property",
             "property_name",
             "address",
             "tenants",
@@ -326,7 +297,7 @@ class LeaseSerializer(serializers.ModelSerializer):
             "bank_account",
             "payment_reference",
             "charge_rules",
-            "new_unit",
+            "new_property",
             "initial_rules",
         ]
 
@@ -344,47 +315,41 @@ class LeaseSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        if self.instance is None and not attrs.get("unit") and not attrs.get("new_unit"):
-            raise serializers.ValidationError({"unit": "Vyberte jednotku nebo založte novou."})
+        if self.instance is None and not attrs.get("property") and not attrs.get("new_property"):
+            raise serializers.ValidationError(
+                {"property": "Vyberte nemovitost nebo založte novou."}
+            )
         if self.instance is None and not attrs.get("tenants") and not attrs.get("new_tenants"):
             raise serializers.ValidationError({"tenants": "Vyberte nájemníka nebo zadejte nového."})
         if self.instance is not None and "new_tenants" in attrs:
             raise serializers.ValidationError(
                 {"new_tenants": "Nového nájemníka lze zadat jen při založení smlouvy."}
             )
-        if attrs.get("unit") and attrs.get("new_unit"):
+        if attrs.get("property") and attrs.get("new_property"):
             raise serializers.ValidationError(
-                {"unit": "Zadejte buď existující, nebo novou jednotku."}
+                {"property": "Zadejte buď existující, nebo novou nemovitost."}
             )
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end < start:
             raise serializers.ValidationError({"end_date": "Konec nesmí být před začátkem."})
-        if self.instance is not None and ("new_unit" in attrs or "initial_rules" in attrs):
+        if self.instance is not None and ("new_property" in attrs or "initial_rules" in attrs):
             raise serializers.ValidationError(
-                "Jednotku a počáteční položky lze zadat jen při založení smlouvy."
+                "Novou nemovitost a počáteční položky lze zadat jen při založení smlouvy."
             )
         return attrs
 
     @transaction.atomic
     def create(self, validated_data):
-        new_unit = validated_data.pop("new_unit", None)
+        new_property = validated_data.pop("new_property", None)
         rules = validated_data.pop("initial_rules", [])
         tenants = list(validated_data.pop("tenants", []))
         organization = validated_data["organization"]
         for person in validated_data.pop("new_tenants", []):
             tenants.append(Tenant.objects.create(organization=organization, **person))
-        if new_unit:
-            prop = new_unit.get("property") or Property.objects.create(
-                organization=organization,
-                name=new_unit["property_name"].strip(),
-                address=new_unit.get("property_address", "").strip(),
-            )
-            validated_data["unit"] = Unit.objects.create(
-                organization=organization,
-                property=prop,
-                label=new_unit["label"],
-                kind=new_unit["kind"],
+        if new_property:
+            validated_data["property"] = Property.objects.create(
+                organization=organization, **new_property
             )
         lease = Lease.objects.create(**validated_data)
         lease.tenants.set(tenants)
@@ -404,19 +369,25 @@ class LeaseSerializer(serializers.ModelSerializer):
                 valid_from=lease.start_date,
                 valid_to=lease.end_date,
             )
-        if lease.status == Lease.Status.ACTIVE and lease.unit.status == Unit.Status.AVAILABLE:
-            lease.unit.status = Unit.Status.RENTED
-            lease.unit.save(update_fields=["status"])
         return lease
 
 
 class AmendmentChangeSerializer(serializers.ModelSerializer):
-    unit = OrgRelatedField(queryset=Unit.objects.all(), required=False, allow_null=True)
+    property = OrgRelatedField(queryset=Property.objects.all(), required=False, allow_null=True)
     item_key = serializers.SlugField(max_length=50, required=False, allow_blank=True)
 
     class Meta:
         model = AmendmentChange
-        fields = ["id", "kind", "item_key", "charge_kind", "label", "unit", "amount", "valid_to"]
+        fields = [
+            "id",
+            "kind",
+            "item_key",
+            "charge_kind",
+            "label",
+            "property",
+            "amount",
+            "valid_to",
+        ]
         extra_kwargs = {"amount": {"min_value": 1}}
 
     def validate(self, attrs):
@@ -460,7 +431,7 @@ class AmendmentSerializer(serializers.ModelSerializer):
         for change in changes:
             if change["kind"] == AmendmentChange.Kind.ADD_ITEM and not change.get("item_key"):
                 change["item_key"] = unique_item_key(change["label"], taken)
-                change.setdefault("charge_kind", ChargeRule.Kind.UNIT_RENT)
+                change.setdefault("charge_kind", ChargeRule.Kind.EXTRA_RENT)
             AmendmentChange.objects.create(amendment=amendment, **change)
         return amendment
 
@@ -484,51 +455,38 @@ class PropertyViewSet(OrgModelViewSet):
     model = Property
     serializer_class = PropertySerializer
 
-    def get_queryset(self):
-        return (
-            super()
-            .get_queryset()
-            .prefetch_related(Prefetch("units", queryset=Unit.objects.prefetch_related("leases")))
-        )
-
-
-class UnitViewSet(OrgModelViewSet):
-    model = Unit
-    serializer_class = UnitSerializer
-
     def get_serializer_class(self):
-        return UnitDetailSerializer if self.action == "retrieve" else UnitSerializer
+        return PropertyDetailSerializer if self.action == "retrieve" else PropertySerializer
 
     def get_queryset(self):
-        qs = (
-            super()
-            .get_queryset()
-            .select_related("property")
-            .prefetch_related(LEASES_FOR_SUMMARY, "photos")
-        )
-        if prop := self.request.query_params.get("property"):
-            qs = qs.filter(property_id=prop) if prop.isdigit() else qs.none()
-        return qs
+        return super().get_queryset().prefetch_related(LEASES_FOR_SUMMARY, "photos")
+
+    def perform_destroy(self, instance):
+        if instance.leases.exists() or instance.charge_rules.exists():
+            raise Conflict("Nemovitost se smlouvou nelze smazat, patří k ní historie nájmů.")
+        files = [(p.image.storage, p.image.name) for p in instance.photos.all()]
+        instance.delete()
+        transaction.on_commit(lambda: [storage.delete(name) for storage, name in files])
 
     @action(detail=True, methods=["get"])
     def listing(self, request, *args, **kwargs):
-        unit = self.get_object()
+        prop = self.get_object()
         return Response(
             {
-                "title": listing.listing_title(unit),
-                "text": listing.listing_text(unit),
-                "photo_count": len(unit.photos.all()),
+                "title": listing.listing_title(prop),
+                "text": listing.listing_text(prop),
+                "photo_count": len(prop.photos.all()),
             }
         )
 
     @action(detail=True, methods=["get"], url_path="photos-zip")
     def photos_zip(self, request, *args, **kwargs):
-        unit = self.get_object()
-        name = slugify(unit.label) or "jednotka"
+        prop = self.get_object()
+        name = slugify(prop.name) or "nemovitost"
         buffer = tempfile.SpooledTemporaryFile(max_size=10 * 1024 * 1024)
         # JPEGs do not compress further; store them as they are.
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
-            for index, photo in enumerate(unit.photos.all(), start=1):
+            for index, photo in enumerate(prop.photos.all(), start=1):
                 with photo.image.open("rb") as f:
                     archive.writestr(f"{name}-{index:02d}.jpg", f.read())
         buffer.seek(0)
@@ -539,25 +497,25 @@ class UnitViewSet(OrgModelViewSet):
         return response
 
 
-class UnitPhotoViewSet(
+class PropertyPhotoViewSet(
     OrganizationScopedMixin,
     mixins.ListModelMixin,
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Photos under /units/<unit_id>/photos/. Upload one file per request in field "image"."""
+    """Photos under /properties/<property_id>/photos/. Upload one file per request in "image"."""
 
-    serializer_class = UnitPhotoSerializer
+    serializer_class = PropertyPhotoSerializer
     parser_classes = [MultiPartParser, JSONParser]
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        self.unit = get_object_or_404(
-            Unit, organization=self.organization, pk=self.kwargs["unit_id"]
+        self.property = get_object_or_404(
+            Property, organization=self.organization, pk=self.kwargs["property_id"]
         )
 
     def get_queryset(self):
-        return UnitPhoto.objects.filter(unit=self.unit)
+        return PropertyPhoto.objects.filter(property=self.property)
 
     def create(self, request, *args, **kwargs):
         upload = request.FILES.get("image")
@@ -568,25 +526,25 @@ class UnitPhotoViewSet(
         except photos.PhotoError as exc:
             return Response({"image": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
-            # Lock the unit so concurrent uploads get distinct positions and respect the limit.
-            Unit.objects.select_for_update().get(pk=self.unit.pk)
-            existing = UnitPhoto.objects.filter(unit=self.unit)
-            if existing.count() >= photos.MAX_PHOTOS_PER_UNIT:
+            # Lock the property so concurrent uploads get distinct positions and respect the limit.
+            Property.objects.select_for_update().get(pk=self.property.pk)
+            existing = PropertyPhoto.objects.filter(property=self.property)
+            if existing.count() >= photos.MAX_PHOTOS:
                 return Response(
-                    {"image": f"Jednotka může mít nejvýš {photos.MAX_PHOTOS_PER_UNIT} fotek."},
+                    {"image": f"Nemovitost může mít nejvýš {photos.MAX_PHOTOS} fotek."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             last = existing.aggregate(m=Max("position"))["m"]
-            photo = UnitPhoto(
+            photo = PropertyPhoto(
                 organization=self.organization,
-                unit=self.unit,
+                property=self.property,
                 width=width,
                 height=height,
                 position=0 if last is None else last + 1,
             )
             photo.image.save(content.name, content, save=False)
             photo.save()
-        return Response(UnitPhotoSerializer(photo).data, status=status.HTTP_201_CREATED)
+        return Response(PropertyPhotoSerializer(photo).data, status=status.HTTP_201_CREATED)
 
     def perform_destroy(self, instance):
         storage, name = instance.image.storage, instance.image.name
@@ -607,13 +565,15 @@ class UnitPhotoViewSet(
         current = set(self.get_queryset().values_list("id", flat=True))
         if not isinstance(order, list) or set(order) != current or len(order) != len(current):
             return Response(
-                {"order": "Pošlete pořadí všech fotek jednotky."},
+                {"order": "Pošlete pořadí všech fotek nemovitosti."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         with transaction.atomic():
             for position, photo_id in enumerate(order):
-                UnitPhoto.objects.filter(pk=photo_id, unit=self.unit).update(position=position)
-        return Response(UnitPhotoSerializer(self.get_queryset(), many=True).data)
+                PropertyPhoto.objects.filter(pk=photo_id, property=self.property).update(
+                    position=position
+                )
+        return Response(PropertyPhotoSerializer(self.get_queryset(), many=True).data)
 
 
 class TenantViewSet(OrgModelViewSet):
@@ -634,7 +594,7 @@ class TenantViewSet(OrgModelViewSet):
 
     def perform_destroy(self, instance):
         if instance.leases.exists():
-            raise Conflict("Nájemníka se smlouvou nelze smazat, patří do historie jednotky.")
+            raise Conflict("Nájemníka se smlouvou nelze smazat, patří do historie nájmů.")
         instance.delete()
 
 
@@ -646,7 +606,7 @@ class LeaseViewSet(OrgModelViewSet):
         return (
             super()
             .get_queryset()
-            .select_related("unit__property")
+            .select_related("property")
             .prefetch_related("charge_rules", "tenants")
         )
 

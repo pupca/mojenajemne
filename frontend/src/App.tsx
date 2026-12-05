@@ -6,7 +6,6 @@ import { PropertyDetail } from './pages/PropertyDetail'
 import { TenantDetail } from './pages/TenantDetail'
 import { TenantNew } from './pages/TenantNew'
 import { Tenants } from './pages/Tenants'
-import { UnitDetail } from './pages/UnitDetail'
 import { Login } from './pages/Login'
 import { MatchingDraft } from './pages/drafts/MatchingDraft'
 import { OverviewDraft } from './pages/drafts/OverviewDraft'
@@ -24,7 +23,6 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/nemovitosti" element={<Properties />} />
         <Route path="/nemovitosti/:propertyId" element={<PropertyDetail />} />
-        <Route path="/jednotky/:unitId" element={<UnitDetail />} />
         <Route path="/najemnici" element={<Tenants />} />
         <Route path="/najemnici/novy" element={<TenantNew />} />
         <Route path="/najemnici/:tenantId" element={<TenantDetail />} />

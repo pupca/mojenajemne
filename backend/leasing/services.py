@@ -123,7 +123,7 @@ def confirm(amendment: Amendment) -> Amendment:
                 item_key=current.item_key,
                 kind=current.kind,
                 label=change.label or current.label,
-                unit=current.unit,
+                property=current.property,
                 amount=change.amount,
                 valid_from=start,
                 valid_to=change.valid_to or following_end,
@@ -132,15 +132,15 @@ def confirm(amendment: Amendment) -> Amendment:
         else:
             if current is not None:
                 raise AmendmentError(f"Položka {change.item_key} už k datu účinnosti existuje.")
-            if change.unit and change.unit.organization_id != lease.organization_id:
-                raise AmendmentError("Jednotka patří jiné organizaci.")
+            if change.property and change.property.organization_id != lease.organization_id:
+                raise AmendmentError("Nemovitost patří jiné organizaci.")
             ChargeRule.objects.create(
                 organization=lease.organization,
                 lease=lease,
                 item_key=change.item_key,
-                kind=change.charge_kind or ChargeRule.Kind.UNIT_RENT,
+                kind=change.charge_kind or ChargeRule.Kind.EXTRA_RENT,
                 label=change.label or change.item_key,
-                unit=change.unit,
+                property=change.property,
                 amount=change.amount,
                 valid_from=start,
                 valid_to=change.valid_to,

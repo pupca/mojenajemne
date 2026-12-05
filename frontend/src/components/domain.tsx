@@ -1,21 +1,22 @@
 /* Domain building blocks shared by the Nemovitosti and Nájemníci screens. */
 import { Link } from 'react-router'
 import { formatCzk, formatDate } from '../lib/format'
-import type { LeaseStatus, LeaseSummary, Occupancy, TenantRef, UnitKind } from '../lib/types'
+import type { LeaseStatus, LeaseSummary, Occupancy, PropertyKind, TenantRef } from '../lib/types'
 import { ToneBadge } from './app-ui'
 
-export const UNIT_KINDS: [UnitKind, string][] = [
+export const PROPERTY_KINDS: [PropertyKind, string][] = [
   ['flat', 'Byt'],
+  ['house', 'Dům'],
   ['garage', 'Garáž'],
   ['parking', 'Parkovací stání'],
   ['commercial', 'Nebytový prostor'],
   ['other', 'Jiné'],
 ]
-export const unitKindLabel = (kind: UnitKind) => UNIT_KINDS.find(([k]) => k === kind)?.[1] ?? kind
+export const propertyKindLabel = (kind: PropertyKind) => PROPERTY_KINDS.find(([k]) => k === kind)?.[1] ?? kind
 
 const OCCUPANCY = {
-  occupied: { label: 'Obsazená', tone: 'success' },
-  vacant: { label: 'Volná', tone: 'brand' },
+  occupied: { label: 'Pronajaté', tone: 'success' },
+  vacant: { label: 'Volné', tone: 'brand' },
   inactive: { label: 'Mimo provoz', tone: 'neutral' },
 } as const
 

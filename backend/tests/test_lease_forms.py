@@ -4,7 +4,7 @@ import datetime as dt
 
 import pytest
 
-from leasing.models import Amendment, ChargeRule, Lease, Property, Unit
+from leasing.models import Amendment, ChargeRule, Lease, Property, Tenant
 
 from .conftest import lease_url
 
@@ -27,12 +27,7 @@ def leases_url(p):
 
 def new_lease(**overrides):
     data = {
-        "new_unit": {
-            "property_name": "Nová 5",
-            "property_address": "Nová 5, Praha",
-            "label": "Byt 3C",
-            "kind": "flat",
-        },
+        "new_property": {"name": "Byt 3C", "address": "Nová 5, Praha", "kind": "flat"},
         "new_tenants": [{"name": "Petr Svoboda", "email": "petr@example.test"}],
         "start_date": "2027-01-01",
         "status": "active",
@@ -45,13 +40,12 @@ def new_lease(**overrides):
     return data
 
 
-def test_create_lease_with_new_unit_and_rules(pilot):
+def test_create_lease_with_new_property_and_rules(pilot):
     p = pilot
     response = p["client"].post(leases_url(p), new_lease(), format="json")
     assert response.status_code == 201, response.data
     lease = Lease.objects.get(pk=response.data["id"])
-    assert lease.unit.label == "Byt 3C" and lease.unit.property.name == "Nová 5"
-    assert lease.unit.status == Unit.Status.RENTED
+    assert (lease.property.name, lease.property.address) == ("Byt 3C", "Nová 5, Praha")
     rules = {r.item_key: r for r in lease.charge_rules.all()}
     assert set(rules) == {"rent", "advance-services"}
     assert all(r.valid_from == dt.date(2027, 1, 1) for r in rules.values())
@@ -64,20 +58,11 @@ def test_create_lease_with_new_unit_and_rules(pilot):
     assert data["charged"] == 28_000 * KC
 
 
-def test_create_lease_for_existing_unit_and_property(pilot):
+def test_create_lease_for_existing_property(pilot):
     p = pilot
-    house = p["lease"].unit.property
     response = p["client"].post(
         leases_url(p),
-        new_lease(new_unit={"property": house.pk, "label": "Byt 4D"}, initial_rules=[]),
-        format="json",
-    )
-    assert response.status_code == 201, response.data
-    assert Unit.objects.get(label="Byt 4D").property == house
-
-    response = p["client"].post(
-        leases_url(p),
-        {"unit": p["parking"].pk, "tenants": [p["tenant"].pk], "start_date": "2027-02-01"},
+        {"property": p["parking"].pk, "tenants": [p["tenant"].pk], "start_date": "2027-02-01"},
         format="json",
     )
     assert response.status_code == 201, response.data
@@ -91,19 +76,19 @@ def test_create_lease_for_existing_unit_and_property(pilot):
         ({"due_day": 0}, "due_day"),
         ({"due_day": 32}, "due_day"),
         ({"end_date": "2026-12-31"}, "end_date"),
-        ({"new_unit": None}, "unit"),
-        ({"new_unit": {"label": "Byt X"}}, "new_unit"),
+        ({"new_property": None}, "property"),
+        ({"new_property": {"name": " "}}, "new_property"),
         ({"initial_rules": [{"kind": "rent", "label": "Nájemné", "amount": 0}]}, "initial_rules"),
     ],
 )
 def test_lease_validation(pilot, overrides, field):
     p = pilot
     data = {k: v for k, v in new_lease(**overrides).items() if v is not None}
-    before = (Property.objects.count(), Unit.objects.count(), Lease.objects.count())
+    before = (Property.objects.count(), Lease.objects.count())
     response = p["client"].post(leases_url(p), data, format="json")
     assert response.status_code == 400
     assert field in response.data, response.data
-    assert (Property.objects.count(), Unit.objects.count(), Lease.objects.count()) == before
+    assert (Property.objects.count(), Lease.objects.count()) == before
 
 
 def test_duplicate_rule_keys_get_unique_keys(pilot):
@@ -126,11 +111,11 @@ def test_cannot_create_lease_in_foreign_property(pilot, outsider):
     c = outsider["client"]
     response = c.post(
         f"/api/orgs/{outsider['org'].pk}/leases/",
-        new_lease(new_unit={"property": pilot["lease"].unit.property_id, "label": "Byt Z"}),
+        new_lease(new_property=None, property=pilot["lease"].property_id),
         format="json",
     )
-    assert response.status_code == 400
-    assert not Unit.objects.filter(label="Byt Z").exists()
+    assert response.status_code == 400 and "property" in response.data
+    assert not Tenant.objects.filter(name="Petr Svoboda").exists()
 
 
 def amendments_url(p, suffix=""):
@@ -169,7 +154,7 @@ def test_amendment_add_item_without_key(pilot):
                 {
                     "kind": "add_item",
                     "label": "Stání G12",
-                    "unit": p["parking"].pk,
+                    "property": p["parking"].pk,
                     "amount": 1_500 * KC,
                     "valid_to": "2027-03-31",
                 }
@@ -179,7 +164,7 @@ def test_amendment_add_item_without_key(pilot):
     )
     assert response.status_code == 201, response.data
     change = response.data["changes"][0]
-    assert change["item_key"] == "stani-g12" and change["charge_kind"] == "unit_rent"
+    assert change["item_key"] == "stani-g12" and change["charge_kind"] == "extra_rent"
     confirm = p["client"].post(amendments_url(p, f"{response.data['id']}/confirm/"))
     assert confirm.status_code == 200
     rule = ChargeRule.objects.get(item_key="stani-g12")

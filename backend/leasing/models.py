@@ -1,3 +1,4 @@
+import builtins
 import uuid
 
 from django.contrib.postgres.constraints import ExclusionConstraint
@@ -16,41 +17,27 @@ class DateRange(Func):
 
 
 class Property(models.Model):
-    organization = models.ForeignKey(
-        Organization, on_delete=models.PROTECT, related_name="properties"
-    )
-    name = models.CharField("název", max_length=200)
-    address = models.CharField("adresa", max_length=300, blank=True)
+    """The rented thing itself: a flat, garage or parking space at an address."""
 
-    class Meta:
-        verbose_name = "nemovitost"
-        verbose_name_plural = "nemovitosti"
-        ordering = ["name"]
-
-    def __str__(self) -> str:
-        return self.name
-
-
-class Unit(models.Model):
     class Kind(models.TextChoices):
         FLAT = "flat", "Byt"
+        HOUSE = "house", "Dům"
         GARAGE = "garage", "Garáž"
         PARKING = "parking", "Parkovací stání"
         COMMERCIAL = "commercial", "Nebytový prostor"
         OTHER = "other", "Jiné"
 
     class Status(models.TextChoices):
-        AVAILABLE = "available", "Volná"
-        RENTED = "rented", "Pronajatá"
+        ACTIVE = "active", "V nabídce"
         INACTIVE = "inactive", "Mimo provoz"
 
-    organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="units")
-    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="units")
-    label = models.CharField("označení", max_length=100)
-    kind = models.CharField("typ", max_length=20, choices=Kind.choices, default=Kind.FLAT)
-    status = models.CharField(
-        "stav", max_length=20, choices=Status.choices, default=Status.AVAILABLE
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="properties"
     )
+    name = models.CharField("název", max_length=200)
+    address = models.CharField("adresa", max_length=300, blank=True)
+    kind = models.CharField("typ", max_length=20, choices=Kind.choices, default=Kind.FLAT)
+    status = models.CharField("stav", max_length=20, choices=Status.choices, default=Status.ACTIVE)
     # Parameters for listings. Asking amounts are in haléře like everything else.
     area = models.DecimalField("plocha (m²)", max_digits=7, decimal_places=1, null=True, blank=True)
     layout = models.CharField("dispozice", max_length=20, blank=True)
@@ -59,43 +46,44 @@ class Unit(models.Model):
     asking_services = models.BigIntegerField("nabízené zálohy", null=True, blank=True)
     available_from = models.DateField("volné od", null=True, blank=True)
     description = models.TextField("popis", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = "jednotka"
-        verbose_name_plural = "jednotky"
-        ordering = ["property__name", "label"]
+        verbose_name = "nemovitost"
+        verbose_name_plural = "nemovitosti"
+        ordering = ["name", "id"]
 
     def __str__(self) -> str:
-        return f"{self.label} ({self.property})"
+        return self.name
 
 
-def unit_photo_path(photo: "UnitPhoto", filename: str) -> str:
+def property_photo_path(photo: "PropertyPhoto", filename: str) -> str:
     # Random names: a path alone never reveals or guesses another photo.
-    return f"units/{photo.organization_id}/{photo.unit_id}/{uuid.uuid4().hex}.jpg"
+    return f"properties/{photo.organization_id}/{photo.property_id}/{uuid.uuid4().hex}.jpg"
 
 
-class UnitPhoto(models.Model):
-    """A photo of a unit, stored privately and served only through the API."""
+class PropertyPhoto(models.Model):
+    """A photo of a property, stored privately and served only through the API."""
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
-    unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="photos")
-    image = models.FileField("fotka", upload_to=unit_photo_path)
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="photos")
+    image = models.FileField("fotka", upload_to=property_photo_path)
     width = models.PositiveIntegerField()
     height = models.PositiveIntegerField()
     position = models.PositiveIntegerField("pořadí", default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = "fotka jednotky"
-        verbose_name_plural = "fotky jednotek"
+        verbose_name = "fotka nemovitosti"
+        verbose_name_plural = "fotky nemovitostí"
         ordering = ["position", "id"]
 
     def __str__(self) -> str:
-        return f"{self.unit} #{self.position}"
+        return f"{self.property} #{self.position}"
 
 
 class Tenant(models.Model):
-    """A person renting from the organization. Linked to leases, not directly to units."""
+    """A person renting from the organization. Linked to leases, not directly to properties."""
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="tenants")
     name = models.CharField("jméno a příjmení", max_length=200)
@@ -120,7 +108,7 @@ class Lease(models.Model):
         ENDED = "ended", "Ukončená"
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="leases")
-    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="leases")
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="leases")
     tenants = models.ManyToManyField(Tenant, related_name="leases", verbose_name="nájemníci")
     start_date = models.DateField("začátek")
     end_date = models.DateField("konec", null=True, blank=True)
@@ -146,9 +134,10 @@ class Lease(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.unit.label} · {self.tenant_names}"
+        return f"{self.property.name} · {self.tenant_names}"
 
-    @property
+    # `property` is a field on this model, so the decorator comes from builtins.
+    @builtins.property
     def tenant_names(self) -> str:
         # Ordered by id so co-tenants keep the order they were entered in.
         return ", ".join(t.name for t in sorted(self.tenants.all(), key=lambda t: t.id))
@@ -183,7 +172,7 @@ class ChargeRule(models.Model):
     class Kind(models.TextChoices):
         RENT = "rent", "Nájemné"
         ADVANCE = "advance", "Záloha na služby"
-        UNIT_RENT = "unit_rent", "Nájemné za vedlejší jednotku"
+        EXTRA_RENT = "extra_rent", "Nájemné za další nemovitost"
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
     lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="charge_rules")
@@ -194,8 +183,9 @@ class ChargeRule(models.Model):
     )
     kind = models.CharField("typ", max_length=20, choices=Kind.choices)
     label = models.CharField("popis", max_length=200)
-    unit = models.ForeignKey(
-        Unit, on_delete=models.PROTECT, null=True, blank=True, related_name="charge_rules"
+    # An extra rented property on the same lease, e.g. a garage next to the flat.
+    property = models.ForeignKey(
+        Property, on_delete=models.PROTECT, null=True, blank=True, related_name="charge_rules"
     )
     amount = models.BigIntegerField("částka v haléřích")
     valid_from = models.DateField("platnost od")
@@ -246,7 +236,7 @@ class AmendmentChange(models.Model):
         "typ položky", max_length=20, choices=ChargeRule.Kind.choices, blank=True
     )
     label = models.CharField("popis", max_length=200, blank=True)
-    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, null=True, blank=True)
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, null=True, blank=True)
     amount = models.BigIntegerField("nová částka v haléřích")
     valid_to = models.DateField("platnost do", null=True, blank=True)
 

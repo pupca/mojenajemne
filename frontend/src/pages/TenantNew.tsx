@@ -9,14 +9,14 @@ import { useSubmit } from '../lib/useSubmit'
 import { Amount, Button, Field, Notice, PageHeader, Panel, SelectField } from '../components/app-ui'
 import { api } from '../lib/api'
 import { parseCzk } from '../lib/format'
-import type { ChargeRuleKind, Lease, Property, Tenant, Unit } from '../lib/types'
-import { UNIT_KINDS } from '../components/domain'
+import type { ChargeRuleKind, Lease, Property, Tenant } from '../lib/types'
+import { PROPERTY_KINDS } from '../components/domain'
 import { useSession } from '../session'
 
 const RULE_KINDS: [ChargeRuleKind, string][] = [
   ['rent', 'Nájemné'],
   ['advance', 'Záloha na služby'],
-  ['unit_rent', 'Nájemné za vedlejší jednotku'],
+  ['extra_rent', 'Nájemné za další nemovitost'],
 ]
 
 type RuleRow = { id: number; item_key?: string; kind: ChargeRuleKind; label: string; amount: string }
@@ -34,22 +34,20 @@ type Person = { id: number; name: string; email: string; phone: string }
 let nextPersonId = 1
 const person = (): Person => ({ id: nextPersonId++, name: '', email: '', phone: '' })
 
-/** New tenant: the person (or an existing one), then the unit and the lease terms. */
+/** New tenant: the person (or an existing one), then the property and the lease terms. */
 export function TenantNew() {
   const [params] = useSearchParams()
-  const presetUnit = params.get('jednotka')
+  const presetProperty = params.get('nemovitost')
   const presetTenant = params.get('najemnik')
   const { organization } = useSession()
   const navigate = useNavigate()
   const orgBase = `/api/orgs/${organization?.id}/`
-  const [units, setUnits] = useState<Unit[] | null>(null)
   const [tenants, setTenants] = useState<Tenant[]>([])
   const [tenantMode, setTenantMode] = useState<'new' | 'existing'>(presetTenant ? 'existing' : 'new')
   const [people, setPeople] = useState<Person[]>(() => [person()])
-  const [properties, setProperties] = useState<Property[]>([])
+  const [properties, setProperties] = useState<Property[] | null>(null)
   const [loadError, setLoadError] = useState('')
-  const [unitMode, setUnitMode] = useState<'existing' | 'new'>('existing')
-  const [propertyChoice, setPropertyChoice] = useState<string>('new')
+  const [propertyMode, setPropertyMode] = useState<'existing' | 'new'>('existing')
   const [rules, setRules] = useState<RuleRow[]>(() => [
     row({ item_key: 'rent', kind: 'rent', label: 'Nájemné', amount: '' }),
     row({ item_key: 'advance-services', kind: 'advance', label: 'Zálohy na služby', amount: '' }),
@@ -59,19 +57,13 @@ export function TenantNew() {
 
   useEffect(() => {
     if (!organization) return
-    Promise.all([
-      api<Unit[]>(`${orgBase}units/`),
-      api<Property[]>(`${orgBase}properties/`),
-      api<Tenant[]>(`${orgBase}tenants/`),
-    ])
-      .then(([u, p, t]) => {
-        setUnits(u)
+    Promise.all([api<Property[]>(`${orgBase}properties/`), api<Tenant[]>(`${orgBase}tenants/`)])
+      .then(([p, t]) => {
         setProperties(p)
         setTenants(t)
-        if (!u.length) setUnitMode('new')
-        if (p.length) setPropertyChoice(String(p[0].id))
+        if (!p.length) setPropertyMode('new')
       })
-      .catch(() => setLoadError('Jednotky se nepodařilo načíst.'))
+      .catch(() => setLoadError('Nemovitosti se nepodařilo načíst.'))
   }, [organization, orgBase])
 
   const parsed = rules.map((r) => (r.amount.trim() ? parseCzk(r.amount) : 0))
@@ -113,37 +105,35 @@ export function TenantNew() {
       payload.new_tenants = people
         .filter((p, i) => i === 0 || p.name.trim())
         .map((p) => ({ name: p.name.trim(), email: p.email.trim(), phone: p.phone.trim() }))
-    if (unitMode === 'existing') payload.unit = Number(form.get('unit')) || undefined
+    if (propertyMode === 'existing') payload.property = Number(form.get('property')) || undefined
     else
-      payload.new_unit = {
-        ...(propertyChoice === 'new'
-          ? { property_name: text('property_name'), property_address: text('property_address') }
-          : { property: Number(propertyChoice) }),
-        label: text('unit_label'),
-        kind: form.get('unit_kind'),
+      payload.new_property = {
+        name: text('property_name'),
+        address: text('property_address'),
+        kind: form.get('property_kind'),
       }
     run(async () => {
       const lease = await api<Lease>(`${orgBase}leases/`, { method: 'POST', json: payload })
       navigate(`/smlouvy/${lease.id}`, {
-        state: { message: `Nájemník ${lease.tenant_names} má smlouvu na ${lease.unit_label}. Smlouva je založená.` },
+        state: { message: `Nájemník ${lease.tenant_names} má smlouvu na ${lease.property_name}. Smlouva je založená.` },
       })
       return ''
     })
   }
 
   if (loadError) return <Notice tone="danger">{loadError}</Notice>
-  if (!units) return <p className="text-muted-foreground">Načítám…</p>
+  if (!properties) return <p className="text-muted-foreground">Načítám…</p>
 
-  const byProperty = new Map<string, Unit[]>()
-  for (const u of units) byProperty.set(u.property_name, [...(byProperty.get(u.property_name) ?? []), u])
   const firstFree =
-    units.find((u) => String(u.id) === presetUnit) ?? units.find((u) => u.occupancy === 'vacant') ?? units[0]
+    properties.find((p) => String(p.id) === presetProperty) ??
+    properties.find((p) => p.occupancy === 'vacant') ??
+    properties[0]
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Nový nájemník"
-        description="Kdo, kde a za kolik. Smlouva vznikne přidělením jednotky; podmínky lze později změnit dodatkem."
+        description="Kdo, kde a za kolik. Smlouva vznikne přidělením nemovitosti; podmínky lze později změnit dodatkem."
       />
 
       <form onSubmit={submit} noValidate className="space-y-6">
@@ -239,69 +229,58 @@ export function TenantNew() {
         </Panel>
 
         <Panel className="space-y-4">
-          <h2 className="font-display text-lg font-bold">2. Jednotka</h2>
+          <h2 className="font-display text-lg font-bold">2. Nemovitost</h2>
           <RadioGroup
-            aria-label="Jednotka"
-            value={unitMode}
-            onValueChange={(v) => setUnitMode(v as 'existing' | 'new')}
+            aria-label="Nemovitost"
+            value={propertyMode}
+            onValueChange={(v) => setPropertyMode(v as 'existing' | 'new')}
             className="flex flex-wrap gap-x-6 gap-y-2"
           >
             <div className="flex min-h-11 items-center gap-2">
-              <RadioGroupItem value="existing" id="unit-mode-existing" disabled={!units.length} />
-              <Label htmlFor="unit-mode-existing" className="text-base font-normal">
-                Evidovaná jednotka
+              <RadioGroupItem value="existing" id="property-mode-existing" disabled={!properties.length} />
+              <Label htmlFor="property-mode-existing" className="text-base font-normal">
+                Evidovaná nemovitost
               </Label>
             </div>
             <div className="flex min-h-11 items-center gap-2">
-              <RadioGroupItem value="new" id="unit-mode-new" />
-              <Label htmlFor="unit-mode-new" className="text-base font-normal">
-                Nová jednotka
+              <RadioGroupItem value="new" id="property-mode-new" />
+              <Label htmlFor="property-mode-new" className="text-base font-normal">
+                Nová nemovitost
               </Label>
             </div>
           </RadioGroup>
 
-          {unitMode === 'existing' ? (
+          {propertyMode === 'existing' ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField label="Jednotka" name="unit" defaultValue={firstFree?.id} error={errors.unit}>
-                {[...byProperty].map(([name, list]) => (
-                  <optgroup key={name} label={name}>
-                    {list.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.label}
-                        {u.occupancy === 'occupied' ? ' (obsazená)' : ''}
-                      </option>
-                    ))}
-                  </optgroup>
+              <SelectField label="Nemovitost" name="property" defaultValue={firstFree?.id} error={errors.property}>
+                {properties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.address ? ` · ${p.address}` : ''}
+                    {p.occupancy === 'occupied' ? ' (pronajaté)' : ''}
+                  </option>
                 ))}
               </SelectField>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField
-                label="Nemovitost"
-                name="property_choice"
-                value={propertyChoice}
-                onChange={(e) => setPropertyChoice(e.target.value)}
-                error={errors['new_unit.property']}
-              >
-                {properties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-                <option value="new">Nová nemovitost…</option>
-              </SelectField>
-              {propertyChoice === 'new' ? (
-                <>
-                  <Field label="Název nemovitosti" id="property_name" name="property_name" required error={errors['new_unit.property_name']} />
-                  <Field label="Adresa" id="property_address" name="property_address" autoComplete="street-address" error={errors['new_unit.property_address']} />
-                </>
-              ) : (
-                <div className="hidden sm:block" />
-              )}
-              <Field label="Označení jednotky" id="unit_label" name="unit_label" placeholder="např. Byt 2B" required error={errors['new_unit.label'] ?? errors.unit} />
-              <SelectField label="Typ jednotky" name="unit_kind" defaultValue="flat" error={errors['new_unit.kind']}>
-                {UNIT_KINDS.map(([value, label]) => (
+              <Field
+                label="Název nemovitosti"
+                id="property_name"
+                name="property_name"
+                placeholder="např. Byt 2B"
+                required
+                error={errors['new_property.name'] ?? errors.property}
+              />
+              <Field
+                label="Adresa"
+                id="property_address"
+                name="property_address"
+                autoComplete="street-address"
+                error={errors['new_property.address']}
+              />
+              <SelectField label="Typ" name="property_kind" defaultValue="flat" error={errors['new_property.kind']}>
+                {PROPERTY_KINDS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

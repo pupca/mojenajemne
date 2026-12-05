@@ -12,7 +12,7 @@ class Charge(models.Model):
     class Kind(models.TextChoices):
         RENT = "rent", "Nájemné"
         ADVANCE = "advance", "Záloha na služby"
-        UNIT_RENT = "unit_rent", "Nájemné za vedlejší jednotku"
+        EXTRA_RENT = "extra_rent", "Nájemné za další nemovitost"
         ONE_OFF = "one_off", "Jednorázový předpis"
         OPENING_BALANCE = "opening_balance", "Počáteční dluh"
 

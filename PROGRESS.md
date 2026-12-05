@@ -1,10 +1,10 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) rozhraní na shadcn/ui s návrhy obrazovek (PR #3) a oddělení nemovitostí a nájemníků (PR #4). Fotky, parametry jednotky a inzerát čekají na revizi v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) rozhraní na shadcn/ui s návrhy obrazovek (PR #3), oddělení nemovitostí a nájemníků (PR #4), fotky a inzerát (PR #5), oprava hlavičky (PR #6) a CI jen na větvi `deploy` (PR #7). Nemovitost bez jednotek je v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Sloučeno PR #1–#4, fotky a inzerát v revizi | Korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
+| Evidence nájmu | Sloučeno PR #1–#7, nemovitost bez jednotek v revizi | Přehled jako úvodní obrazovka s reálnými daty. Dále korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
 | Portál | Plánováno, návrh na `/navrhy/portal` | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
@@ -72,6 +72,15 @@
   - `cd frontend && npx tsc -b && npm run build` → OK, `npm run lint` → 0 chyb.
   - `npm run e2e` po `flush && seed_demo` → 10 passed. Nový `e2e/unit-listing.spec.ts` na 1440 i 390 px: nová jednotka, parametry s chybou částky, nahrání dvou fotek a odmítnutí neobrázku, změna titulní fotky, text inzerátu, kopírování do schránky, stažení ZIP, smazání fotky, axe bez porušení. `screens.spec.ts` přidává snímky volné jednotky a dialogu inzerátu.
   - Neověřeno: nahrání HEIC z iPhonu na skutečném zařízení (Pillow ho čte jen s pluginem, bez něj upload vrátí srozumitelnou chybu).
+
+- **5. prosince 2026 — Nemovitost bez jednotek** (větev `claude/nemovitost-bez-jednotek`). Rozhodnutí zadavatele: obvykle se pronajímá jeden byt na jedné adrese, jednotky jsou zbytečná úroveň.
+  - *Model*: `Unit` a `UnitPhoto` jsou zrušené. `Property` má typ, stav, parametry pro inzerát a fotky (`PropertyPhoto`). Smlouva, pravidla předpisu a změny dodatku odkazují na `property`. Typ položky `unit_rent` je přejmenovaný na `extra_rent` (nájemné za další nemovitost, např. garáž ke smlouvě na byt). Migrace všech aplikací jsou znovu `0001_initial`, vývojovou databázi je potřeba založit znovu (README).
+  - *API*: `/properties/` (CRUD; smazání nemovitosti se smlouvou vrací 409), detail s historií smluv a fotkami, `/properties/<id>/photos/`, `listing/`, `photos-zip/`. `/units/` zaniklo. `POST /leases/` přijímá `property` nebo `new_property` (název, adresa, typ).
+  - *Rozhraní*: `/nemovitosti` je tabulka s titulní fotkou, typem, stavem a nájemníkem, s akcí Nová nemovitost a menu Upravit / Smazat. `/nemovitosti/:id` je bývalý detail jednotky s úpravou a smazáním v hlavičce. Nový nájemník volí evidovanou nebo novou nemovitost (`?nemovitost=`).
+- **Ověření (lokálně, macOS, PostgreSQL 14)**
+  - `dropdb && createdb && migrate && seed_demo` → OK. `cd backend && uv run pytest` → 45 passed (nový test CRUD a ochrany nemovitosti), ruff čistý, `makemigrations --check` beze změn.
+  - `cd frontend && npx tsc -b` → OK.
+  - `npm run e2e` po `flush && seed_demo` → 10 passed. `property-listing.spec.ts` zakládá nemovitost z tabulky, upravuje ji, nahrává fotky, připraví inzerát, smaže ji a ověří, že nemovitost se smlouvou smazat nejde. Axe bez porušení na 1440 i 390 px.
 
 ## Zbývá v etapě 1
 

@@ -8,7 +8,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from PIL import Image, ImageDraw
 
-from leasing.models import ChargeRule, Lease, Property, Tenant, Unit, UnitPhoto
+from leasing.models import ChargeRule, Lease, Property, PropertyPhoto, Tenant
 from organizations.models import Membership, Organization
 
 DEMO_PASSWORD = "demo-heslo-2026"
@@ -59,18 +59,19 @@ class Command(BaseCommand):
             defaults={"role": Membership.Role.OWNER},
         )
 
-        house, _ = Property.objects.get_or_create(
-            organization=pilot, name="Pod Dvorem 12", defaults={"address": "Pod Dvorem 12, Praha"}
+        flat, _ = Property.objects.get_or_create(
+            organization=pilot,
+            name="Byt 2B",
+            defaults={"address": "Pod Dvorem 12, Praha", "layout": "3+1", "area": Decimal("78")},
         )
-        flat, _ = Unit.objects.get_or_create(
-            organization=pilot, property=house, label="Byt 2B", defaults={"status": "rented"}
-        )
-        Unit.objects.get_or_create(
-            organization=pilot, property=house, label="Stání G12", defaults={"kind": "parking"}
+        Property.objects.get_or_create(
+            organization=pilot,
+            name="Stání G12",
+            defaults={"address": "Pod Dvorem 12, Praha", "kind": Property.Kind.PARKING},
         )
         lease, created = Lease.objects.get_or_create(
             organization=pilot,
-            unit=flat,
+            property=flat,
             start_date=dt.date(2026, 1, 1),
             defaults={
                 "status": Lease.Status.ACTIVE,
@@ -101,10 +102,10 @@ class Command(BaseCommand):
                     valid_from=lease.start_date,
                 )
 
-        # A former tenant of the same flat, so the unit has a history.
+        # A former tenant of the same flat, so the flat has a history.
         former, created = Lease.objects.get_or_create(
             organization=pilot,
-            unit=flat,
+            property=flat,
             start_date=dt.date(2024, 3, 1),
             defaults={
                 "end_date": dt.date(2025, 12, 31),
@@ -121,11 +122,11 @@ class Command(BaseCommand):
             former.tenants.add(tomas)
 
         # A vacant flat with listing parameters and generated (synthetic) photos.
-        vacant, _ = Unit.objects.get_or_create(
+        vacant, _ = Property.objects.get_or_create(
             organization=pilot,
-            property=house,
-            label="Byt 3A",
+            name="Byt 3A",
             defaults={
+                "address": "Pod Dvorem 12, Praha",
                 "layout": "2+kk",
                 "area": Decimal("54"),
                 "floor": 3,
@@ -139,14 +140,15 @@ class Command(BaseCommand):
         )
         if not vacant.photos.exists():
             for position, (wall, floor) in enumerate(DEMO_ROOMS):
-                photo = UnitPhoto(
-                    organization=pilot, unit=vacant, width=1200, height=800, position=position
+                photo = PropertyPhoto(
+                    organization=pilot, property=vacant, width=1200, height=800, position=position
                 )
                 photo.image.save("demo.jpg", ContentFile(demo_room(wall, floor)), save=False)
                 photo.save()
 
-        other_house, _ = Property.objects.get_or_create(organization=other, name="Na Kopci 3")
-        Unit.objects.get_or_create(organization=other, property=other_house, label="Byt 1A")
+        Property.objects.get_or_create(
+            organization=other, name="Byt 1A", defaults={"address": "Na Kopci 3, Brno"}
+        )
 
         self.stdout.write(
             self.style.SUCCESS(

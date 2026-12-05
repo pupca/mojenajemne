@@ -32,7 +32,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
 
 /**
  * Field errors from DRF as one readable line per field. Nested errors are flattened to dotted
- * keys: `new_unit.label`, `changes.0.amount`.
+ * keys: `new_property.name`, `changes.0.amount`.
  */
 export function fieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError) || typeof error.data !== 'object' || !error.data) return {}

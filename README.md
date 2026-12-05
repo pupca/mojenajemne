@@ -38,7 +38,7 @@ npm install
 npm run dev                              # http://localhost:5173, /api a /admin jdou na Django
 ```
 
-Fotky jednotek se ukládají do `MEDIA_ROOT` (výchozí `backend/media/`, mimo git) a stahují se jen přes API. `flush` je nesmaže; staré demo soubory můžeš smazat ručně (`rm -rf backend/media/units`).
+Fotky nemovitostí se ukládají do `MEDIA_ROOT` (výchozí `backend/media/`, mimo git) a stahují se jen přes API. `flush` je nesmaže; staré demo soubory můžeš smazat ručně (`rm -rf backend/media/properties`).
 
 Ruční vystavení předpisů: `uv run python manage.py generate_charges --period 2026-12`.
 
@@ -79,7 +79,7 @@ Workflow `.github/workflows/deploy.yml` pustí job `production` jen po úspěchu
 | [CLAUDE.md](CLAUDE.md) | Načtení společných instrukcí v Claude Code. |
 | [PROGRESS.md](PROGRESS.md) | Dokončené kroky, výsledky ověření a nejbližší práce. |
 | [LEARNINGS.md](LEARNINGS.md) | Ověřená poučení a odkazy na opatření proti opakování chyb. |
-| `backend/` | Django projekt: `organizations` (organizace, členství, přístup), `leasing` (nemovitosti, jednotky, smlouvy, dodatky, pravidla předpisů), `ledger` (předpisy, platby, jistoty, saldo). |
+| `backend/` | Django projekt: `organizations` (organizace, členství, přístup), `leasing` (nemovitosti, nájemníci, smlouvy, dodatky, pravidla předpisů), `ledger` (předpisy, platby, jistoty, saldo). |
 | `frontend/` | React aplikace pro správce: přihlášení, seznam smluv, založení smlouvy, detail smlouvy s dodatky. |
 
 ## První zadání pro Claude Code nebo Codex

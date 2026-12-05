@@ -1,41 +1,32 @@
 export type Organization = { id: number; name: string; role: string }
 export type Me = { id: number; email: string; name: string; organizations: Organization[] }
 
-export type ChargeRuleKind = 'rent' | 'advance' | 'unit_rent'
+export type ChargeRuleKind = 'rent' | 'advance' | 'extra_rent'
 
 export type ChargeRule = {
   id: number
   item_key: string
   kind: ChargeRuleKind
   label: string
-  unit: number | null
+  property: number | null
   amount: number
   valid_from: string
   valid_to: string | null
   amendment: number | null
 }
 
-export type Property = {
-  id: number
-  name: string
-  address: string
-  unit_count: number
-  occupied_count: number
-  vacant_count: number
-}
-
-export type UnitKind = 'flat' | 'garage' | 'parking' | 'commercial' | 'other'
+export type PropertyKind = 'flat' | 'house' | 'garage' | 'parking' | 'commercial' | 'other'
 
 export type LeaseStatus = 'draft' | 'active' | 'ended'
 
 export type TenantRef = { id: number; name: string }
 
-/** A lease as listed under a unit or a tenant. */
+/** A lease as listed under a property or a tenant. */
 export type LeaseSummary = {
   id: number
-  unit: number
-  unit_label: string
+  property: number
   property_name: string
+  address: string
   tenants: TenantRef[]
   tenant_names: string
   start_date: string
@@ -46,14 +37,13 @@ export type LeaseSummary = {
 
 export type Occupancy = 'occupied' | 'vacant' | 'inactive'
 
-export type Unit = {
+/** The rented thing itself: a flat, garage or parking space at an address. */
+export type Property = {
   id: number
-  property: number
-  property_name: string
+  name: string
   address: string
-  label: string
-  kind: UnitKind
-  status: 'available' | 'rented' | 'inactive'
+  kind: PropertyKind
+  status: 'active' | 'inactive'
   occupancy: Occupancy
   current_lease: LeaseSummary | null
   /** Decimal as a string, e.g. "54.0". */
@@ -68,9 +58,9 @@ export type Unit = {
   cover_photo: string | null
 }
 
-export type UnitPhoto = { id: number; url: string; width: number; height: number; position: number }
+export type PropertyPhoto = { id: number; url: string; width: number; height: number; position: number }
 
-export type UnitDetail = Unit & { leases: LeaseSummary[]; photos: UnitPhoto[] }
+export type PropertyDetail = Property & { leases: LeaseSummary[]; photos: PropertyPhoto[] }
 
 export type Listing = { title: string; text: string; photo_count: number }
 
@@ -91,7 +81,7 @@ export type AmendmentChange = {
   item_key?: string
   charge_kind?: ChargeRuleKind | ''
   label?: string
-  unit?: number | null
+  property?: number | null
   amount: number
   valid_to?: string | null
 }
@@ -124,8 +114,7 @@ export type AmendmentPreview = {
 
 export type Lease = {
   id: number
-  unit: number
-  unit_label: string
+  property: number
   property_name: string
   address: string
   tenants: number[]

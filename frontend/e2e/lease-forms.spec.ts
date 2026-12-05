@@ -15,22 +15,20 @@ async function expectAccessible(page: Page) {
 }
 
 test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ page }, testInfo) => {
-  // Both projects share one database, so each creates its own unit.
+  // Both projects share one database, so each creates its own property.
   const unit = `Byt 5E ${testInfo.project.name}`
   await login(page)
 
-  // New tenant (with a co-tenant) on a new unit in a new property.
+  // New tenant (with a co-tenant) in a new property.
   await page.goto('/najemnici')
   await page.getByRole('link', { name: 'Nový nájemník' }).click()
   await expect(page.getByRole('heading', { name: 'Nový nájemník' })).toBeVisible()
   await page.getByLabel('Jméno a příjmení').fill('Kristýna Dvořáková-Procházková')
   await page.getByRole('button', { name: 'Přidat spolunájemníka' }).click()
   await page.getByLabel('Spolunájemník', { exact: true }).fill('Václav Dvořák')
-  await page.getByLabel('Nová jednotka').check()
-  await page.getByLabel('Nemovitost', { exact: true }).selectOption({ label: 'Nová nemovitost…' })
-  await page.getByLabel('Název nemovitosti').fill(`Dlouhá 1 ${testInfo.project.name}`)
+  await page.getByLabel('Nová nemovitost').check()
+  await page.getByLabel('Název nemovitosti').fill(unit)
   await page.getByLabel('Adresa').fill('Dlouhá 1, 110 00 Praha 1')
-  await page.getByLabel('Označení jednotky').fill(unit)
   await page.getByLabel('Začátek nájmu').fill('2027-01-01')
   await page.getByLabel('Den splatnosti v měsíci').fill('10')
   await page.getByLabel('Cílový účet').fill('19-2000145399/0800')
@@ -110,11 +108,11 @@ test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ pag
   await expect(page.getByRole('region', { name: 'Smlouva a dodatky' }).getByText('Dodatek č. 1')).toBeVisible()
   await page.screenshot({ path: `test-results/lease-forms-${testInfo.project.name}.png`, fullPage: true })
 
-  // The tenant is a person with this lease, and the unit lists her in its history.
+  // The tenant is a person with this lease, and the property lists her in its history.
   await page.getByRole('link', { name: 'Kristýna Dvořáková-Procházková' }).first().click()
   await expect(page.getByRole('heading', { name: 'Kristýna Dvořáková-Procházková' })).toBeVisible()
   await expect(page.getByText('spolu s Václav Dvořák')).toBeVisible()
-  await page.getByRole('link', { name: `${unit} · ` }).click()
+  await page.getByRole('link', { name: unit, exact: true }).click()
   await expect(page.getByRole('heading', { name: unit })).toBeVisible()
   const history = page.getByRole('region', { name: 'Historie nájemníků' })
   await expect(history.getByRole('link', { name: 'Kristýna Dvořáková-Procházková', exact: true })).toBeVisible()
