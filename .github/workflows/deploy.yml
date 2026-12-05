@@ -1,7 +1,7 @@
 name: Deploy
 
 # Checks run only when something is pushed to `deploy` (or started by hand), not on every PR.
-# Release: git push origin main:deploy. Production is pushed only when every check passes.
+# Release: git push origin main:deploy. Production is deployed only when every check passes.
 on:
   push:
     branches: [deploy]
@@ -98,11 +98,47 @@ jobs:
       - uses: actions/checkout@v4
       - run: cp .env.example .env && docker compose build
 
+  # Builds the arm64 images, pushes them to ECR and runs infra/server/deploy.sh on the server
+  # through Session Manager. AWS access is GitHub OIDC limited to the production environment
+  # (infra/terraform/github.tf); the values below are repository variables, see infra/README.md.
   production:
     needs: [backend, frontend, e2e, docker]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     environment: production
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AWS_REGION: eu-central-1
+      TAG: ${{ github.sha }}
     steps:
-      - run: |
-          echo "Všechny kontroly prošly."
-          echo "Cíl produkčního nasazení zatím není nastavený. Sem patří push do produkce."
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          docker build --build-arg UV_SYNC_ARGS=--no-dev -t "$REGISTRY/mojenajemne-backend:$TAG" backend
+          docker build -t "$REGISTRY/mojenajemne-web:$TAG" frontend
+          docker push --quiet "$REGISTRY/mojenajemne-backend:$TAG"
+          docker push --quiet "$REGISTRY/mojenajemne-web:$TAG"
+      - name: Upload release files
+        run: aws s3 cp --recursive infra/server "s3://${{ vars.OPS_BUCKET }}/releases/$TAG/" --only-show-errors
+      - name: Deploy on the server
+        env:
+          INSTANCE: ${{ vars.AWS_INSTANCE_ID }}
+          BUCKET: ${{ vars.OPS_BUCKET }}
+        run: |
+          id=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript \
+            --comment "deploy $TAG" --timeout-seconds 900 \
+            --parameters "commands=[\"aws s3 cp --recursive s3://$BUCKET/releases/$TAG/ /opt/mojenajemne/ --only-show-errors\",\"bash /opt/mojenajemne/deploy.sh $TAG\"]" \
+            --query Command.CommandId --output text)
+          aws ssm wait command-executed --command-id "$id" --instance-id "$INSTANCE" || true
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" \
+            --query '[Status,StandardOutputContent,StandardErrorContent]' --output text
+          test "$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query Status --output text)" = Success

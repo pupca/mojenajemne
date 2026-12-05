@@ -23,7 +23,7 @@ docker compose exec backend python manage.py seed_demo
 
 Potřebuješ PostgreSQL 16 s databází a uživatelem `mojenajemne` (heslo `mojenajemne`), [uv](https://docs.astral.sh/uv/) a Node 22.
 
-Dokud aplikace neběží v provozu, migrace se při změně modelu generují znovu od `0001_initial`. Když `migrate` po aktualizaci selže, založ vývojovou databázi znovu (`dropdb mojenajemne && createdb -O mojenajemne mojenajemne`) a spusť `migrate` a `seed_demo`.
+Migrace přibývají postupně (`0002_…`, `0003_…`) a nikdy se negenerují znovu od `0001_initial`, protože produkční databáze je už má zapsané. Když `migrate` vývojové databáze po aktualizaci selže, založ ji znovu (`dropdb mojenajemne && createdb -O mojenajemne mojenajemne`) a spusť `migrate` a `seed_demo`.
 
 ```sh
 cd backend
@@ -108,6 +108,10 @@ git push origin main:deploy
 ```
 
 Workflow `.github/workflows/deploy.yml` pustí job `production` jen po úspěchu všech kontrol. Samotný push do produkce do něj doplníme, až bude produkční prostředí.
+
+## Provoz
+
+Produkce je jeden server v AWS s Docker Compose, Terraformem popsaná infrastruktura a nasazení pushem do větve `deploy`. Založení, nasazení, přístup na server, zálohy a obnova jsou v [infra/README.md](infra/README.md).
 
 ## Obsah repozitáře
 
