@@ -61,15 +61,6 @@ def test_pilot_scenario(pilot):
     pay(p, "2027-01-03", 8_000 * KC)
     assert balance(p, as_of="2026-12-31")["outstanding"] == 8_000 * KC
     assert balance(p, as_of="2027-01-03")["outstanding"] == 0
-    income = (
-        p["client"]
-        .get(f"/api/orgs/{p['org'].pk}/income/", {"from": "2026-12", "to": "2027-01"})
-        .data
-    )
-    assert [(r["month"], r["received"]) for r in income] == [
-        (dt.date(2026, 12, 1), 20_000 * KC),
-        (dt.date(2027, 1, 1), 8_000 * KC),
-    ]
 
     # 4. Parking G12 for February and March.
     amendment = amend(

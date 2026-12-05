@@ -23,7 +23,7 @@ docker compose exec backend python manage.py seed_demo
 
 Potřebuješ PostgreSQL 16 s databází a uživatelem `mojenajemne` (heslo `mojenajemne`), [uv](https://docs.astral.sh/uv/) a Node 22.
 
-Migrace přibývají postupně (`0002_…`, `0003_…`) a nikdy se negenerují znovu od `0001_initial`, protože produkční databáze je už má zapsané. Jedinou výjimkou byl přechod na UUID klíče (prosinec 2026): databázi z doby před ním převede `uv run python manage.py reset_to_uuid --execute` (zachová organizace a členství, ostatní data smaže), pak spusť `seed_demo`. Když `migrate` vývojové databáze po aktualizaci selže, založ ji znovu (`dropdb mojenajemne && createdb -O mojenajemne mojenajemne`) a spusť `migrate` a `seed_demo`.
+Migrace přibývají postupně (`0002_…`, `0003_…`) a nikdy se negenerují znovu od `0001_initial`, protože produkční databáze je už má zapsané. Jedinou výjimkou byl přechod na UUID klíče (prosinec 2026), který se do produkce dostal resetem databáze (#49). Když `migrate` vývojové databáze po aktualizaci selže, založ ji znovu (`dropdb mojenajemne && createdb -O mojenajemne mojenajemne`) a spusť `migrate` a `seed_demo`.
 
 ```sh
 cd backend

@@ -11,7 +11,7 @@ import type { Tenant } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useSession } from '../session'
 
-export function NewTenantButton() {
+function NewTenantButton() {
   return (
     <Button asChild className="h-10 px-4 hover:bg-primary-hover">
       <Link to="/najemnici/novy">
