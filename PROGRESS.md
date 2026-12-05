@@ -12,6 +12,11 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Příprava resetu produkce** (#49; větev `production-reset`, nenasazeno, reset čeká na pokyn).
+  - `infra/server/reset.sh --yes-delete-everything <e-mail> <organizace>…`: záloha (`backup.sh`), zastavení aplikace, `dropdb`/`createdb`, smazání souborů v S3 bucketu (přes úložiště aplikace, kontroluje, že nic nezůstalo), `deploy.sh` s nasazenou verzí, založení vlastníka. Postup v `infra/README.md` („Reset produkce“).
+  - `add_member` má `--create-organization NÁZEV` (opakovatelné, existující organizaci podle názvu jen použije) a `--staff`.
+  - *Ověření*: `tests/test_add_member.py` (vlastník a obě organizace s různými adresami, druhý běh nic nezdvojí, nejednoznačné zadání odmítne). Zkouška na lokální databázi `mojenajemne_reset`: `seed_demo` (3 uživatelé, 2 organizace, 4 smlouvy) → `dropdb --force`/`createdb` → `migrate` → `add_member` 2× → 1 uživatel (staff), 2 organizace, 2 vlastníci, 0 smluv, `migrate --check` čisté. `bash -n reset.sh` a kontrola argumentů (bez `--yes-delete-everything` skončí kódem 2). Mazání S3 a běh na serveru jsou neověřené do resetu.
+  - *Další krok*: na pokyn zadavatele nasadit `main` a spustit `reset.sh` v produkci.
 - **6. prosince 2026 — Refaktoring: rozdělené `leasing/api.py` a `LeaseDetail.tsx`** (#53, část #49; větev `refactor-split-modules`, nenasazeno).
   - `leasing/api.py` (1066 řádků) je balíček `leasing/api/`: `common.py` (org pole, obsazenost, `Conflict`, základní viewsety), `properties.py`, `tenants.py`, `leases.py` (smlouvy, předpisová pravidla, dodatky), `lease_documents.py` (dokumenty a podpisy). `leasing.api.X` zůstává přes `__init__.py`. Největší soubor má 390 řádků.
   - `LeaseDetail.tsx` (632 řádků → 196) rozdělený do `components/LeaseHistory.tsx`, `LeasePayments.tsx`, `LeaseChargeForms.tsx`, `LeaseDraftPanel.tsx`.
