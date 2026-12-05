@@ -1,6 +1,6 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#25: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, stránka Podpisy, úprava a mazání smlouvy, lidé v organizaci a bankovní avíza Air Bank s frontou párování. Produkční server v AWS (Stockholm) běží s nasazenou aplikací a čeká, až se zveřejní DNS domény.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#33. V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
@@ -8,7 +8,7 @@
 | Banka | Avíza Air Bank a fronta párování sloučené (PR #25) | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
-| Provoz | https://mojenajemne.cz běží ve Stockholmu, HTTPS a DKIM ověřené, soubory v S3, avíza přes SES | Produkční přístup SES, první nasazení z GitHubu, první správce v produkci. Google klient má produkční adresu a callback (5. 12.), aplikace je ale v režimu „Testing“ — ostatní uživatelé se přihlásí až po zveřejnění nebo přidání mezi testovací uživatele. |
+| Provoz | Web a aplikace na app.mojenajemne.cz nasazené jobem `production` (commit 0460f2b), HTTPS pro obě domény, Google klient zveřejněný (In production), avíza přes SES a přeposílání pošty ověřené doručením | Produkční přístup SES, první správce v produkci, smazat zbytečný zástupný záznam `*.mojenajemne.cz` u Forpsi. |
 
 ## Dokončené kroky
 
@@ -16,14 +16,15 @@
   - SES pravidlo `forward` pro `forward_addresses` (výchozí `admin`) uloží zprávu do `s3://…/mail/` (30 dní) a spustí Lambdu `infra/mail-forwarder/forward.py`. Ta zprávu pošle znovu z `preposlano@mojenajemne.cz` (DKIM domény, projde DMARC), jméno odesílatele dá do From a jeho adresu do Reply-To. Zprávu s virem zahodí, spam označí `[SPAM?]` v předmětu, zprávu nad 9 MB nahradí upozorněním s klíčem v S3. Cílová adresa je jen v SSM `/mojenajemne/mail/forward-to`.
   - `dns_records` obsahuje MX `mojenajemne.cz` → `inbound-smtp.eu-north-1.amazonaws.com`.
   - Ověření: `uv run --with pytest pytest infra/mail-forwarder` → 4 passed (přepis hlaviček včetně jména v UTF-8, zachované Reply-To, označení spamu, zpráva bez From, upozornění na velkou zprávu); test odhalil nedekódované jméno odesílatele. Ruff čistý, `terraform validate` OK, plán bez mazání.
-  - *V provozu (5. 12.)*: forwarder nasazený cíleným `terraform apply -target=…` (parametry domén z #30 zůstaly beze změny), cílová adresa v SSM, ověřená v SES (sandbox). MX `mojenajemne.cz` zadaný u Forpsi. Zkušební zpráva odeslaná, doručení čeká na zveřejnění MX.
+  - *V provozu (5. 12.)*: forwarder nasazený cíleným `terraform apply -target=…` (parametry domén z #30 zůstaly beze změny), cílová adresa v SSM, ověřená v SES (sandbox). MX `mojenajemne.cz` zadaný u Forpsi. Zkušební zpráva došla do cílové schránky: From „Zkouška přes Moje nájemné <preposlano@…>“, Reply-To původní odesílatel, SPF pass.
   - *Avíza přes SES ověřena*: zkušební zpráva na `probe@avize.mojenajemne.cz` prošla SES → S3 → `/srv/data/inbound/failed/` (adresa bez organizace, jak se čeká). Dřívější kontrola MX dotazovala `ns.forpsi.net`, který z této sítě neodpovídá; `ns.forpsi.cz` a `ns.forpsi.it` záznam vracely.
 
 - **5. prosince 2026 — Veřejný web a aplikace na app.mojenajemne.cz** (větev `ochrana-udaju`).
   - *Web* (`frontend/site/`): statické stránky bez JavaScriptu se stejným tématem a fonty jako aplikace (`vite.site.config.ts`, výstup `dist-site/`). Úvodní stránka, `/ochrana-osobnich-udaju` a vlastní stránka 404. `npm run site` je náhled na :5175. Sestavení selže, kdyby stránka obsahovala `[DOPLNIT: …]`. Provozovatel: Martin Popelák, IČO 75386232; kontakt admin@mojenajemne.cz (DIČ záměrně neuvedeno, obsahuje rodné číslo).
   - *Provoz*: Caddy obsluhuje `SITE_DOMAIN` (statický web, adresy aplikace přesměruje 302 na `APP_DOMAIN`) a `APP_DOMAIN` (aplikace beze změny). Terraform: nová proměnná `site_domain`, `app_domain` je `app.mojenajemne.cz`, `dns_records` obsahuje A záznamy pro obě.
   - *Ověření*: obraz `web` sestavený z kopie s vyplněnými údaji a spuštěný lokálně: `/`, `/ochrana-osobnich-udaju` (s lomítkem i bez) → 200, neznámá adresa → 404 se stránkou „Stránka nenalezena“, `/prehled`, `/heslo/…` a `/accounts/google/login/callback/?code=x` → 302 na aplikaci, bezpečnostní hlavičky na webu, aplikace na svém hostu → 200. axe (WCAG 2.2 AA) na všech třech stránkách na 1440 px i iPhone 13 → bez porušení. Vzhled zkontrolovaný v prohlížeči na desktopu i mobilu. `terraform validate` OK.
-  - *Zbývá*: příjem pošty pro admin@mojenajemne.cz (doména zatím nemá MX), `terraform apply`, A záznam `app` u Forpsi, nasazení, v Google klientovi nové URI přesměrování a odkaz na zásady, pak zveřejnit aplikaci v Google. Zásady slibují ukončení přístupu do portálu 12 měsíců po konci smlouvy a anonymizaci po uplynutí lhůt; obojí ještě není implementované.
+  - *V provozu (5. 12.)*: `terraform apply` (parametry domén), A záznam `app` u Forpsi, nasazení jobem `production`. Ověřeno: `/` a `/ochrana-osobnich-udaju` → 200, neznámá adresa → 404, `/prehled` a `/api/…` na hlavní doméně → 302 na app, `app.mojenajemne.cz` → 200 s certifikátem Let's Encrypt, `/admin/` → 404, start přihlášení přes Google → 302 na accounts.google.com s `redirect_uri=https://app.mojenajemne.cz/accounts/google/login/callback/`. Google klient má jen `app.` origin a callback, Branding s úvodní stránkou a zásadami, aplikace zveřejněná.
+  - *Neimplementováno, ale slíbeno v zásadách*: ukončení přístupu do portálu 12 měsíců po konci smlouvy, anonymizace po uplynutí lhůt. Zásady slibují ukončení přístupu do portálu 12 měsíců po konci smlouvy a anonymizaci po uplynutí lhůt; obojí ještě není implementované.
 
 - **5. prosince 2026 — Příprava projektu.** Doplněna značka Moje nájemné a doména mojenajemne.cz. Připraveny požadavky, etapy, pracovní instrukce a vizuální specifikace s ověřeným kontrastem navržených dvojic barev. Specifikace zahrnuje dodatky se sazbami podle data účinnosti a doplňkový pronájem jednotky, například garážového stání.
 - **5. prosince 2026 — Rozhodnutí zadavatele.** Zapsána do [requirements.md](requirements.md#rozhodnutí-zadavatele-5-prosince-2026): saldo jako součet předpisů minus plateb bez alokací na položky, jistota mimo saldo, plné měsíce, bez poplatků z prodlení, QR platba, Celery, přístup jen na pozvánku se sociálním přihlášením, výchozí pravidla pro osobní údaje.
