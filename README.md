@@ -2,7 +2,57 @@
 
 **Nájmy, platby a smlouvy na jednom místě.** Cílová doména je **mojenajemne.cz**.
 
-Webová aplikace pro správce českých rezidenčních nájmů a jejich nájemníky. Navržený stack je Python, Django REST Framework, PostgreSQL, React a TypeScript. Tato sada zakládá dokumentaci projektu. Příkazy pro spuštění přibudou s první etapou.
+Webová aplikace pro správce českých rezidenčních nájmů a jejich nájemníky. Stack: Python 3.13, Django 5.2 a Django REST Framework, PostgreSQL 16, Celery s Redisem, React 19 a TypeScript (Vite, Tailwind CSS). Stav implementace je v [PROGRESS.md](PROGRESS.md).
+
+## Spuštění
+
+### Docker Compose
+
+```sh
+cp .env.example .env
+docker compose up --build
+docker compose exec backend python manage.py seed_demo
+```
+
+- Aplikace: http://localhost:5173 (přihlášení `spravce@pilot.test` / `demo-heslo-2026`, druhá organizace `spravce@druha.test`)
+- Správa dat (Django admin): http://localhost:5173/admin/ — pro přístup založ `docker compose exec backend python manage.py createsuperuser`
+- Zachycené e-maily (Mailpit): http://localhost:8025
+- Celery worker a beat běží jako služby `worker` a `beat`. Předpisy za aktuální měsíc se generují denně, opakovaný běh je bezpečný.
+
+### Bez Dockeru
+
+Potřebuješ PostgreSQL 16 s databází a uživatelem `mojenajemne` (heslo `mojenajemne`), [uv](https://docs.astral.sh/uv/) a Node 22.
+
+```sh
+cd backend
+export DJANGO_DEBUG=1
+uv sync
+uv run python manage.py migrate
+uv run python manage.py seed_demo
+uv run python manage.py runserver        # http://localhost:8000
+
+cd ../frontend
+npm install
+npm run dev                              # http://localhost:5173, /api a /admin jdou na Django
+```
+
+Ruční vystavení předpisů: `uv run python manage.py generate_charges --period 2026-12`.
+
+### Testy a kontroly
+
+```sh
+cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .
+cd frontend && npm run lint && npm run build
+```
+
+Backendové testy běží proti PostgreSQL (databázová omezení a souběh). **E2E testy** (Playwright + axe, šířky 390 a 1440 px) potřebují běžící backend i frontend s čerstvými demo daty, protože zapisují platby:
+
+```sh
+cd backend && uv run python manage.py flush --no-input && uv run python manage.py seed_demo
+cd frontend && npx playwright install chromium && npm run e2e
+```
+
+Snímky obrazovky se ukládají do `frontend/test-results/`.
 
 ## Obsah repozitáře
 
@@ -15,6 +65,8 @@ Webová aplikace pro správce českých rezidenčních nájmů a jejich nájemn�
 | [CLAUDE.md](CLAUDE.md) | Načtení společných instrukcí v Claude Code. |
 | [PROGRESS.md](PROGRESS.md) | Dokončené kroky, výsledky ověření a nejbližší práce. |
 | [LEARNINGS.md](LEARNINGS.md) | Ověřená poučení a odkazy na opatření proti opakování chyb. |
+| `backend/` | Django projekt: `organizations` (organizace, členství, přístup), `leasing` (nemovitosti, jednotky, smlouvy, dodatky, pravidla předpisů), `ledger` (předpisy, platby, jistoty, saldo). |
+| `frontend/` | React aplikace pro správce: přihlášení, seznam smluv a detail smlouvy. |
 
 ## První zadání pro Claude Code nebo Codex
 

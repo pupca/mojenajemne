@@ -1,0 +1,202 @@
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateRangeField, RangeOperators
+from django.db import models
+from django.db.models import F, Func, Q
+
+from organizations.models import Organization
+
+
+class DateRange(Func):
+    """daterange(lower, upper, '[]') with an open upper bound when `upper` is NULL."""
+
+    function = "DATERANGE"
+    output_field = DateRangeField()
+
+
+class Property(models.Model):
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="properties"
+    )
+    name = models.CharField("název", max_length=200)
+    address = models.CharField("adresa", max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "nemovitost"
+        verbose_name_plural = "nemovitosti"
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Unit(models.Model):
+    class Kind(models.TextChoices):
+        FLAT = "flat", "Byt"
+        GARAGE = "garage", "Garáž"
+        PARKING = "parking", "Parkovací stání"
+        COMMERCIAL = "commercial", "Nebytový prostor"
+        OTHER = "other", "Jiné"
+
+    class Status(models.TextChoices):
+        AVAILABLE = "available", "Volná"
+        RENTED = "rented", "Pronajatá"
+        INACTIVE = "inactive", "Mimo provoz"
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="units")
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="units")
+    label = models.CharField("označení", max_length=100)
+    kind = models.CharField("typ", max_length=20, choices=Kind.choices, default=Kind.FLAT)
+    status = models.CharField(
+        "stav", max_length=20, choices=Status.choices, default=Status.AVAILABLE
+    )
+
+    class Meta:
+        verbose_name = "jednotka"
+        verbose_name_plural = "jednotky"
+        ordering = ["property__name", "label"]
+
+    def __str__(self) -> str:
+        return f"{self.label} ({self.property})"
+
+
+class Lease(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Koncept"
+        ACTIVE = "active", "Aktivní"
+        ENDED = "ended", "Ukončená"
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="leases")
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="leases")
+    tenant_names = models.CharField("nájemníci", max_length=300)
+    start_date = models.DateField("začátek")
+    end_date = models.DateField("konec", null=True, blank=True)
+    status = models.CharField("stav", max_length=20, choices=Status.choices, default=Status.DRAFT)
+    due_day = models.PositiveSmallIntegerField("den splatnosti", default=15)
+    variable_symbol = models.CharField("variabilní symbol", max_length=10, blank=True)
+    bank_account = models.CharField("cílový účet", max_length=50, blank=True)
+    payment_reference = models.CharField("platební reference", max_length=50, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "nájemní smlouva"
+        verbose_name_plural = "nájemní smlouvy"
+        ordering = ["-start_date"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(due_day__gte=1) & Q(due_day__lte=31), name="lease_due_day_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(end_date__isnull=True) | Q(end_date__gte=F("start_date")),
+                name="lease_end_after_start",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.unit.label} · {self.tenant_names}"
+
+
+class Amendment(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Koncept"
+        CONFIRMED = "confirmed", "Potvrzený"
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="amendments")
+    label = models.CharField("označení", max_length=100)
+    signed_on = models.DateField("datum podpisu", null=True, blank=True)
+    effective_from = models.DateField("účinnost od")
+    status = models.CharField("stav", max_length=20, choices=Status.choices, default=Status.DRAFT)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "dodatek"
+        verbose_name_plural = "dodatky"
+        ordering = ["effective_from", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.label} ({self.lease})"
+
+
+class ChargeRule(models.Model):
+    """A recurring monthly item. A rate change is a new version with the same `item_key`."""
+
+    class Kind(models.TextChoices):
+        RENT = "rent", "Nájemné"
+        ADVANCE = "advance", "Záloha na služby"
+        UNIT_RENT = "unit_rent", "Nájemné za vedlejší jednotku"
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="charge_rules")
+    item_key = models.SlugField(
+        "klíč položky",
+        max_length=50,
+        help_text="Stejný klíč spojuje verze téže položky, např. rent nebo advance-water.",
+    )
+    kind = models.CharField("typ", max_length=20, choices=Kind.choices)
+    label = models.CharField("popis", max_length=200)
+    unit = models.ForeignKey(
+        Unit, on_delete=models.PROTECT, null=True, blank=True, related_name="charge_rules"
+    )
+    amount = models.BigIntegerField("částka v haléřích")
+    valid_from = models.DateField("platnost od")
+    valid_to = models.DateField("platnost do", null=True, blank=True)
+    amendment = models.ForeignKey(
+        Amendment, on_delete=models.PROTECT, null=True, blank=True, related_name="charge_rules"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "pravidlo předpisu"
+        verbose_name_plural = "pravidla předpisu"
+        ordering = ["item_key", "valid_from"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="charge_rule_amount_positive"),
+            models.CheckConstraint(
+                condition=Q(valid_to__isnull=True) | Q(valid_to__gte=F("valid_from")),
+                name="charge_rule_valid_range",
+            ),
+            ExclusionConstraint(
+                name="charge_rule_no_overlap",
+                expressions=[
+                    ("lease", RangeOperators.EQUAL),
+                    ("item_key", RangeOperators.EQUAL),
+                    (
+                        DateRange("valid_from", "valid_to", models.Value("[]")),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.label} {self.valid_from}–{self.valid_to or '…'}"
+
+
+class AmendmentChange(models.Model):
+    """One structured change inside an amendment."""
+
+    class Kind(models.TextChoices):
+        SET_AMOUNT = "set_amount", "Změna sazby"
+        ADD_ITEM = "add_item", "Nová položka (např. stání)"
+
+    amendment = models.ForeignKey(Amendment, on_delete=models.CASCADE, related_name="changes")
+    kind = models.CharField("typ změny", max_length=20, choices=Kind.choices)
+    item_key = models.SlugField("klíč položky", max_length=50)
+    charge_kind = models.CharField(
+        "typ položky", max_length=20, choices=ChargeRule.Kind.choices, blank=True
+    )
+    label = models.CharField("popis", max_length=200, blank=True)
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, null=True, blank=True)
+    amount = models.BigIntegerField("nová částka v haléřích")
+    valid_to = models.DateField("platnost do", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "změna v dodatku"
+        verbose_name_plural = "změny v dodatku"
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="amendment_change_amount_pos"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()}: {self.item_key}"
