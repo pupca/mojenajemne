@@ -1,0 +1,92 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+async function login(page: Page) {
+  await page.goto('/')
+  await page.getByLabel('E-mail').fill('spravce@pilot.test')
+  await page.getByLabel('Heslo').fill('demo-heslo-2026')
+  await page.getByRole('button', { name: 'Přihlásit se' }).click()
+  await expect(page.getByRole('heading', { name: 'Nájemní smlouvy' })).toBeVisible()
+}
+
+async function expectAccessible(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze()
+  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+}
+
+test('správce založí smlouvu a potvrdí dodatek', async ({ page }, testInfo) => {
+  // Both projects share one database, so each creates its own unit.
+  const unit = `Byt 5E ${testInfo.project.name}`
+  await login(page)
+
+  // New lease with a new unit in a new property.
+  await page.getByRole('link', { name: 'Nová smlouva' }).click()
+  await expect(page.getByRole('heading', { name: 'Nová nájemní smlouva' })).toBeVisible()
+  await page.getByLabel('Nová jednotka').check()
+  await page.getByLabel('Nemovitost', { exact: true }).selectOption({ label: 'Nová nemovitost…' })
+  await page.getByLabel('Název nemovitosti').fill(`Dlouhá 1 ${testInfo.project.name}`)
+  await page.getByLabel('Adresa').fill('Dlouhá 1, 110 00 Praha 1')
+  await page.getByLabel('Označení jednotky').fill(unit)
+  await page.getByLabel('Nájemníci').fill('Kristýna Dvořáková-Procházková, Václav Dvořák')
+  await page.getByLabel('Začátek nájmu').fill('2027-01-01')
+  await page.getByLabel('Den splatnosti v měsíci').fill('10')
+  await page.getByLabel('Cílový účet').fill('19-2000145399/0800')
+  await page.getByLabel('Variabilní symbol').fill('12A')
+  const amounts = page.getByLabel('Částka (Kč)')
+  await amounts.nth(0).fill('18 500')
+  await amounts.nth(1).fill('2 500')
+  await expect(page.getByText('Měsíčně celkem')).toContainText('21 000 Kč')
+  await expectAccessible(page)
+
+  // A server-side field error is shown next to the field and nothing is created.
+  await page.getByRole('button', { name: 'Založit smlouvu' }).click()
+  await expect(page.getByText('Variabilní symbol může obsahovat jen číslice.')).toBeVisible()
+  await page.getByLabel('Variabilní symbol').fill('2027005')
+  await page.getByRole('button', { name: 'Založit smlouvu' }).click()
+
+  await expect(page.getByRole('heading', { name: unit })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('je založená')
+  const terms = page.getByRole('region', { name: 'Smlouva a dodatky' })
+  await expect(terms.getByText('Měsíční položky od 1. 1. 2027')).toBeVisible()
+  await expect(terms.getByText('21 000 Kč')).toBeVisible()
+
+  // Amendment: rent up from March, parking spot for March–June.
+  await terms.getByRole('button', { name: 'Nový dodatek' }).click()
+  await terms.getByLabel('Účinnost od').fill('2027-03-01')
+  await expect(terms.getByLabel('Položka')).toHaveValue('rent')
+  await terms.getByLabel('Nová částka (Kč)').fill('19 000')
+  await terms.getByRole('button', { name: 'Přidat změnu' }).click()
+  await terms.getByLabel('Typ změny').nth(1).selectOption('add_item')
+  await terms.getByLabel('Popis položky').fill('Stání E2')
+  await terms.getByLabel('Částka měsíčně (Kč)').fill('1 200')
+  await terms.getByLabel('Platnost do (nepovinné)').fill('2027-06-30')
+  await expectAccessible(page)
+  await terms.getByRole('button', { name: 'Pokračovat na náhled' }).click()
+
+  const preview = page.getByRole('region', { name: 'Náhled: Dodatek č. 1' })
+  await expect(preview.getByText('Měsíčně nově')).toBeVisible()
+  await expect(preview).toContainText('22 700 Kč')
+  await expect(preview).toContainText('+ 1 700 Kč')
+  await expect(preview).toContainText('nová položka')
+  await expectAccessible(page)
+  await preview.getByRole('button', { name: 'Potvrdit dodatek' }).click()
+  await expect(page.getByRole('status')).toContainText('Dodatek č. 1 je potvrzený')
+  await expect(terms.getByText('Naplánovaný')).toBeVisible()
+  await expect(terms.getByText('Naplánované změny')).toBeVisible()
+  await expect(terms.getByText('Stání E2')).toBeVisible()
+
+  // A draft can be thrown away.
+  await terms.getByRole('button', { name: 'Nový dodatek' }).click()
+  await terms.getByLabel('Účinnost od').fill('2027-07-01')
+  await terms.getByLabel('Nová částka (Kč)').fill('20 000')
+  await terms.getByRole('button', { name: 'Pokračovat na náhled' }).click()
+  await page.getByRole('region', { name: 'Náhled: Dodatek č. 2' }).getByRole('button', { name: 'Smazat koncept' }).click()
+  await expect(page.getByRole('status')).toContainText('Koncept Dodatek č. 2 je smazaný')
+  await expect(terms.getByText('Dodatek č. 2')).toHaveCount(0)
+
+  // Survives a reload.
+  await page.reload()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Smlouva a dodatky' }).getByText('Dodatek č. 1')).toBeVisible()
+  await page.screenshot({ path: `test-results/lease-forms-${testInfo.project.name}.png`, fullPage: true })
+})

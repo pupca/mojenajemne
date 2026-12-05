@@ -1,4 +1,10 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import type {
+  ButtonHTMLAttributes,
+  HTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+} from 'react'
 import { formatCzk } from '../lib/format'
 import type { MonthStatus } from '../lib/types'
 
@@ -20,9 +26,13 @@ export function Button({
   )
 }
 
-export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Panel({
+  children,
+  className = '',
+  ...props
+}: HTMLAttributes<HTMLElement> & { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-[12px] border border-border bg-surface p-4 sm:p-6 ${className}`}>
+    <section className={`rounded-[12px] border border-border bg-surface p-4 sm:p-6 ${className}`} {...props}>
       {children}
     </section>
   )
@@ -46,6 +56,36 @@ export function Field({
         className="min-h-11 rounded-[8px] border border-input-border bg-surface px-3 tabular"
         {...props}
       />
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-danger-fg">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function SelectField({
+  label,
+  error,
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; error?: string }) {
+  const id = props.id ?? props.name
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="min-h-11 rounded-[8px] border border-input-border bg-surface px-3"
+        {...props}
+      >
+        {children}
+      </select>
       {error && (
         <p id={`${id}-error`} className="text-sm text-danger-fg">
           {error}

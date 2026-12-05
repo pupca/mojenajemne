@@ -30,13 +30,26 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   return data as T
 }
 
-/** Field errors from DRF as one readable line per field. */
+/**
+ * Field errors from DRF as one readable line per field. Nested errors are flattened to dotted
+ * keys: `new_unit.label`, `changes.0.amount`.
+ */
 export function fieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError) || typeof error.data !== 'object' || !error.data) return {}
-  return Object.fromEntries(
-    Object.entries(error.data as Record<string, unknown>).map(([k, v]) => [
-      k,
-      Array.isArray(v) ? v.join(' ') : String(v),
-    ]),
-  )
+  const out: Record<string, string> = {}
+  const walk = (value: unknown, key: string) => {
+    if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+      out[key || 'detail'] = value.join(' ')
+    } else if (Array.isArray(value)) {
+      value.forEach((v, i) => walk(v, key ? `${key}.${i}` : String(i)))
+    } else if (value && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value)) {
+        walk(v, k === 'non_field_errors' ? key : key ? `${key}.${k}` : k)
+      }
+    } else if (value !== null && value !== undefined && value !== '') {
+      out[key || 'detail'] = String(value)
+    }
+  }
+  walk(error.data, '')
+  return out
 }

@@ -47,5 +47,16 @@ def pilot(db):
     return {"org": org, "user": user, "lease": lease, "parking": parking, "client": client}
 
 
+@pytest.fixture
+def outsider(db):
+    """A manager of a second organization."""
+    org = Organization.objects.create(name="Druhá správa")
+    user = get_user_model().objects.create_user("spravce@druha.test", password="x")
+    Membership.objects.create(user=user, organization=org, role=Membership.Role.OWNER)
+    client = APIClient()
+    client.force_authenticate(user)
+    return {"org": org, "client": client}
+
+
 def lease_url(p, suffix=""):
     return f"/api/orgs/{p['org'].pk}/leases/{p['lease'].pk}/{suffix}"
