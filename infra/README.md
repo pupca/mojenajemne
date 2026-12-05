@@ -100,6 +100,20 @@ docker compose up -d
 
 Smazaný nebo přepsaný nahraný soubor vrátíš z předchozí verze v bucketu souborů (`aws s3api list-object-versions --bucket mojenajemne-files-… --prefix <cesta>` a `copy-object` se `--copy-source …?versionId=…`).
 
+## Reset produkce (smazat vše a začít znovu)
+
+Jednorázově při změně schématu bez migrací (issue #49, přechod na UUID klíče). Smaže všechny tabulky, nahrané soubory a přihlášení. Pak založí jednoho vlastníka a jeho organizace s novými adresami pro avíza.
+
+1. Nasaď verzi, se kterou má produkce začít (`git push origin main:deploy`). `migrate` nad starou databází nic neudělá a aplikace do kroku 2 hlásí chyby.
+2. Na serveru (Session Manager, root):
+
+   ```sh
+   bash /opt/mojenajemne/reset.sh --yes-delete-everything <e-mail vlastníka> "Martin Popelák" "Testovací organizace"
+   ```
+
+   Skript nejdřív uloží zálohu databáze (`backup.sh`, 35 dní v ops bucketu). Pak zastaví aplikaci, smaže a znovu založí databázi a smaže soubory v bucketu. V bucketu se zapnutým verzováním zůstanou staré verze ještě 90 dní. Potom spustí `deploy.sh` s nasazenou verzí (migrace od `0001_initial`) a `add_member --role owner --staff --create-organization …`.
+3. Nové adresy pro avíza z výstupu nastav v bance. Přihlas se přes Google a zkontroluj, že vidíš obě organizace.
+
 Při ztrátě celého disku vytvoř svazek ze snapshotu a nahraď jím `aws_ebs_volume.data` (`terraform import`), nebo založ prázdný disk a obnov data z S3 podle postupu výše.
 
 ## Výměna serveru

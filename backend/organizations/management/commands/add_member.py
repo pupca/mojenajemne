@@ -3,6 +3,13 @@ organization. Everyone else is invited by an owner in the app (Lidé v organizac
 
 The user gets no usable password: they sign in with Google using the same e-mail, or an
 administrator sets a password in /admin. Running it again only updates the membership.
+
+After an empty database (a new server, the production reset in #49):
+
+    manage.py add_member owner@example.test --role owner --staff \
+        --create-organization "První" --create-organization "Druhá"
+
+creates the organizations that do not exist yet (by name) and makes the person their owner.
 """
 
 import uuid
@@ -23,22 +30,37 @@ class Command(BaseCommand):
             "--organization", type=uuid.UUID, help="ID organizace (výchozí: jediná)"
         )
         parser.add_argument(
+            "--create-organization",
+            action="append",
+            default=[],
+            metavar="NÁZEV",
+            help="Organizace podle názvu; když neexistuje, založí ji. Lze opakovat.",
+        )
+        parser.add_argument(
             "--role", choices=Membership.Role.values, default=Membership.Role.MANAGER
         )
         parser.add_argument("--name", default="", help="Celé jméno")
+        parser.add_argument("--staff", action="store_true", help="Přístup do /admin (správce)")
 
     @transaction.atomic
-    def handle(self, email, organization, role, name, **options):
+    def handle(self, email, organization, create_organization, role, name, staff, **options):
         email = email.strip().lower()
         if "@" not in email:
             raise CommandError("Zadejte platný e-mail.")
-        orgs = Organization.objects.all()
-        if organization:
-            orgs = orgs.filter(pk=organization)
-        if orgs.count() != 1:
-            listing = ", ".join(f"{o.pk}: {o.name}" for o in Organization.objects.all())
-            raise CommandError(f"Vyberte organizaci přes --organization ({listing or 'žádná'}).")
-        org = orgs.get()
+        if organization and create_organization:
+            raise CommandError("Použijte buď --organization, nebo --create-organization.")
+        if create_organization:
+            orgs = [self._organization(title) for title in create_organization]
+        else:
+            found = Organization.objects.all()
+            if organization:
+                found = found.filter(pk=organization)
+            if found.count() != 1:
+                listing = ", ".join(f"{o.pk}: {o.name}" for o in Organization.objects.all())
+                raise CommandError(
+                    f"Vyberte organizaci přes --organization ({listing or 'žádná'})."
+                )
+            orgs = [found.get()]
 
         User = get_user_model()
         user = User.objects.filter(email__iexact=email).first()
@@ -47,8 +69,25 @@ class Command(BaseCommand):
             user = User(username=email, email=email, first_name=first, last_name=last)
             user.set_unusable_password()
             user.save()
-        _, created = Membership.objects.update_or_create(
-            user=user, organization=org, defaults={"role": role}
-        )
-        verb = "přidán do" if created else "už je členem"
-        self.stdout.write(self.style.SUCCESS(f"{email} {verb} organizace {org.name} ({role})."))
+        if staff and not user.is_staff:
+            user.is_staff = True
+            user.save(update_fields=["is_staff"])
+        for org in orgs:
+            _, created = Membership.objects.update_or_create(
+                user=user, organization=org, defaults={"role": role}
+            )
+            verb = "přidán do" if created else "už je členem"
+            self.stdout.write(self.style.SUCCESS(f"{email} {verb} organizace {org.name} ({role})."))
+
+    def _organization(self, title: str) -> Organization:
+        title = title.strip()
+        if not title:
+            raise CommandError("Název organizace nesmí být prázdný.")
+        matches = list(Organization.objects.filter(name=title)[:2])
+        if len(matches) > 1:
+            raise CommandError(f"Organizací „{title}“ je víc, vyberte ji přes --organization.")
+        if matches:
+            return matches[0]
+        org = Organization.objects.create(name=title)
+        self.stdout.write(f"Založena organizace {org.name}, avíza na {org.inbound_address}.")
+        return org
