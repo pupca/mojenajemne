@@ -19,7 +19,7 @@ V aplikaci používej názvy **Nemovitost**, **Nájemník** a **Nájemní smlouv
 
 Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 
-- **Přístup jen na pozvánku.** Bez veřejné registrace. Přihlášení přes Google, Facebook a další poskytovatele, volitelně e-mail a heslo.
+- **Přístup jen na pozvánku.** Bez veřejné registrace. Přihlášení přes Google, Facebook a další poskytovatele, volitelně e-mail a heslo. Sociální přihlášení připojí účet poskytovatele jen k existujícímu aktivnímu uživateli se stejným e-mailem, který poskytovatel uvádí jako ověřený. Neznámý nebo neověřený e-mail vrátí uživatele na přihlášení s vysvětlením a účet nevznikne.
 - **Saldo jako součet.** Zůstatek smlouvy je součet předpisů minus součet přijatých plateb. Platba se nepřiřazuje ke konkrétní položce. Přeplatek jen snižuje celkový dluh a zobrazuje se jako kredit. Stav jednotlivých měsíců se pro přehled odvozuje tak, že se platby započítají od nejstaršího měsíce.
 - **Oprava platby** je storno s důvodem. Stornovaná platba zůstává v historii a nezapočítává se.
 - **Bez poplatků z prodlení** a úroků z prodlení v první verzi.

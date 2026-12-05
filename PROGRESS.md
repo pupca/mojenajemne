@@ -1,10 +1,10 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) rozhraní na shadcn/ui s návrhy obrazovek (PR #3), oddělení nemovitostí a nájemníků (PR #4), fotky a inzerát (PR #5), oprava hlavičky (PR #6) a CI jen na větvi `deploy` (PR #7) a nemovitost bez jednotek (PR #8). Přehled jako úvodní obrazovka je v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) rozhraní na shadcn/ui s návrhy obrazovek (PR #3), oddělení nemovitostí a nájemníků (PR #4), fotky a inzerát (PR #5), oprava hlavičky (PR #6) a CI jen na větvi `deploy` (PR #7), nemovitost bez jednotek (PR #8) a Přehled jako úvodní obrazovka (PR #9). Přihlášení přes Google je v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Sloučeno PR #1–#8, Přehled v revizi | Korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
+| Evidence nájmu | Sloučeno PR #1–#9, Google přihlášení v revizi | Obrazovka pozvánek místo `add_member`, korekce u dodatků se zpětnou účinností. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
 | Portál | Plánováno, návrh na `/navrhy/portal` | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
@@ -92,11 +92,21 @@
   - `npm run e2e` po `flush && seed_demo` → 12 passed. Nový `e2e/overview.spec.ts`: po přihlášení Přehled, dluh Byt 1C 7 000 Kč nahoře, končící smlouva garáže, volný byt s akcí inzerátu, přepnutí měsíce, akce vede na smlouvu, axe bez porušení na 1440 i 390 px.
   - Akce „Vystavit předpis“ zatím otevře smlouvu, kde se předpis vystaví. Přímé vystavení z přehledu je možné doplnit.
 
+- **5. prosince 2026 — Přihlášení přes Google** (větev `claude/google-login`).
+  - *Backend*: django-allauth 65 jen pro Google. V `config/urls.py` jsou pod `/accounts/` jen přihlášení a callback, bez registrace a stránek allauth. Adaptéry v `backend/organizations/auth_adapters.py` drží pozvánkový režim: registrace je zavřená a Google přihlásí jen jednoho aktivního uživatele s ověřeným e-mailem a při prvním přihlášení jeho účet připojí. Chyby vrací na `/?chyba=bez-pozvanky|neovereny-email|neaktivni|google-vypnuto|google`. Klient se nastavuje z `GOOGLE_CLIENT_ID` a `GOOGLE_CLIENT_SECRET`. `/api/auth/csrf/` vrací `google: true|false`. Nový příkaz `manage.py add_member <email> [--organization ID] [--role owner|manager] [--name]` přidá člena bez hesla.
+  - *Frontend*: `Login.tsx` zobrazí tlačítko „Přihlásit se přes Google“ jen při nastaveném klientovi. Jde o klasický POST formulář s CSRF tokenem. Chybový kód ukáže jako hlášení a odstraní ho z adresy. Vite proxy obsluhuje i `/accounts`. `.claude/launch.json` načítá `backend/.env`.
+  - *Autentizace API se nemění*: session cookie (HttpOnly, SameSite=Lax, Secure mimo DEBUG) a CSRF hlavička. Po přihlášení přes Google vzniká stejná Django session.
+- **Ověření (lokálně)**
+  - `cd backend && uv run pytest` → 56 passed (8 nových v `tests/test_google_login.py`). Celý redirect a callback tok běží přes skutečná view, nahrazená je jen výměna kódu a dekódování `id_token`. Testy pokrývají pozvaného uživatele s připojením účtu, opakované přihlášení podle propojeného účtu, cizí a neověřený e-mail bez vzniku uživatele, zablokovaného uživatele, GET a chybějící CSRF, chybějícího klienta a příkaz `add_member`. Ruff je čistý a `makemigrations --check` hlásí No changes.
+  - Prohlížeč s fiktivním klientem: tlačítko se zobrazí a chyba z `?chyba=` se vypíše. `curl` přes Vite proxy na POST → 302 na accounts.google.com s `redirect_uri=http://localhost:5173/accounts/google/login/callback/`.
+  - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 12 passed (lokátory „Přihlásit se“ jsou nově `exact`).
+  - Skutečné přihlášení proti Google čeká na OAuth klienta zadavatele (postup v README).
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.
 
-- **Přihlášení přes Google/Facebook a pozvánky** (django-allauth, bez veřejné registrace). Teď funguje jen e-mail a heslo pro uživatele založené v adminu.
+- **Pozvánky v aplikaci** (obrazovka a e-mail s odkazem) místo `manage.py add_member`; další poskytovatelé (Facebook) přes stejný adaptér.
 - **Korekce u dodatku se zpětnou účinností** (nejbližší krok). Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.
 - **Přepínač organizace** pro správce ve více organizacích: API ho podporuje a menu v postranním panelu členství zobrazuje, aktivní je ale zatím vždy první.
 - **Úprava smlouvy** (konec, platební údaje) zatím jen přes `/admin/` nebo `PATCH`. `DELETE` smlouvy s předpisy vrací 500 kvůli `PROTECT`, je potřeba ho omezit nebo zakázat.

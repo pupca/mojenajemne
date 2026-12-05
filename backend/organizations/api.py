@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from rest_framework import serializers, status
@@ -24,8 +25,9 @@ def _me(user) -> dict:
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def csrf(request):
-    """Sets the CSRF cookie for the SPA."""
-    return Response({"csrfToken": get_token(request)})
+    """Sets the CSRF cookie for the SPA and says which login methods are available."""
+    google = bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET)
+    return Response({"csrfToken": get_token(request), "google": google})
 
 
 class LoginSerializer(serializers.Serializer):

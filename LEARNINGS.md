@@ -67,6 +67,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — V `index.css` drž `@custom-variant dark (&:is(.dark *));`. Před kontrolou axe počkej na dokončení animací (`document.getAnimations()`, viz `e2e/screens.spec.ts`). Neaktivní záložky drž v `text-muted-foreground`. Filtr bez panelů stav jako přepínací tlačítka s `aria-pressed`, ne jako Tabs. Vygenerované importy po `shadcn add` zkontroluj, protože CLI zapsal `import { cn } from "cn"` místo `@/lib/utils`.
 - **Důkaz** — `frontend/src/index.css`, `frontend/src/components/ui/tabs.tsx`, `PeriodFilter` v `frontend/src/pages/drafts/OverviewDraft.tsx`; `npm run e2e` → 8 passed.
 
+### 5. prosince 2026 — allauth v SPA: chybějící klient a GET na přihlašovací URL
+
+- **Příznak** — Bez `GOOGLE_CLIENT_ID` vrátil `POST /accounts/google/login/` i callback chybu 500 (`SocialApp.DoesNotExist`). `GET /accounts/google/login/` vykreslil vlastní potvrzovací stránku allauth mimo SPA. Plné `include("allauth.urls")` by navíc zpřístupnilo registraci a přihlášení heslem přes šablony allauth.
+- **Příčina** — allauth hledá klienta až při požadavku a výjimku nepřekládá. S `SOCIALACCOUNT_LOGIN_ON_GET = False` obsluhuje GET potvrzovací šablonou.
+- **Prevence** — Pod `/accounts/` registruj jen Google přihlášení a callback (`google_urlpatterns` v `organizations/auth_adapters.py`). Obal je přesměruje na `/?chyba=google-vypnuto` a GET na `/`. Pozvánkový režim drž v adaptéru: `is_open_for_signup` je `False` a `pre_social_login` připojí jen jednoho aktivního uživatele s ověřeným e-mailem. allauth volá `lookup()` před adaptérem, takže `sociallogin.is_existing` už znamená propojený účet. Celý tok testuj přes skutečné view a nahraď jen výměnu kódu za token a dekódování `id_token`.
+- **Důkaz** — `backend/tests/test_google_login.py` (8 testů).
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému
