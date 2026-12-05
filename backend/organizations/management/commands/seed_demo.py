@@ -78,6 +78,8 @@ class Command(BaseCommand):
             defaults={
                 "status": Lease.Status.ACTIVE,
                 "due_day": 15,
+                # The pilot scenario (mojenajemne-pilot.md) pays within the month.
+                "pays_in_advance": False,
                 "variable_symbol": "2026002",
                 # Synthetic account (the ČNB documentation example), never a real one.
                 "bank_account": "19-2000145399/0800",
@@ -113,6 +115,7 @@ class Command(BaseCommand):
                 "end_date": dt.date(2025, 12, 31),
                 "status": Lease.Status.ENDED,
                 "due_day": 15,
+                "pays_in_advance": False,
                 "variable_symbol": "2024001",
                 "bank_account": "19-2000145399/0800",
             },

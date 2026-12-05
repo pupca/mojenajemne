@@ -6,9 +6,9 @@ The worklist always reflects today; the numbers belong to the selected month.
 
 import datetime as dt
 
-from django.db.models import Q, Sum
+from django.db.models import Sum
 
-from core.dates import month_end
+from core.dates import add_months, month_end, month_start
 from leasing.models import Amendment, ChargeRule, Lease, Property
 
 from .models import Charge, Payment
@@ -59,30 +59,54 @@ def _item(kind: str, prop: Property, lease: Lease | None = None, **extra) -> dic
     }
 
 
-def month_totals(organization_id: int, month: dt.date) -> dict:
-    """Expected for the month and received during it (cash view).
+def _rule_amount(rules: list[ChargeRule], period: dt.date) -> int:
+    end = month_end(period)
+    return sum(
+        r.amount
+        for r in rules
+        if r.valid_from <= end and (r.valid_to is None or r.valid_to >= period)
+    )
 
-    Expected is what is charged for the month, plus what the rules plan for active leases
-    whose charges for that month are not issued yet (the daily job issues them later).
+
+def month_totals(organization_id: int, month: dt.date) -> dict:
+    """What should come in during the month and what did (cash view).
+
+    Expected is everything due in the month: issued charges, plus what the rules plan for
+    active leases whose charges due in the month are not issued yet (the daily job issues
+    them later). With payment in advance, December expects the rent for January.
     """
     end = month_end(month)
-    charges = Charge.objects.filter(organization_id=organization_id).filter(
-        Q(period=month) | Q(period__isnull=True, due_date__gte=month, due_date__lte=end)
-    )
-    issued = charges.aggregate(s=Sum("amount"))["s"] or 0
-    planned = (
-        ChargeRule.objects.filter(
-            organization_id=organization_id,
-            lease__status=Lease.Status.ACTIVE,
-            lease__start_date__lte=end,
-            valid_from__lte=end,
-        )
-        .filter(Q(lease__end_date__isnull=True) | Q(lease__end_date__gte=month))
-        .filter(Q(valid_to__isnull=True) | Q(valid_to__gte=month))
-        .exclude(lease__in=charges.filter(period=month).values("lease"))
-        .aggregate(s=Sum("amount"))["s"]
+    issued = (
+        Charge.objects.filter(
+            organization_id=organization_id, due_date__gte=month, due_date__lte=end
+        ).aggregate(s=Sum("amount"))["s"]
         or 0
     )
+    leases = (
+        Lease.objects.filter(
+            organization_id=organization_id,
+            status=Lease.Status.ACTIVE,
+            start_date__lte=month_end(add_months(month, 1)),
+        )
+        .exclude(end_date__lt=month)
+        .prefetch_related("charge_rules")
+    )
+    issued_periods = set(
+        Charge.objects.filter(lease__in=leases, period__isnull=False).values_list(
+            "lease_id", "period"
+        )
+    )
+    planned = 0
+    for lease in leases:
+        rules = list(lease.charge_rules.all())
+        last = month_start(lease.end_date) if lease.end_date else None
+        for period in (month, add_months(month, 1)):
+            if period < month_start(lease.start_date) or (last and period > last):
+                continue
+            if (lease.id, period) in issued_periods:
+                continue
+            if month <= lease.charge_due_date(period) <= end:
+                planned += _rule_amount(rules, period)
     received = (
         Payment.objects.filter(
             organization_id=organization_id,
@@ -142,22 +166,24 @@ def overview(organization_id: int, month: dt.date, today: dt.date) -> dict:
                 _item("due", lease.property, lease, amount=b["outstanding"], date=upcoming)
             )
 
-    # Current leases whose rules apply this month but have no charge issued for it yet.
-    this_month = today.replace(day=1)
+    # Months that should be issued by today (with payment in advance also next month) but
+    # are not, although the lease has rules for them.
+    active = [lease for lease in leases if lease.status == Lease.Status.ACTIVE]
     charged = set(
-        Charge.objects.filter(
-            organization_id=organization_id, period=this_month, lease__in=current
-        ).values_list("lease_id", flat=True)
+        Charge.objects.filter(lease__in=active, period__isnull=False).values_list(
+            "lease_id", "period"
+        )
     )
-    with_rules = set(
-        ChargeRule.objects.filter(lease__in=current, valid_from__lte=month_end(this_month))
-        .filter(Q(valid_to__isnull=True) | Q(valid_to__gte=this_month))
-        .values_list("lease_id", flat=True)
-    )
-    for lease in current:
-        if lease.id in with_rules and lease.id not in charged:
-            items.append(_item("no_charges", lease.property, lease, date=this_month))
-
+    rules_by_lease: dict[int, list[ChargeRule]] = {}
+    for rule in ChargeRule.objects.filter(lease__in=active):
+        rules_by_lease.setdefault(rule.lease_id, []).append(rule)
+    for lease in active:
+        for period in lease.periods_to_issue(today):
+            if (lease.id, period) not in charged and _rule_amount(
+                rules_by_lease.get(lease.id, []), period
+            ):
+                items.append(_item("no_charges", lease.property, lease, date=period))
+                break
     for lease in leases:
         if lease.status != Lease.Status.ACTIVE:
             continue
