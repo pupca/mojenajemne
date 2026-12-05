@@ -200,3 +200,9 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Příčina**: `ns.forpsi.net` z vývojové sítě neodpovídá (timeout vypadá jako prázdná odpověď u `dig +short`).
 - **Prevence**: ptej se všech NS z `dig +short NS <doména>` a porovnej SOA serial; prázdný `+short` bez `status:` neber jako „záznam chybí“.
 - **Ověření**: 5. 12. 2026 `ns.forpsi.cz` a `ns.forpsi.it` vracely MX se serialem 2026120503, `ns.forpsi.net` nic (PROGRESS, přeposílání pošty).
+
+## GitHub OIDC: repozitář posílá neměnný subject
+- **Příznak**: první běh jobu `production` skončil `Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity`.
+- **Příčina**: repozitář má zapnutý neměnný subject (`gh api repos/pupca/mojenajemne/actions/oidc/customization/sub` → `use_immutable_subject: true`), takže token nese `repo:pupca@88190/mojenajemne@1484711900:environment:production`, kdežto trust policy role čekala `repo:pupca/mojenajemne:…`.
+- **Prevence**: podmínku `sub` skládej z `github_repository_immutable` (`infra/terraform/github.tf`); při novém repozitáři nebo přejmenování ji zjisti tímto příkazem.
+- **Ověření**: 5. 12. 2026 po změně podmínky proběhl job `production` (PROGRESS, nasazení webu a app.mojenajemne.cz).
