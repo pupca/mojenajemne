@@ -228,3 +228,10 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Hlášku o dokončené akci zobrazuj až ve chvíli, kdy stránka dokončí i navazující načtení, tedy spolu s ukončením `busy`. Pro test je hláška jediný signál, že je stránka hotová. Při podezření na nestabilní axe vypiš `n.any[].data` (barvy, poměr) a opakuj spec s `--repeat-each`.
 - **Ověření** — `npx playwright test e2e/bank.spec.ts --project desktop --repeat-each 40` → 40 passed (před opravou 1 selhání z 10–15).
 
+### 6. prosince 2026 — Celery beat s intervalem po restartu nikdy neproběhne
+
+- **Příznak** — V provozu neexistoval žádný předpis, přestože aktivní smlouva měla pravidla. Log beat ukazoval jen `fetch-bank-notices` (každou minutu), `generate-monthly-charges` ani jednou.
+- **Příčina** — Úloha měla plán `60 * 60 * 24` (interval). Beat si čas posledního běhu drží v `/tmp/celerybeat-schedule` uvnitř kontejneru; po restartu (každé nasazení) začne interval počítat od startu, takže denní úloha při častějším nasazování neproběhne nikdy.
+- **Prevence** — Plánované úlohy dávej na `crontab(...)` podle hodin, ne na interval delší než typická doba mezi nasazeními. Idempotentní úlohy pouštěj spíš častěji (vystavování předpisů každou hodinu). Ověř v logu beat řádek `Sending due task <název>`.
+- **Ověření** — `backend/tests/test_lease_start.py::test_charges_job_runs_by_the_clock`; log beat přes SSM (PROGRESS, #43).
+

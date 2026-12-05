@@ -7,6 +7,7 @@ The worklist always reflects today; the numbers belong to the selected month.
 import datetime as dt
 
 from django.db.models import Sum
+from django.utils import timezone
 
 from core.dates import add_months, month_end, month_start
 from leasing.models import Amendment, ChargeRule, Lease, LeaseDocument, Property
@@ -75,20 +76,23 @@ def _rule_amount(rules: list[ChargeRule], period: dt.date) -> int:
     )
 
 
-def month_totals(organization_id: int, month: dt.date) -> dict:
+def month_totals(organization_id, month: dt.date, today: dt.date | None = None) -> dict:
     """What should come in during the month and what did (cash view).
 
-    Expected is everything due in the month: issued charges, plus what the rules plan for
-    active leases whose charges due in the month are not issued yet (the daily job issues
-    them later). With payment in advance, December expects the rent for January.
+    Expected is the issued charges due in the month, split by the month they are for (with
+    payment in advance, December expects the rent for January). Drafts have no charges, so they
+    do not count. `missing` is what active leases should already have issued for the month by
+    today (see Lease.periods_to_issue) but do not: a warning that the daily job is behind.
     """
+    today = today or timezone.localdate()
     end = month_end(month)
-    issued = (
-        Charge.objects.filter(
-            organization_id=organization_id, due_date__gte=month, due_date__lte=end
-        ).aggregate(s=Sum("amount"))["s"]
-        or 0
+    charges = Charge.objects.filter(
+        organization_id=organization_id, due_date__gte=month, due_date__lte=end
     )
+    by_period = [
+        {"period": row["period"], "amount": row["s"]}
+        for row in charges.values("period").annotate(s=Sum("amount")).order_by("period")
+    ]
     leases = (
         Lease.objects.filter(
             organization_id=organization_id,
@@ -103,17 +107,21 @@ def month_totals(organization_id: int, month: dt.date) -> dict:
             "lease_id", "period"
         )
     )
-    planned = 0
+    latest = add_months(month_start(today), 1)  # issued on the 1st of the month before
+    missing, missing_leases = 0, set()
     for lease in leases:
         rules = list(lease.charge_rules.all())
         last = month_start(lease.end_date) if lease.end_date else None
         for period in (month, add_months(month, 1)):
             if period < month_start(lease.start_date) or (last and period > last):
                 continue
-            if (lease.id, period) in issued_periods:
+            if period > latest or (lease.id, period) in issued_periods:
                 continue
-            if month <= lease.charge_due_date(period) <= end:
-                planned += _rule_amount(rules, period)
+            if month <= lease.charge_due_date(period) <= end and (
+                amount := _rule_amount(rules, period)
+            ):
+                missing += amount
+                missing_leases.add(lease.id)
     received = (
         Payment.objects.filter(
             organization_id=organization_id,
@@ -123,7 +131,13 @@ def month_totals(organization_id: int, month: dt.date) -> dict:
         ).aggregate(s=Sum("amount"))["s"]
         or 0
     )
-    return {"expected": issued + planned, "planned": planned, "received": received}
+    return {
+        "expected": sum(row["amount"] for row in by_period),
+        "expected_by_period": by_period,
+        "missing": missing,
+        "missing_leases": len(missing_leases),
+        "received": received,
+    }
 
 
 def _document_items(organization_id: int, user, today: dt.date) -> list[dict]:
@@ -314,7 +328,7 @@ def overview(organization_id: int, month: dt.date, today: dt.date, user=None) ->
     active_properties = [p for p in properties if p.status == Property.Status.ACTIVE]
     return {
         "month": month,
-        **month_totals(organization_id, month),
+        **month_totals(organization_id, month, today),
         "overdue": overdue_total,
         "overdue_leases": overdue_leases,
         "active_leases": len(current),

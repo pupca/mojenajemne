@@ -33,7 +33,9 @@ def test_month_numbers_and_worklist_order(pilot):
     pay(p, dt.date(2026, 11, 20), 20_000 * KC)  # Part of November.
 
     data = overview(p["org"].pk, dt.date(2026, 11, 1), TODAY)
-    assert (data["expected"], data["received"]) == (28_000 * KC, 20_000 * KC)
+    # November's cash would be the December rent (due 15 November), which is not issued: it is
+    # flagged as missing, not counted as expected.
+    assert (data["expected"], data["missing"], data["received"]) == (0, 28_000 * KC, 20_000 * KC)
     assert (data["overdue"], data["overdue_leases"]) == (8_000 * KC, 1)
     assert (data["active_leases"], data["properties"], data["occupied"], data["vacant"]) == (
         1,
@@ -58,9 +60,14 @@ def test_month_numbers_and_worklist_order(pilot):
     assert overdue["tenants"] == [{"id": p["tenant"].pk, "name": "Jana Nováková"}]
     assert [row["amount"] for row in data["recent_payments"]] == [20_000 * KC, 140_000 * KC]
 
-    # December expects the January rent (due 15 December), not issued yet: the rules plan it.
+    # December's cash is the January rent (due 15 December). Not issued yet: nothing is
+    # expected, the missing charge is flagged instead of being counted.
     december = overview(p["org"].pk, dt.date(2026, 12, 1), TODAY)
-    assert (december["expected"], december["planned"]) == (28_000 * KC, 28_000 * KC)
+    assert (december["expected"], december["missing"], december["missing_leases"]) == (
+        0,
+        28_000 * KC,
+        1,
+    )
 
     # December and January issued, everything up to December paid: January is due next.
     generate_charges(p["lease"], dt.date(2026, 12, 1))
@@ -72,7 +79,7 @@ def test_month_numbers_and_worklist_order(pilot):
         28_000 * KC,
         dt.date(2026, 12, 15),
     )
-    assert (data["expected"], data["planned"], data["received"], data["overdue"]) == (
+    assert (data["expected"], data["missing"], data["received"], data["overdue"]) == (
         28_000 * KC,
         0,
         36_000 * KC,

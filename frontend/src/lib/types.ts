@@ -266,9 +266,13 @@ export type OverviewItem = {
 
 export type Overview = {
   month: string
+  /** Issued charges due in the month; drafts have none. */
   expected: number
-  /** Part of `expected` from lease rules whose charges are not issued yet. */
-  planned: number
+  /** `expected` by the month the charges are for (null: one-off charges). */
+  expected_by_period: { period: string | null; amount: number }[]
+  /** What active leases should have issued for the month by today but have not. */
+  missing: number
+  missing_leases: number
   received: number
   overdue: number
   overdue_leases: number
@@ -399,4 +403,16 @@ export type PortalDocument = {
       signed_at: string | null
     }[]
   } | null
+}
+
+/** GET …/leases/<id>/start/: the charges that starting the lease issues right away. */
+export type StartPreview = {
+  months: {
+    period: string
+    due_date: string
+    amount: number
+    /** Before the current month: issued unless the manager leaves the past months out. */
+    past: boolean
+    items: { label: string; amount: number }[]
+  }[]
 }

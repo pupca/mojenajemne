@@ -16,6 +16,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from config.ids import parse_id
+from ledger import services as ledger
 from organizations.permissions import OrganizationScopedMixin
 from portal import invites
 from signing import services as signing
@@ -397,6 +398,14 @@ class LeaseSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Novou nemovitost a počáteční položky lze zadat jen při založení smlouvy."
             )
+        if self.instance is not None and attrs.get("status", self.instance.status) != (
+            self.instance.status
+        ):
+            # A draft starts through the start action (it issues the charges); a lease ends by
+            # setting its end date.
+            raise serializers.ValidationError(
+                {"status": "Stav se mění spuštěním nájmu, ne úpravou smlouvy."}
+            )
         return attrs
 
     @transaction.atomic
@@ -429,6 +438,7 @@ class LeaseSerializer(serializers.ModelSerializer):
                 valid_from=lease.start_date,
                 valid_to=lease.end_date,
             )
+        ledger.issue_due(lease)
         return lease
 
     @transaction.atomic
@@ -719,6 +729,20 @@ class LeaseViewSet(OrgModelViewSet):
         except ProtectedError as exc:  # A charge or payment created meanwhile.
             raise Conflict("Smlouva má mezitím předpisy nebo platby, nelze ji smazat.") from exc
 
+    @action(detail=True, methods=["get", "post"])
+    def start(self, request, *args, **kwargs):
+        """GET: which charges starting the lease issues now. POST: start it (draft → active)."""
+        lease = self.get_object()
+        if request.method == "GET":
+            return Response({"months": ledger.start_preview(lease)})
+        try:
+            past = request.data.get("past", True) is not False
+            created = ledger.start_lease(lease, past=past)
+        except ledger.LedgerError as exc:
+            raise Conflict(str(exc)) from exc
+        lease = self.get_queryset().get(pk=lease.pk)
+        return Response({**self.get_serializer(lease).data, "charges_created": created})
+
 
 class LeaseChildViewSet(OrganizationScopedMixin, viewsets.GenericViewSet):
     """Base for resources nested under /leases/<lease_id>/."""
@@ -743,8 +767,10 @@ class ChargeRuleViewSet(
     def get_queryset(self):
         return ChargeRule.objects.filter(lease=self.lease)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         serializer.save(organization=self.organization, lease=self.lease)
+        ledger.issue_due(self.lease)
 
 
 class AmendmentViewSet(

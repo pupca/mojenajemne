@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 import dj_database_url
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -236,8 +237,10 @@ CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", False)
 CELERY_BEAT_SCHEDULE = {
     "generate-monthly-charges": {
         "task": "ledger.tasks.generate_current_month",
-        # Daily, so a missed run catches up. Generation is idempotent.
-        "schedule": 60 * 60 * 24,
+        # Hourly at :05 by the clock, not "24 h after beat started": beat keeps its state in /tmp,
+        # so after every restart (deploy) an interval schedule started over and never ran.
+        # Generation is idempotent, so the extra runs only catch up what is missing.
+        "schedule": crontab(minute=5),
     },
     "fetch-bank-notices": {
         "task": "banking.tasks.fetch_notices",
