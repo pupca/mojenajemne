@@ -1,6 +1,7 @@
 """Signing a lease document: personal link, e-mail code, lock and audit."""
 
 import datetime as dt
+import io
 import re
 
 import pytest
@@ -8,12 +9,23 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
+from fpdf import FPDF
+from pypdf import PdfReader
 
 from leasing.models import LeaseDocument, Tenant
 from signing import services
 from signing.models import SignatureRequest, Signer
 
-PDF = b"%PDF-1.7\n% synthetic contract\n%%EOF\n"
+
+def synthetic_pdf(text="Synthetic contract") -> bytes:
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    pdf.cell(text=text)
+    return bytes(pdf.output())
+
+
+PDF = synthetic_pdf()
 
 
 @pytest.fixture(autouse=True)
@@ -63,6 +75,8 @@ def send_code(client, token, capture):
 
 def test_full_flow_tenant_and_landlord(pilot, doc, django_capture_on_commit_callbacks):
     p = pilot
+    p["user"].email = "spravce@pilot.test"
+    p["user"].save()
     data = request(p, doc, django_capture_on_commit_callbacks)
     assert data["locked"] is True
     assert data["signature"]["status"] == "pending"
@@ -121,10 +135,34 @@ def test_full_flow_tenant_and_landlord(pilot, doc, django_capture_on_commit_call
 
     # Locked: cannot be deleted while waiting or after signing.
     assert p["client"].delete(doc_url(p, doc)).status_code == 409
-    data = p["client"].post(doc_url(p, doc, "signature/sign/")).data
+    assert public.get(f"/api/sign/{token}/file/?signed=1").status_code == 404  # Not yet.
+    with django_capture_on_commit_callbacks(execute=True):
+        data = p["client"].post(doc_url(p, doc, "signature/sign/")).data
     assert data["signature"]["status"] == "completed"
     assert SignatureRequest.objects.get().completed_at is not None
     assert p["client"].delete(doc_url(p, doc)).status_code == 409
+
+    # The signed PDF: original page unchanged plus the audit page.
+    url = data["signature"]["signed_file_url"]
+    signed = b"".join(p["client"].get(url).streaming_content)
+    reader = PdfReader(io.BytesIO(signed))
+    assert len(reader.pages) == 2
+    assert "Synthetic contract" in reader.pages[0].extract_text()
+    audit = reader.pages[1].extract_text()
+    for expected in (
+        "Záznam o elektronickém podpisu",
+        "Jana Nováková",
+        "203.0.113.7",
+        "e-mailový kód",
+        SignatureRequest.objects.get().document_sha256,
+    ):
+        assert "".join(expected.split()) in "".join(audit.split())
+    assert data["signature"]["signed_sha256"] == services.sha256(signed)
+    # Everybody gets it by e-mail; the tenant can download it through the link too.
+    last = mail.outbox[-1]
+    assert sorted(last.to) == ["jana@example.test", "spravce@pilot.test"]
+    assert last.attachments[0][1] == signed
+    assert b"".join(public.get(f"/api/sign/{token}/file/?signed=1").streaming_content) == signed
 
 
 def test_wrong_codes_are_limited(pilot, doc, django_capture_on_commit_callbacks):
@@ -252,9 +290,71 @@ def test_other_organization_and_bad_tokens(
     )
     request(p, doc, django_capture_on_commit_callbacks, landlord=False)
     assert outsider["client"].post(doc_url(p, doc, "signature/sign/")).status_code == 404
+    assert outsider["client"].get(doc_url(p, doc, "signed-file/")).status_code == 404
     for bad in ("x", "a" * 43):
         assert Client().get(f"/api/sign/{bad}/").status_code == 404
         assert Client().get(f"/api/sign/{bad}/file/").status_code == 404
     # Links expire.
     Signer.objects.update(link_sent_at=timezone.now() - services.LINK_TTL - dt.timedelta(days=1))
     assert Client().get(f"/api/sign/{token_from_mail()}/").status_code == 404
+
+
+def upload(p, name="podepsana.pdf", content=PDF, **data):
+    return p["client"].post(
+        f"/api/orgs/{p['org'].pk}/leases/{p['lease'].pk}/documents/",
+        {"file": SimpleUploadedFile(name, content), **data},
+        format="multipart",
+    )
+
+
+def test_unreadable_pdf_cannot_be_requested(pilot, doc):
+    p = pilot
+    broken = upload(p, content=b"%PDF-1.7\n% not really a pdf\n%%EOF\n").data
+    response = p["client"].post(doc_url(p, broken, "signature/"), {}, format="json")
+    assert response.status_code == 400 and "PDF nejde přečíst" in response.data["detail"]
+
+
+def test_already_signed_upload_and_mark(pilot, django_capture_on_commit_callbacks):
+    p = pilot
+    # Uploaded as signed (a paper contract scanned earlier), any format.
+    response = upload(
+        p,
+        name="sken.jpg",
+        content=b"\xff\xd8\xff\xe0" + b"0" * 20,
+        signed="1",
+        signed_on="2026-08-28",
+    )
+    assert response.status_code == 201, response.data
+    scan = response.data
+    assert scan["locked"] is True
+    assert (scan["signature"]["method"], scan["signature"]["status"]) == ("external", "completed")
+    assert str(scan["signature"]["signed_on"]) == "2026-08-28"
+    assert p["client"].delete(doc_url(p, scan)).status_code == 409
+    assert (
+        p["client"].post(doc_url(p, scan, "signature/external/"), {}, format="json").status_code
+        == 409
+    )
+
+    # Marked afterwards; the mark can be removed again (a mistake), then deleted.
+    pdf = upload(p).data
+    data = (
+        p["client"]
+        .post(
+            doc_url(p, pdf, "signature/external/"), {"note": "Podepsáno při předání"}, format="json"
+        )
+        .data
+    )
+    assert data["signature"]["note"] == "Podepsáno při předání" and data["locked"] is True
+    assert data["signature"]["signed_file_url"] is None
+    response = p["client"].post(doc_url(p, pdf, "signature/"), {}, format="json")
+    assert response.status_code == 409
+    data = p["client"].post(doc_url(p, pdf, "signature/cancel/")).data
+    assert data["signature"] is None and data["locked"] is False
+    assert data["signature_history"][0]["status"] == "cancelled"
+    assert p["client"].delete(doc_url(p, pdf)).status_code == 204
+
+    response = upload(p, signed="1", signed_on="zítra")
+    assert (
+        response.status_code == 400
+        and not LeaseDocument.objects.filter(original_name="podepsana.pdf").exists()
+    )

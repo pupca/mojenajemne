@@ -706,7 +706,9 @@ class AmendmentViewSet(
 class LeaseDocumentSerializer(serializers.ModelSerializer):
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     signature = serializers.SerializerMethodField()
+    signature_history = serializers.SerializerMethodField()
     locked = serializers.SerializerMethodField()
+    uploaded_by_name = serializers.SerializerMethodField()
     amendment_label = serializers.CharField(source="amendment.label", read_only=True, default="")
     url = serializers.SerializerMethodField()
 
@@ -726,7 +728,9 @@ class LeaseDocumentSerializer(serializers.ModelSerializer):
             "created_at",
             "url",
             "signature",
+            "signature_history",
             "locked",
+            "uploaded_by_name",
         ]
         read_only_fields = ["original_name", "content_type", "size", "created_at"]
 
@@ -736,8 +740,31 @@ class LeaseDocumentSerializer(serializers.ModelSerializer):
     def get_signature(self, obj):
         return signature_data(signing.active_request(obj))
 
+    def get_signature_history(self, obj):
+        """Earlier rounds (cancelled or declined), newest first, without the active one."""
+        active = signing.active_request(obj)
+        earlier = obj.signature_requests.exclude(pk=active.pk if active else None)
+        return [
+            {
+                "id": r.id,
+                "method": r.method,
+                "status": r.status,
+                "status_label": r.get_status_display(),
+                "created_at": r.created_at,
+                "cancelled_at": r.cancelled_at,
+                "decline_reason": next(
+                    (s.decline_reason for s in r.signers.all() if s.decline_reason), ""
+                ),
+            }
+            for r in earlier.prefetch_related("signers")
+        ]
+
     def get_locked(self, obj) -> bool:
         return signing.is_locked(obj)
+
+    def get_uploaded_by_name(self, obj) -> str:
+        user = obj.uploaded_by
+        return (user.get_full_name() or user.email) if user else ""
 
     def validate_title(self, value):
         value = value.strip()
@@ -766,7 +793,9 @@ class LeaseDocumentViewSet(
     http_method_names = ["get", "post", "patch", "delete"]
 
     def get_queryset(self):
-        return LeaseDocument.objects.filter(lease=self.lease).select_related("amendment")
+        return LeaseDocument.objects.filter(lease=self.lease).select_related(
+            "amendment", "uploaded_by"
+        )
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), "lease": self.lease}
@@ -797,9 +826,17 @@ class LeaseDocumentViewSet(
             uploaded_by=request.user,
             **serializer.validated_data,
         )
+        signed = str(request.data.get("signed", "")).lower() in {"1", "true"}
+        signed_on = None
+        if signed and request.data.get("signed_on"):
+            signed_on = serializers.DateField().run_validation(request.data["signed_on"])
         document.file.save(upload.name, upload, save=False)
         try:
-            document.save()
+            with transaction.atomic():
+                document.save()
+                if signed:
+                    # Uploading a document that was signed before (on paper or elsewhere).
+                    signing.mark_signed(document, request.user, signed_on)
         except Exception:
             document.file.storage.delete(document.file.name)  # No orphaned file.
             raise
@@ -837,6 +874,18 @@ class LeaseDocumentViewSet(
             lambda: signing.request_signature(document, request.user, landlord)
         )
 
+    @action(detail=True, methods=["post"], url_path="signature/external")
+    def mark_signed(self, request, *args, **kwargs):
+        """The file is already signed outside the app; body {signed_on?, note?}."""
+        document = self.get_object()
+        signed_on = request.data.get("signed_on") or None
+        if signed_on:
+            signed_on = serializers.DateField().run_validation(signed_on)
+        note = str(request.data.get("note", ""))
+        return self._signature_action(
+            lambda: signing.mark_signed(document, request.user, signed_on, note)
+        )
+
     def _open_request(self):
 
         return SignatureRequest.objects.filter(
@@ -845,7 +894,12 @@ class LeaseDocumentViewSet(
 
     @action(detail=True, methods=["post"], url_path="signature/cancel")
     def cancel_signature(self, request, *args, **kwargs):
-        open_request = self._open_request()
+        """Cancels the pending request or removes the "signed outside the app" mark."""
+        open_request = self._open_request() or SignatureRequest.objects.filter(
+            document=self.get_object(),
+            method=SignatureRequest.Method.EXTERNAL,
+            status=SignatureRequest.Status.COMPLETED,
+        ).first()
         if open_request is None:
             return Response({"detail": "Žádná žádost nečeká."}, status=status.HTTP_409_CONFLICT)
         return self._signature_action(lambda: signing.cancel(open_request))
@@ -868,6 +922,21 @@ class LeaseDocumentViewSet(
                 open_request, request.user, client_ip(request), user_agent(request)
             )
         )
+
+    @action(detail=True, methods=["get"], url_path="signed-file")
+    def signed_file(self, request, *args, **kwargs):
+        signature = signing.active_request(self.get_object())
+        if signature is None or not signature.signed_file:
+            return Response({"detail": "Podepsané PDF není."}, status=status.HTTP_404_NOT_FOUND)
+        response = FileResponse(
+            signature.signed_file.open("rb"),
+            as_attachment=True,
+            filename=f"{signature.document.title} - podepsáno.pdf",
+            content_type="application/pdf",
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["Content-Security-Policy"] = "sandbox"
+        return response
 
     @action(detail=True, methods=["get"])
     def file(self, request, *args, **kwargs):

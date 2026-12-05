@@ -1,18 +1,6 @@
 /* Documents of a lease: contract, amendments, handover reports, settlements. Private files. */
 import { useRef, useState, type FormEvent } from 'react'
-import {
-  Ban,
-  Download,
-  Eye,
-  EyeOff,
-  FileText,
-  MoreHorizontal,
-  Pencil,
-  PenLine,
-  Send,
-  Trash2,
-  Upload,
-} from 'lucide-react'
+import { Download, Eye, EyeOff, FileSignature, FileText, MoreHorizontal, Pencil, Trash2, Upload } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Button as UiButton } from '@/components/ui/button'
@@ -27,9 +15,11 @@ import {
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Button, Field, Notice, Panel, SelectField, ToneBadge } from './app-ui'
+import { DocumentDialog } from './DocumentDialog'
+import { fileSize, signatureBadge } from '../lib/documents'
 import { ApiError, api } from '../lib/api'
 import { formatDate } from '../lib/format'
-import type { Amendment, DocumentKind, Lease, LeaseDocument, Signature } from '../lib/types'
+import type { Amendment, DocumentKind, Lease, LeaseDocument } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useSubmit } from '../lib/useSubmit'
 
@@ -40,11 +30,6 @@ const DOCUMENT_KINDS: [DocumentKind, string][] = [
   ['settlement', 'Vyúčtování'],
   ['other', 'Jiný dokument'],
 ]
-
-function fileSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} kB`
-  return `${(bytes / 1024 / 1024).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} MB`
-}
 
 function uploadError(e: unknown) {
   if (e instanceof ApiError && e.data && typeof e.data === 'object') {
@@ -67,13 +52,13 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
   const [message, setMessage] = useState('')
   const [editing, setEditing] = useState<LeaseDocument | null>(null)
   const [deleting, setDeleting] = useState<LeaseDocument | null>(null)
-  const [signing, setSigning] = useState<LeaseDocument | null>(null)
-  const [actionError, setActionError] = useState('')
+  const [detailId, setDetailId] = useState<number | null>(null)
+  const [alreadySigned, setAlreadySigned] = useState(false)
+  const [signedOn, setSignedOn] = useState('')
+  const detail = documents?.find((d) => d.id === detailId) ?? null
 
   const done = (text: string) => {
     setFailed([])
-    setActionError('')
-    setSigning(null)
     setEditing(null)
     setDeleting(null)
     setMessage(text)
@@ -89,6 +74,10 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
       body.append('file', file)
       body.append('kind', kind)
       if (amendment) body.append('amendment', amendment)
+      if (alreadySigned) {
+        body.append('signed', '1')
+        if (signedOn) body.append('signed_on', signedOn)
+      }
       try {
         await api(url, { method: 'POST', body })
       } catch (e) {
@@ -100,15 +89,6 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
     const ok = list.length - errors.length
     done(ok ? `Nahráno ${ok} ${ok === 1 ? 'dokument' : ok < 5 ? 'dokumenty' : 'dokumentů'}.` : '')
     setFailed(errors)
-  }
-
-  async function signatureAction(doc: LeaseDocument, path: string, success: string) {
-    try {
-      await api(`${url}${doc.id}/${path}`, { method: 'POST' })
-      done(success)
-    } catch (e) {
-      setActionError(e instanceof ApiError ? e.message : 'Akci se nepodařilo provést.')
-    }
   }
 
   async function togglePublished(doc: LeaseDocument) {
@@ -173,6 +153,24 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
           {progress || 'Nahrát soubory'}
         </Button>
       </div>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex min-h-11 items-center gap-2">
+          <Checkbox id="upload-signed" checked={alreadySigned} onCheckedChange={(v) => setAlreadySigned(v === true)} />
+          <Label htmlFor="upload-signed" className="text-base font-normal">
+            Nahrávám už podepsané dokumenty
+          </Label>
+        </div>
+        {alreadySigned && (
+          <Field
+            label="Podepsáno dne (nepovinné)"
+            name="upload-signed-on"
+            id="upload-signed-on"
+            type="date"
+            value={signedOn}
+            onChange={(e) => setSignedOn(e.target.value)}
+          />
+        )}
+      </div>
       <p className="text-sm text-muted-foreground">PDF, DOCX, JPG nebo PNG do 20 MB. Můžete vybrat více souborů.</p>
 
       {message && <Notice tone="success">{message}</Notice>}
@@ -186,7 +184,6 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
         </Notice>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      {actionError && <Notice tone="danger">{actionError}</Notice>}
 
       {documents?.length === 0 && <p className="text-muted-foreground">Zatím žádné dokumenty.</p>}
       {documents && documents.length > 0 && (
@@ -195,15 +192,23 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
             <li key={doc.id} className="flex items-center gap-3 px-4 py-3">
               <FileText aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
-                <a href={doc.url} className="inline-flex min-h-6 items-center font-semibold break-all hover:underline">
+                <button
+                  type="button"
+                  onClick={() => setDetailId(doc.id)}
+                  className="inline-flex min-h-6 items-center text-left font-semibold break-all hover:underline"
+                >
                   {doc.title}
-                </a>
+                </button>
                 <p className="text-sm text-muted-foreground">
                   {[doc.kind_label, doc.amendment_label, fileSize(doc.size), formatDate(doc.created_at.slice(0, 10))]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
-                {doc.signature && <SignatureStatus signature={doc.signature} />}
+                {signatureBadge(doc.signature) && (
+                  <ToneBadge tone={signatureBadge(doc.signature)!.tone} className="mt-1">
+                    {signatureBadge(doc.signature)!.label}
+                  </ToneBadge>
+                )}
               </div>
               {doc.published && (
                 <ToneBadge tone="info" className="hidden sm:inline-flex">
@@ -223,46 +228,14 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
                       Stáhnout
                     </a>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setDetailId(doc.id)}>
+                    <FileSignature aria-hidden="true" />
+                    Detail a podpis
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setEditing(doc)}>
                     <Pencil aria-hidden="true" />
                     Upravit
                   </DropdownMenuItem>
-                  {!doc.locked && doc.content_type === 'application/pdf' && (
-                    <DropdownMenuItem onSelect={() => setSigning(doc)}>
-                      <Send aria-hidden="true" />
-                      Vyžádat podpis
-                    </DropdownMenuItem>
-                  )}
-                  {doc.signature?.status === 'pending' &&
-                    doc.signature.signers.some((s) => s.role === 'landlord' && s.status === 'pending') && (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          void signatureAction(doc, 'signature/sign/', `${doc.title}: váš podpis je uložený.`)
-                        }
-                      >
-                        <PenLine aria-hidden="true" />
-                        Podepsat jako pronajímatel
-                      </DropdownMenuItem>
-                    )}
-                  {doc.signature?.status === 'pending' &&
-                    doc.signature.signers.some((s) => s.role === 'tenant' && s.status === 'pending') && (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          void signatureAction(doc, 'signature/resend/', 'Nový odkaz k podpisu je odeslaný.')
-                        }
-                      >
-                        <Send aria-hidden="true" />
-                        Poslat odkaz znovu
-                      </DropdownMenuItem>
-                    )}
-                  {doc.signature?.status === 'pending' && (
-                    <DropdownMenuItem
-                      onSelect={() => void signatureAction(doc, 'signature/cancel/', 'Žádost o podpis je zrušená.')}
-                    >
-                      <Ban aria-hidden="true" />
-                      Zrušit žádost o podpis
-                    </DropdownMenuItem>
-                  )}
                   <DropdownMenuItem onSelect={() => void togglePublished(doc)}>
                     {doc.published ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                     {doc.published ? 'Skrýt před nájemníkem' : 'Zveřejnit nájemníkovi'}
@@ -287,12 +260,12 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
         onClose={() => setEditing(null)}
         onDone={done}
       />
-      <RequestSignatureDialog
-        document={signing}
+      <DocumentDialog
+        document={detail}
         url={url}
         contact={contact}
-        onClose={() => setSigning(null)}
-        onDone={done}
+        onClose={() => setDetailId(null)}
+        onChanged={reload}
       />
       <DeleteDocumentDialog document={deleting} url={url} onClose={() => setDeleting(null)} onDone={done} />
     </Panel>
@@ -420,101 +393,6 @@ function DeleteDocumentDialog({
           </DialogClose>
           <Button variant="danger" disabled={busy} onClick={() => void remove()}>
             Smazat dokument
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function SignatureStatus({ signature }: { signature: Signature }) {
-  const signed = signature.signers.filter((s) => s.status === 'signed').length
-  const tone = signature.status === 'completed' ? 'success' : signature.status === 'declined' ? 'danger' : 'warning'
-  const label =
-    signature.status === 'pending' ? `Čeká na podpis · ${signed} z ${signature.signers.length}` : signature.status_label
-  return (
-    <div className="mt-2 space-y-1 text-sm">
-      <ToneBadge tone={tone}>{label}</ToneBadge>
-      <ul className="space-y-0.5 text-muted-foreground">
-        {signature.signers.map((s) => (
-          <li key={s.id}>
-            {s.role === 'landlord' ? 'Pronajímatel' : 'Nájemník'} {s.name}:{' '}
-            {s.status === 'signed'
-              ? `podepsáno ${formatDate(s.signed_at!.slice(0, 10))}`
-              : s.status === 'declined'
-                ? `odmítnuto${s.decline_reason ? ` („${s.decline_reason}“)` : ''}`
-                : 'čeká'}
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function RequestSignatureDialog({
-  document,
-  url,
-  contact,
-  onClose,
-  onDone,
-}: {
-  document: LeaseDocument | null
-  url: string
-  contact: Lease['contact_detail']
-  onClose: () => void
-  onDone: (m: string) => void
-}) {
-  const [landlord, setLandlord] = useState(true)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function send() {
-    if (!document) return
-    setBusy(true)
-    setError('')
-    try {
-      await api(`${url}${document.id}/signature/`, { method: 'POST', json: { landlord_signs: landlord } })
-      onDone(`Žádost o podpis je odeslaná na ${contact?.email}.`)
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Žádost se nepodařilo odeslat.')
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <Dialog
-      open={document !== null}
-      onOpenChange={(o) => {
-        if (!o) {
-          setError('')
-          onClose()
-        }
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Vyžádat podpis: {document?.title}</DialogTitle>
-          <DialogDescription>
-            {contact?.email
-              ? `Kontaktní osoba ${contact.name} dostane na ${contact.email} odkaz. Podpis potvrdí kódem z e-mailu.`
-              : 'Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.'}
-          </DialogDescription>
-        </DialogHeader>
-        <p className="text-sm text-muted-foreground">
-          Od odeslání je dokument zamčený: nejde smazat ani vyměnit, aby všichni podepsali stejný soubor.
-        </p>
-        <div className="flex min-h-11 items-center gap-2">
-          <Checkbox id="landlord-signs" checked={landlord} onCheckedChange={(v) => setLandlord(v === true)} />
-          <Label htmlFor="landlord-signs" className="text-base font-normal">
-            Podepíšu i já jako pronajímatel
-          </Label>
-        </div>
-        {error && <Notice tone="danger">{error}</Notice>}
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="secondary">Zrušit</Button>
-          </DialogClose>
-          <Button disabled={busy || !contact?.email} onClick={() => void send()}>
-            Odeslat k podpisu
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -99,12 +99,22 @@ export function SignDocument({ token }: { token: string }) {
               <h2 id="document-heading" className="font-display text-lg font-semibold">
                 Dokument
               </h2>
-              <Button asChild variant="secondary" size="default" className="min-h-10">
-                <a href={`${base}file/?download=1`}>
-                  <Download aria-hidden="true" />
-                  Stáhnout PDF
-                </a>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {data.signed_file && (
+                  <Button asChild size="default" className="min-h-10">
+                    <a href={`${base}file/?signed=1&download=1`}>
+                      <Download aria-hidden="true" />
+                      Stáhnout podepsané PDF
+                    </a>
+                  </Button>
+                )}
+                <Button asChild variant="secondary" size="default" className="min-h-10">
+                  <a href={`${base}file/?download=1`}>
+                    <Download aria-hidden="true" />
+                    Stáhnout PDF
+                  </a>
+                </Button>
+              </div>
             </div>
             <iframe
               title={`Náhled dokumentu ${data.document_title}`}
@@ -142,7 +152,9 @@ export function SignDocument({ token }: { token: string }) {
           {data.signer_status === 'signed' && (
             <Notice tone="success">
               Dokument jste podepsali.{' '}
-              {data.status === 'completed' ? 'Podepsali ho už všichni.' : 'Čeká se ještě na podpis pronajímatele.'}
+              {data.status === 'completed'
+                ? 'Podepsali ho už všichni, podepsané PDF jsme vám poslali e-mailem.'
+                : 'Čeká se ještě na podpis pronajímatele.'}
             </Notice>
           )}
           {data.signer_status === 'declined' && (

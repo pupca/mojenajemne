@@ -10,6 +10,7 @@ Only hashes of the link token and of the codes are stored.
 
 import hashlib
 import secrets
+import uuid
 
 from django.conf import settings
 from django.db import models
@@ -30,7 +31,20 @@ def new_token() -> tuple[str, str]:
     return token, sha256(token)
 
 
+def signed_document_path(request: "SignatureRequest", filename: str) -> str:
+    document = request.document
+    folder = f"documents/{document.organization_id}/{document.lease_id}"
+    return f"{folder}/signed-{uuid.uuid4().hex}.pdf"
+
+
 class SignatureRequest(models.Model):
+    """One round of signing. EXTERNAL marks a document signed outside the app (paper, another
+    tool): it has no signers and is completed right away."""
+
+    class Method(models.TextChoices):
+        IN_APP = "in_app", "V aplikaci"
+        EXTERNAL = "external", "Mimo aplikaci"
+
     class Status(models.TextChoices):
         PENDING = "pending", "Čeká na podpis"
         COMPLETED = "completed", "Podepsáno"
@@ -41,6 +55,7 @@ class SignatureRequest(models.Model):
     document = models.ForeignKey(
         LeaseDocument, on_delete=models.PROTECT, related_name="signature_requests"
     )
+    method = models.CharField(max_length=20, choices=Method.choices, default=Method.IN_APP)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     document_sha256 = models.CharField("otisk dokumentu (SHA-256)", max_length=64)
     created_by = models.ForeignKey(
@@ -49,6 +64,12 @@ class SignatureRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    # Signed outside the app: when (if known) and how.
+    signed_on = models.DateField("podepsáno dne", null=True, blank=True)
+    note = models.CharField("poznámka", max_length=300, blank=True)
+    # In the app: the original PDF with an audit page, made when the last signer signs.
+    signed_file = models.FileField(upload_to=signed_document_path, blank=True)
+    signed_sha256 = models.CharField("otisk podepsaného PDF", max_length=64, blank=True)
 
     class Meta:
         verbose_name = "žádost o podpis"
@@ -60,7 +81,13 @@ class SignatureRequest(models.Model):
                 fields=["document"],
                 condition=Q(status="pending"),
                 name="one_pending_signature_request_per_document",
-            )
+            ),
+            # A document is signed at most once (in the app or marked as signed outside).
+            models.UniqueConstraint(
+                fields=["document"],
+                condition=Q(status="completed"),
+                name="one_completed_signature_per_document",
+            ),
         ]
 
     def __str__(self) -> str:

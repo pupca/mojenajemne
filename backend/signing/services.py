@@ -5,13 +5,15 @@ import hashlib
 import secrets
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.files.base import ContentFile
+from django.core.mail import EmailMessage, send_mail
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
 from leasing.models import LeaseDocument
 
+from . import pdf
 from .models import SignatureRequest, Signer, new_token, sha256
 
 CODE_TTL = dt.timedelta(minutes=10)
@@ -78,6 +80,11 @@ def request_signature(document: LeaseDocument, user, landlord_signs: bool) -> Si
         raise SigningError("Podepsat lze jen PDF. Nahrajte dokument jako PDF.", 400)
     if is_locked(document):
         raise SigningError("Dokument už čeká na podpis nebo je podepsaný.")
+    try:
+        with document.file.open("rb") as handle:
+            pdf.check_readable(handle)
+    except pdf.UnreadablePdf as exc:
+        raise SigningError(f"{exc} K podpisu nahrajte běžné PDF bez hesla.", 400) from exc
     contact = document.lease.contact
     if contact is None or not contact.email:
         raise SigningError("Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.", 400)
@@ -126,9 +133,34 @@ def resend_link(request: SignatureRequest) -> None:
 
 
 @transaction.atomic
+def mark_signed(document: LeaseDocument, user, signed_on=None, note: str = "") -> SignatureRequest:
+    """The uploaded file is already signed (on paper or elsewhere): record it and lock it."""
+    document = LeaseDocument.objects.select_for_update().get(pk=document.pk)
+    if is_locked(document):
+        raise SigningError("Dokument už čeká na podpis nebo je podepsaný.")
+    now = timezone.now()
+    return SignatureRequest.objects.create(
+        organization=document.organization,
+        document=document,
+        method=SignatureRequest.Method.EXTERNAL,
+        status=SignatureRequest.Status.COMPLETED,
+        document_sha256=file_sha256(document),
+        created_by=user,
+        completed_at=now,
+        signed_on=signed_on,
+        note=note.strip()[:300],
+    )
+
+
+@transaction.atomic
 def cancel(request: SignatureRequest) -> None:
+    """Cancels a pending request, or removes the mark of a document signed outside the app."""
     request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
-    if request.status != SignatureRequest.Status.PENDING:
+    external = (
+        request.method == SignatureRequest.Method.EXTERNAL
+        and request.status == SignatureRequest.Status.COMPLETED
+    )
+    if request.status != SignatureRequest.Status.PENDING and not external:
         raise SigningError("Zrušit lze jen žádost, která čeká na podpis.")
     request.status = SignatureRequest.Status.CANCELLED
     request.cancelled_at = timezone.now()
@@ -198,10 +230,30 @@ def _verify_document(request: SignatureRequest) -> None:
 
 
 def _complete_if_done(request: SignatureRequest) -> None:
-    if not request.signers.exclude(status=Signer.Status.SIGNED).exists():
-        request.status = SignatureRequest.Status.COMPLETED
-        request.completed_at = timezone.now()
-        request.save(update_fields=["status", "completed_at"])
+    if request.signers.exclude(status=Signer.Status.SIGNED).exists():
+        return
+    request.status = SignatureRequest.Status.COMPLETED
+    request.completed_at = timezone.now()
+    content = pdf.signed_pdf(request)
+    request.signed_file.save(f"{request.document.title}.pdf", ContentFile(content), save=False)
+    request.signed_sha256 = sha256(content)
+    request.save(update_fields=["status", "completed_at", "signed_file", "signed_sha256"])
+    recipients = sorted({s.email for s in request.signers.all() if s.email})
+    title = request.document.title
+    transaction.on_commit(lambda: _send_signed(title, content, recipients))
+
+
+def _send_signed(title: str, content: bytes, recipients: list[str]) -> None:
+    if not recipients:
+        return
+    message = EmailMessage(
+        f"Podepsáno: {title}",
+        f"Dobrý den,\n\ndokument „{title}“ podepsali všichni. Podepsané PDF se záznamem "
+        "o podpisu je v příloze.\n",
+        to=recipients,
+    )
+    message.attach(f"{title} - podepsáno.pdf", content, "application/pdf")
+    message.send()
 
 
 @transaction.atomic

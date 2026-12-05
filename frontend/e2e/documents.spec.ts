@@ -35,7 +35,9 @@ test('správce nahraje dokument ke smlouvě, zveřejní ho, stáhne a smaže', a
 
   const item = panel.getByRole('listitem').filter({ hasText: title })
   await expect(item).toContainText('Předávací protokol')
-  const href = await item.getByRole('link', { name: title }).getAttribute('href')
+  await item.getByRole('button', { name: `Akce pro ${title}` }).click()
+  const href = await page.getByRole('menuitem', { name: 'Stáhnout' }).getAttribute('href')
+  await page.keyboard.press('Escape')
   const download = await page.request.get(href!)
   expect(download.status()).toBe(200)
   expect(await download.body()).toEqual(PDF)

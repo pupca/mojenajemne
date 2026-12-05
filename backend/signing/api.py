@@ -26,12 +26,23 @@ def user_agent(request) -> str:
 def signature_data(signature: SignatureRequest | None) -> dict | None:
     if signature is None:
         return None
+    document = signature.document
+    lease_url = f"/api/orgs/{document.organization_id}/leases/{document.lease_id}"
+    base = f"{lease_url}/documents/{document.pk}"
+    creator = signature.created_by
     return {
         "id": signature.id,
+        "method": signature.method,
         "status": signature.status,
         "status_label": signature.get_status_display(),
         "created_at": signature.created_at,
+        "created_by": (creator.get_full_name() or creator.email) if creator else "",
         "completed_at": signature.completed_at,
+        "signed_on": signature.signed_on,
+        "note": signature.note,
+        "document_sha256": signature.document_sha256,
+        "signed_sha256": signature.signed_sha256,
+        "signed_file_url": f"{base}/signed-file/" if signature.signed_file else None,
         "signers": [
             {
                 "id": s.id,
@@ -42,6 +53,9 @@ def signature_data(signature: SignatureRequest | None) -> dict | None:
                 "signed_at": s.signed_at,
                 "declined_at": s.declined_at,
                 "decline_reason": s.decline_reason,
+                "verified_by": s.verified_by,
+                "ip_address": s.ip_address,
+                "user_agent": s.user_agent,
             }
             for s in signature.signers.all()
         ],
@@ -93,6 +107,7 @@ def detail(request, token):
             "status": signature.status,
             "document_sha256": signature.document_sha256,
             "code_sent": bool(signer.code_hash),
+            "signed_file": bool(signature.signed_file),
             "signers": [
                 {"name": s.name, "role": s.role, "status": s.status, "signed_at": s.signed_at}
                 for s in signature.signers.all()
@@ -107,11 +122,15 @@ def document_file(request, token):
     signer = _signer_or_404(token)
     if signer is None:
         return Response(NOT_FOUND.data, status=404)
-    document = signer.request.document
+    signature = signer.request
+    document = signature.document
+    signed = request.query_params.get("signed") == "1"
+    if signed and not signature.signed_file:
+        return Response({"detail": "Podepsané PDF zatím není."}, status=404)
     response = FileResponse(
-        document.file.open("rb"),
+        (signature.signed_file if signed else document.file).open("rb"),
         as_attachment=request.query_params.get("download") == "1",
-        filename=document.original_name,
+        filename=f"{document.title} - podepsáno.pdf" if signed else document.original_name,
         content_type="application/pdf",
     )
     response["Cache-Control"] = "private, no-store"

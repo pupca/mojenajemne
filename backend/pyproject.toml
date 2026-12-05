@@ -9,8 +9,10 @@ dependencies = [
     "django>=5.2,<5.3",
     "django-allauth[socialaccount]>=65",
     "djangorestframework>=3.16",
+    "fpdf2>=2.9.0",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.2",
+    "pypdf>=7.2.0",
 ]
 
 [dependency-groups]

@@ -43,7 +43,30 @@ async function mailMatch(marker: string, pattern: RegExp, since: number): Promis
   return found
 }
 
-const PDF = Buffer.from('%PDF-1.7\n% synthetic contract for signing\n%%EOF\n')
+/** A small but valid one-page PDF (the signed copy appends a page, so it must parse). */
+function syntheticPdf(text: string): Buffer {
+  const stream = `BT /F1 18 Tf 72 760 Td (${text}) Tj ET`
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+    `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+  ]
+  let out = '%PDF-1.4\n'
+  const offsets = objects.map((body, i) => {
+    const offset = out.length
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`
+    return offset
+  })
+  const xref = out.length
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  out += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')
+  out += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(out, 'latin1')
+}
+
+const PDF = syntheticPdf('Synthetic contract for signing')
 
 test('nájemník podepíše smlouvu kódem z e-mailu a pronajímatel v aplikaci', async ({ page, browser }, testInfo) => {
   const title = `Smlouva k podpisu ${testInfo.project.name}`
@@ -57,14 +80,18 @@ test('nájemník podepíše smlouvu kódem z e-mailu a pronajímatel v aplikaci'
   const item = panel.getByRole('listitem').filter({ hasText: title })
   await expect(item).toBeVisible()
 
-  await item.getByRole('button', { name: `Akce pro ${title}` }).click()
-  await page.getByRole('menuitem', { name: 'Vyžádat podpis' }).click()
-  const dialog = page.getByRole('dialog')
+  // Everything about the document is in its dialog.
+  await item.getByRole('button', { name: title, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: title })
+  await expect(dialog).toContainText('Dokument zatím není podepsaný.')
+  await dialog.getByRole('button', { name: 'Vyžádat podpis' }).click()
   await expect(dialog).toContainText('Tereza Malá')
   await expect(dialog.getByLabel('Podepíšu i já jako pronajímatel')).toBeChecked()
   await expectAccessible(page)
   await dialog.getByRole('button', { name: 'Odeslat k podpisu' }).click()
-  await expect(panel.getByText('Žádost o podpis je odeslaná na tereza.mala@example.test.')).toBeVisible()
+  await expect(dialog.getByText('Žádost o podpis je odeslaná na tereza.mala@example.test.')).toBeVisible()
+  await expect(dialog).toContainText('Čeká na podpis · 0 z 2')
+  await dialog.getByRole('button', { name: 'Zavřít' }).first().click()
   await expect(item).toContainText('Čeká na podpis · 0 z 2')
 
   // A locked document cannot be deleted.
@@ -97,9 +124,48 @@ test('nájemník podepíše smlouvu kódem z e-mailu a pronajímatel v aplikaci'
 
   await page.reload()
   await expect(item).toContainText('Čeká na podpis · 1 z 2')
-  await item.getByRole('button', { name: `Akce pro ${title}` }).click()
-  await page.getByRole('menuitem', { name: 'Podepsat jako pronajímatel' }).click()
-  await expect(panel.getByText(`${title}: váš podpis je uložený.`)).toBeVisible()
+  await item.getByRole('button', { name: title, exact: true }).click()
+  await expect(dialog).toContainText('e-mailový kód')
+  await dialog.getByRole('button', { name: 'Podepsat jako pronajímatel' }).click()
+  await expect(dialog.getByText('Váš podpis je uložený.')).toBeVisible()
+  await expect(dialog.getByText('Podepsáno', { exact: true }).first()).toBeVisible()
+  await expectAccessible(page)
+
+  // The signed copy: the original plus an audit page.
+  const signedHref = await dialog.getByRole('link', { name: 'Stáhnout podepsané PDF' }).getAttribute('href')
+  const signed = await (await page.request.get(signedHref!)).body()
+  expect(signed.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(signed.length).toBeGreaterThan(PDF.length)
+  expect((await page.request.get(new URL(`/api/sign/${token}/file/?signed=1`, page.url()).href)).status()).toBe(200)
+  await dialog.getByRole('button', { name: 'Zavřít' }).first().click()
   await expect(item).toContainText('Podepsáno')
+})
+
+test('už podepsaný dokument se nahraje jako podepsaný a jde označit i dodatečně', async ({ page }, testInfo) => {
+  const title = `Podepsaný sken ${testInfo.project.name}`
+  await login(page)
+  await page.getByRole('link', { name: 'Otevřít smlouvu: Byt 1C' }).first().click()
+  const panel = page.getByRole('region', { name: 'Dokumenty' })
+  await panel.getByLabel('Nahrávám už podepsané dokumenty').check()
+  await panel.getByLabel('Podepsáno dne (nepovinné)').fill('2026-08-28')
+  await panel
+    .locator('#document-upload')
+    .setInputFiles([{ name: `${title}.pdf`, mimeType: 'application/pdf', buffer: PDF }])
+  const item = panel.getByRole('listitem').filter({ hasText: title })
+  await expect(item).toContainText('Podepsáno mimo aplikaci')
+
+  await item.getByRole('button', { name: title, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: title })
+  await expect(dialog).toContainText('28. 8. 2026')
+  await expectAccessible(page)
+  // A mistake: remove the mark, then mark it again with a note.
+  await dialog.getByRole('button', { name: 'Zrušit označení' }).click()
+  await expect(dialog.getByText('Označení podpisu je zrušené.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Už je podepsaný' }).click()
+  await dialog.getByLabel('Poznámka (nepovinné)').fill('Podepsáno při předání bytu')
+  await dialog.getByRole('button', { name: 'Označit jako podepsaný' }).click()
+  await expect(dialog.getByText('Dokument je označený jako podepsaný.')).toBeVisible()
+  await expect(dialog).toContainText('Podepsáno při předání bytu')
+  await expect(dialog).toContainText('Dřívější žádosti (1)')
   await expectAccessible(page)
 })

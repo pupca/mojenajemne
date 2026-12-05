@@ -147,7 +147,14 @@
 - **Ověření (lokálně)**
   - `cd backend && uv run pytest` → 77 passed (7 nových v `tests/test_signing.py`: celý tok, limity špatného kódu, vypršelý kód, podvržený soubor, odmítnutí, zrušení, nový odkaz, jen PDF a e-mail kontaktu, cizí organizace a neplatný nebo prošlý odkaz). Ruff je čistý a `makemigrations --check` hlásí No changes.
   - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 16 passed. Nový `e2e/signing.spec.ts` čte odkaz a kód ze souborů v `backend/.mail/`, nájemník podepíše v novém kontextu bez přihlášení, pak podepíše pronajímatel. Spouští i axe na dialogu a veřejné stránce. Veřejnou stránku jsem prohlédl v prohlížeči.
-  - Další krok: podepsané PDF s auditní stránkou (otisk, časy, IP, způsob ověření). Potřebuje knihovnu pro PDF a písmo s českou diakritikou.
+  - Podepsané PDF (`signing/pdf.py`, fpdf2 + pypdf, písmo DejaVu Sans v `signing/fonts/` kvůli diakritice): po posledním podpisu se k původním stránkám připojí záznam o podpisu. Uloží se do `SignatureRequest.signed_file` s otiskem `signed_sha256` a odejde všem podepisujícím e-mailem jako příloha. Stahuje se přes `documents/{id}/signed-file/` a veřejně přes `/api/sign/<token>/file/?signed=1`. Podpis lze vyžádat jen u čitelného PDF bez hesla (jinak 400).
+  - Už podepsané dokumenty: `SignatureRequest.method = external`. Správce je označí při nahrání (`signed=1`, volitelně `signed_on`) nebo dodatečně přes `signature/external/` (datum, poznámka). Dokument je zamčený, `signature/cancel/` označení zruší. Databázové omezení povoluje jen jeden dokončený podpis na dokument.
+  - Dialog dokumentu (`frontend/src/components/DocumentDialog.tsx`) se otevře kliknutím na název. Ukazuje údaje o souboru, stažení originálu i podepsaného PDF a celý podpis: vyžádání, označení „Už je podepsaný“, podepisující s časem, ověřením a IP, otisky, akce a dřívější žádosti. Při nahrávání je volba „Nahrávám už podepsané dokumenty“ s datem.
+  - Na přání zadavatele je vše v jednom PR (#17).
+- **Ověření podepsaného PDF a dialogu (lokálně)**
+  - `uv run pytest` → 79 passed (test celého toku kontroluje 2 stránky PDF, text auditní stránky, otisk, e-mail s přílohou a veřejné stažení; nové testy nečitelného PDF a označení mimo aplikaci). Ruff je čistý a `makemigrations --check` hlásí No changes.
+  - `npm run e2e` → 18 passed. `signing.spec.ts` prochází podpis přes dialog, stáhne podepsané PDF a ve druhém testu nahraje podepsaný dokument, zruší označení a označí ho znovu, obojí s axe. Auditní stránku a dialog jsem prohlédl.
+  - Další krok: portál nájemníka (podpis bez odkazu z e-mailu), případně kvalifikované časové razítko k podepsanému PDF.
 
 ## Zbývá v etapě 1
 
