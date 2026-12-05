@@ -1,6 +1,6 @@
 # Provoz
 
-Produkce běží na jednom serveru v AWS (Frankfurt, `eu-central-1`, účet `993298895423`, profil `veracity-serverless`). Server je EC2 `t4g.small` s Amazon Linuxem 2023 a celou aplikací v Docker Compose. Zvenku jsou otevřené jen porty 80 a 443. SSH otevřené není, přístup vede přes AWS Session Manager.
+Produkce běží na jednom serveru v AWS (Stockholm, `eu-north-1`, region bez jiných služeb účtu; účet `993298895423`, profil `veracity-serverless`). Server je EC2 `t4g.small` s Amazon Linuxem 2023 a celou aplikací v Docker Compose. Zvenku jsou otevřené jen porty 80 a 443. SSH otevřené není, přístup vede přes AWS Session Manager.
 
 ```
 internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicorn)
@@ -11,14 +11,15 @@ internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicor
 
 | Co | Kde |
 |---|---|
-| Infrastruktura | `infra/terraform/` (stav v S3 `mojenajemne-tfstate-993298895423`) |
+| Infrastruktura | `infra/terraform/` (stav v S3 `mojenajemne-tfstate-eu-north-1-993298895423`) |
 | První start serveru | `infra/terraform/cloud-init.sh`: Docker, swap, datový disk, časovače záloh a aktualizací |
 | Stack na serveru | `infra/server/compose.yaml`, `deploy.sh`, `backup.sh` v `/opt/mojenajemne` |
 | Data | Samostatný šifrovaný disk `/srv/data` (PostgreSQL, nahrané soubory, certifikáty). Přežije výměnu serveru. |
 | Konfigurace a tajné údaje | Parameter Store `/mojenajemne/prod/*`. `deploy.sh` z nich skládá `.env`, které může číst jen root. |
 | Obrazy | ECR `mojenajemne-backend` a `mojenajemne-web` (arm64), tag = commit |
-| Zálohy | Každou noc `pg_dump` a nahrané soubory do S3 `mojenajemne-prod-993298895423/backups/` (dumpy 35 dní, staré verze souborů 90 dní). Navíc denní snapshot datového disku (7 dní). |
+| Zálohy | Každou noc `pg_dump` a nahrané soubory do S3 `mojenajemne-prod-eu-north-1-993298895423/backups/` (dumpy 35 dní, staré verze souborů 90 dní). Navíc denní snapshot datového disku (7 dní). |
 | E-mail ven | Amazon SES SMTP, doména `mojenajemne.cz` s DKIM |
+| DNS | Route 53 zóna `mojenajemne.cz`, záznamy v Terraformu, delegace u Forpsi |
 
 ## Založení (jednou)
 
@@ -27,18 +28,18 @@ infra/bootstrap-state.sh
 cd infra/terraform
 terraform init
 terraform apply
-terraform output dns_records
+terraform output name_servers
 ```
 
 Pak:
 
-1. U správce DNS domény založ záznamy z `dns_records`: A záznam pro aplikaci, tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, DMARC. Caddy získá certifikát sám, jakmile A záznam ukazuje na server.
+1. DNS domény spravuje Route 53 (`infra/terraform/dns.tf`: A záznam aplikace, CAA jen pro Let's Encrypt a Amazon, DKIM pro SES, MX a SPF pro `bounce.`, SPF `-all` a DMARC). U registrátora (Forpsi) nastav doméně NSSET se jmennými servery z `name_servers`. Caddy získá certifikát sám, jakmile doména ukazuje na server.
 2. V SES požádej o produkční přístup (Account dashboard → Request production access). Do té doby SES doručuje jen na ověřené adresy.
 3. V GitHubu nastav proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET` z `terraform output`.
 4. Doplň tajné údaje, které Terraform nezná, například:
 
    ```sh
-   aws ssm put-parameter --profile veracity-serverless --region eu-central-1 \
+   aws ssm put-parameter --profile veracity-serverless --region eu-north-1 \
      --type SecureString --name /mojenajemne/prod/GOOGLE_CLIENT_SECRET --value '…'
    ```
 
@@ -61,14 +62,14 @@ Potřebuješ AWS CLI a [Session Manager plugin](https://docs.aws.amazon.com/syst
 
 ```sh
 ID=$(terraform -chdir=infra/terraform output -raw instance_id)
-aws ssm start-session --profile veracity-serverless --region eu-central-1 --target "$ID"
+aws ssm start-session --profile veracity-serverless --region eu-north-1 --target "$ID"
 sudo -i; cd /opt/mojenajemne; docker compose ps; docker compose logs -f backend
 ```
 
 Django admin (http://localhost:8080/admin/):
 
 ```sh
-aws ssm start-session --profile veracity-serverless --region eu-central-1 --target "$ID" \
+aws ssm start-session --profile veracity-serverless --region eu-north-1 --target "$ID" \
   --document-name AWS-StartPortForwardingSession --parameters portNumber=8080,localPortNumber=8080
 # Správce: na serveru docker compose exec backend python manage.py createsuperuser
 ```

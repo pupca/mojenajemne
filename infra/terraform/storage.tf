@@ -23,7 +23,7 @@ resource "aws_ecr_lifecycle_policy" "app" {
 }
 
 resource "aws_s3_bucket" "ops" {
-  bucket = "${local.name}-prod-${var.account_id}"
+  bucket = "${local.name}-prod-${var.region}-${var.account_id}"
   lifecycle {
     prevent_destroy = true
   }

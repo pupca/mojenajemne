@@ -1,4 +1,4 @@
-# Production for Moje nájemné: one server in Frankfurt that runs the whole Docker Compose stack.
+# Production for Moje nájemné: one server in Stockholm (eu-north-1, a region with no other workloads of the account) that runs the whole Docker Compose stack.
 # Overview and procedures: infra/README.md.
 
 terraform {
@@ -9,9 +9,9 @@ terraform {
   }
   # The state bucket is created once by infra/bootstrap-state.sh.
   backend "s3" {
-    bucket       = "mojenajemne-tfstate-993298895423"
+    bucket       = "mojenajemne-tfstate-eu-north-1-993298895423"
     key          = "prod/terraform.tfstate"
-    region       = "eu-central-1"
+    region       = "eu-north-1"
     profile      = "veracity-serverless"
     encrypt      = true
     use_lockfile = true
