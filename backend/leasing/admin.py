@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import Amendment, AmendmentChange, ChargeRule, Lease, Property, Tenant
+from .models import (
+    Amendment,
+    AmendmentChange,
+    ChargeRule,
+    Lease,
+    LeaseDocument,
+    Property,
+    Tenant,
+)
 
 
 @admin.register(Property)
@@ -53,3 +61,11 @@ class AmendmentAdmin(admin.ModelAdmin):
     list_filter = ["organization", "status"]
     readonly_fields = ["status", "confirmed_at"]
     inlines = [AmendmentChangeInline]
+
+
+@admin.register(LeaseDocument)
+class LeaseDocumentAdmin(admin.ModelAdmin):
+    list_display = ["title", "kind", "lease", "published", "created_at", "organization"]
+    list_filter = ["organization", "kind", "published"]
+    search_fields = ["title", "original_name"]
+    readonly_fields = ["file", "original_name", "extension", "content_type", "size", "uploaded_by"]

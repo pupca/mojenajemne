@@ -74,6 +74,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Pod `/accounts/` registruj jen Google přihlášení a callback (`google_urlpatterns` v `organizations/auth_adapters.py`). Obal je přesměruje na `/?chyba=google-vypnuto` a GET na `/`. Pozvánkový režim drž v adaptéru: `is_open_for_signup` je `False` a `pre_social_login` připojí jen jednoho aktivního uživatele s ověřeným e-mailem. allauth volá `lookup()` před adaptérem, takže `sociallogin.is_existing` už znamená propojený účet. Celý tok testuj přes skutečné view a nahraď jen výměnu kódu za token a dekódování `id_token`.
 - **Důkaz** — `backend/tests/test_google_login.py` (8 testů).
 
+### 5. prosince 2026 — Skrytý vstup pro soubory a axe `label`
+
+- **Příznak** — Po přidání nahrávání dokumentů selhal axe ve všech e2e testech, které kontrolují detail smlouvy: „label: Form elements must have labels @ #document-upload“.
+- **Příčina** — Vstup `type="file"` je skrytý třídou `sr-only` a soubory vybírá tlačítko. Čtečka i axe ale vstup pořád vidí a ten neměl přístupný název.
+- **Prevence** — Skrytý vstup pro soubory dostane `aria-label` a `tabIndex={-1}`, aby se na něj nedalo přejít Tabem a ovládal se jen tlačítkem.
+- **Důkaz** — `frontend/src/components/LeaseDocuments.tsx`, `npm run e2e` → 14 passed.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

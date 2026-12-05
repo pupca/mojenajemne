@@ -115,6 +115,17 @@
   - Zbývá: inflační navýšení k 1. lednu a smluvní pokuta z prodlení (ve smlouvách zadavatele, aplikace je zatím neřeší).
 - **5. prosince 2026 — Platba předem jako jediný režim** (větev `claude/advance-only`, rozhodnutí zadavatele). Odstraněno pole `Lease.pays_in_advance` i volba ve formuláři. Každá smlouva je placená předem, včetně pilotního scénáře: prosinec je splatný 15. 11. (`mojenajemne-pilot.md`, `tests/test_pilot.py`). Testy Přehledu a e2e `overview.spec.ts` počítají se splatností v předchozím měsíci. Pořadí dluhů v e2e už nepředpokládá, že první je Byt 1C, protože pilotní spec může nechat po splatnosti i Byt 2B. Ověřeno: pytest → 60 passed, ruff čistý, tsc bez chyb, e2e → 12 passed.
 
+- **5. prosince 2026 — Dokumenty ke smlouvě** (větev `claude/lease-documents`).
+  - Samostatná sekce Dokumenty z navigace zmizela, protože dokument vždy patří ke smlouvě (rozhodnutí zadavatele, viz requirements.md).
+  - Model `LeaseDocument` (`backend/leasing/models.py`): smlouva, volitelný dodatek téže smlouvy, typ (nájemní smlouva, dodatek, předávací protokol, vyúčtování, jiný), název, původní název souboru, velikost, `published` a kdo nahrál. Model je v `leasing/0001_initial`.
+  - API `/api/orgs/<org>/leases/<lease>/documents/` umí seznam, nahrání (multipart `file`, `kind`, `amendment`), úpravu, smazání a `…/<id>/file/`.
+  - Kontrola nahrání (`backend/leasing/documents.py`): povolené jsou PDF, DOCX, JPG a PNG do 20 MB. Obsah musí odpovídat příponě podle prvních bajtů. Soubor dostane náhodný název v `MEDIA_ROOT/documents/<org>/<lease>/`. Stahuje se jen přes API jako příloha s původním názvem, `Cache-Control: private, no-store` a `CSP: sandbox`. Po smazání záznamu se smaže i soubor.
+  - Frontend: panel Dokumenty v detailu smlouvy (`frontend/src/components/LeaseDocuments.tsx`). Nabízí výběr typu a dodatku, nahrání více souborů najednou, chyby po souborech, stažení, úpravu, zveřejnění nájemníkovi a smazání s potvrzením.
+- **Ověření (lokálně)**
+  - `cd backend && uv run pytest` → 67 passed (9 nových v `tests/test_documents.py`). Pokrývají nahrání, náhodnou cestu, stažení s hlavičkami, úpravu, smazání souboru, odmítnutí `.exe`, HTML vydávaného za PDF a prázdného souboru, limit velikosti, dodatek jen z téže smlouvy a izolaci organizací (404 i přes vlastní smlouvu s cizím ID). Ruff je čistý a `makemigrations --check` hlásí No changes.
+  - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 14 passed. Nový `e2e/documents.spec.ts`: nahrání platného a podvrženého PDF, stažení stejných bajtů, zveřejnění, axe, smazání a 404 po smazání. Ručně ověřeno v prohlížeči.
+  - Zbývá: verze dokumentu, náhled PDF v aplikaci, elektronický podpis (stav „čeká na podpis / podepsáno“), dokumenty k nemovitosti (PENB, karta bytu) a produkční úložiště (S3 kompatibilní, soukromý bucket).
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.

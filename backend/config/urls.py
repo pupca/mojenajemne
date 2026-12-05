@@ -20,6 +20,7 @@ lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")
 lease.register("amendments", leasing_api.AmendmentViewSet, basename="lease-amendment")
 lease.register("charges", ledger_api.ChargeViewSet, basename="lease-charge")
 lease.register("deposits", ledger_api.DepositViewSet, basename="lease-deposit")
+lease.register("documents", leasing_api.LeaseDocumentViewSet, basename="lease-document")
 
 prop = SimpleRouter()
 prop.register("photos", leasing_api.PropertyPhotoViewSet, basename="property-photo")

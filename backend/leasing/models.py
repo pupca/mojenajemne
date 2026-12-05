@@ -265,3 +265,51 @@ class AmendmentChange(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()}: {self.item_key}"
+
+
+def lease_document_path(document: "LeaseDocument", filename: str) -> str:
+    # Random name with the verified extension: the path never reveals the original file name.
+    folder = f"documents/{document.organization_id}/{document.lease_id}"
+    return f"{folder}/{uuid.uuid4().hex}.{document.extension}"
+
+
+class LeaseDocument(models.Model):
+    """A file belonging to a lease (contract, amendment, handover report, settlement…).
+
+    Stored privately and downloaded only through the API after a permission check. The
+    original file name is kept for the download. `published` marks what the tenant will see
+    in the portal; nothing is shown to tenants until the portal exists.
+    """
+
+    class Kind(models.TextChoices):
+        CONTRACT = "contract", "Nájemní smlouva"
+        AMENDMENT = "amendment", "Dodatek"
+        HANDOVER = "handover", "Předávací protokol"
+        SETTLEMENT = "settlement", "Vyúčtování"
+        OTHER = "other", "Jiný dokument"
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="documents")
+    amendment = models.ForeignKey(
+        "Amendment", on_delete=models.SET_NULL, null=True, blank=True, related_name="documents"
+    )
+    kind = models.CharField("typ", max_length=20, choices=Kind.choices, default=Kind.OTHER)
+    title = models.CharField("název", max_length=200)
+    file = models.FileField("soubor", upload_to=lease_document_path, max_length=255)
+    original_name = models.CharField("původní název souboru", max_length=255)
+    extension = models.CharField(max_length=10)
+    content_type = models.CharField(max_length=100)
+    size = models.PositiveIntegerField("velikost v bajtech")
+    published = models.BooleanField("zveřejněno nájemníkovi", default=False)
+    uploaded_by = models.ForeignKey(
+        "auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "dokument ke smlouvě"
+        verbose_name_plural = "dokumenty ke smlouvám"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return self.title

@@ -4,6 +4,7 @@ import django.contrib.postgres.constraints
 import django.db.models.deletion
 import leasing.models
 from django.contrib.postgres.operations import BtreeGistExtension
+from django.conf import settings
 from django.db import migrations, models
 
 
@@ -13,6 +14,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('organizations', '0001_initial'),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
@@ -174,5 +176,29 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='lease',
             constraint=models.CheckConstraint(condition=models.Q(('end_date__isnull', True), ('end_date__gte', models.F('start_date')), _connector='OR'), name='lease_end_after_start'),
+        ),
+        migrations.CreateModel(
+            name='LeaseDocument',
+            fields=[
+                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('kind', models.CharField(choices=[('contract', 'Nájemní smlouva'), ('amendment', 'Dodatek'), ('handover', 'Předávací protokol'), ('settlement', 'Vyúčtování'), ('other', 'Jiný dokument')], default='other', max_length=20, verbose_name='typ')),
+                ('title', models.CharField(max_length=200, verbose_name='název')),
+                ('file', models.FileField(max_length=255, upload_to=leasing.models.lease_document_path, verbose_name='soubor')),
+                ('original_name', models.CharField(max_length=255, verbose_name='původní název souboru')),
+                ('extension', models.CharField(max_length=10)),
+                ('content_type', models.CharField(max_length=100)),
+                ('size', models.PositiveIntegerField(verbose_name='velikost v bajtech')),
+                ('published', models.BooleanField(default=False, verbose_name='zveřejněno nájemníkovi')),
+                ('created_at', models.DateTimeField(auto_now_add=True)),
+                ('amendment', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='documents', to='leasing.amendment')),
+                ('lease', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='documents', to='leasing.lease')),
+                ('organization', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='organizations.organization')),
+                ('uploaded_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'verbose_name': 'dokument ke smlouvě',
+                'verbose_name_plural': 'dokumenty ke smlouvám',
+                'ordering': ['-created_at', '-id'],
+            },
         ),
     ]
