@@ -1,5 +1,5 @@
 export type MemberRole = 'owner' | 'manager'
-export type LeaseRef = { id: string; label: string }
+type LeaseRef = { id: string; label: string }
 export type BankTransaction = {
   id: string
   source: 'email' | 'upload'
@@ -46,7 +46,7 @@ export type Me = {
   organizations: Organization[]
 }
 
-export type PortalStatus = 'none' | 'invited' | 'active'
+type PortalStatus = 'none' | 'invited' | 'active'
 
 export type ChargeRuleKind = 'rent' | 'advance' | 'extra_rent'
 
@@ -191,7 +191,7 @@ export type Lease = {
 
 export type MonthStatus = 'paid' | 'partially_paid' | 'partially_paid_overdue' | 'overdue' | 'due'
 
-export type HistoryRow = {
+type HistoryRow = {
   period: string
   due_date: string
   charged: number
@@ -201,7 +201,7 @@ export type HistoryRow = {
   items: { id: string; kind: string; label: string; amount: number }[]
 }
 
-export type Payment = {
+type Payment = {
   id: string
   received_on: string
   amount: number
@@ -211,7 +211,7 @@ export type Payment = {
   cancel_reason: string
 }
 
-export type Deposit = {
+type Deposit = {
   id: string
   amount: number
   received_on: string | null
@@ -233,7 +233,7 @@ export type Balance = {
   qr_payment: string | null
 }
 
-export type OverviewItemKind =
+type OverviewItemKind =
   | 'overdue'
   | 'sign_me'
   | 'no_charges'
@@ -312,7 +312,7 @@ export type LeaseDocument = {
   uploaded_by_name: string
 }
 
-export type SignatureHistoryItem = {
+type SignatureHistoryItem = {
   id: string
   method: Signature['method']
   status: Signature['status']
@@ -322,7 +322,7 @@ export type SignatureHistoryItem = {
   decline_reason: string
 }
 
-export type SignatureSigner = {
+type SignatureSigner = {
   id: string
   role: 'tenant' | 'landlord'
   name: string

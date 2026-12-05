@@ -1,6 +1,6 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#47 (#38–#47 zatím nenasazené; #45 potřebuje při nasazení `reset_to_uuid`). V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné.
+**Stav k 6. prosinci 2026** — Do `main` jsou sloučené PR #1–#51 (#38–#51 zatím nenasazené). Produkce se převede resetem databáze a souborů (issue #49), migrace ze starého schématu se nedělají. V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
@@ -12,6 +12,11 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Úklid mrtvého kódu před resetem produkce** (#52, část #49; větev `cleanup-dead-code`, nenasazeno).
+  - Smazané: `reset_to_uuid` (nahradí ho reset produkce), endpoint `GET /api/orgs/<org>/income/` a `ledger.services.income_by_month` (frontend je nevolal, jen `test_pilot`), nepoužité `ui/field.tsx` a `ui/select.tsx`, zbytečné exporty typů v `lib/types.ts` a `NewTenantButton`, nepoužitý import v `e2e/lease.spec.ts`.
+  - Audit: vulture nad backendem bez mrtvých funkcí (zbytek jsou DRF akce, signály, adaptéry). `npx knip` hlásí už jen exporty generovaných `src/components/ui/*` a `site/site.css` (statický web), ty zůstávají.
+  - *Ověření*: `uv run pytest` prošlo, `ruff` čistý, `npx tsc -b` a `npm run lint` bez chyb, `npx playwright test` → 34 passed.
+  - *Další krok*: refaktoring (#53), pak příkaz pro založení účtu a organizací a runbook resetu (#49).
 - **6. prosince 2026 — Koncept a spuštění nájmu, Očekáváno jen z předpisů, spolehlivé vystavování** (#41, #43; větev `ocekavane-predpisy`, nenasazeno).
   - *Vystavování*: úloha `generate-monthly-charges` běží podle hodin (`crontab(minute=5)`), ne „24 h od startu beat“. Beat drží stav v `/tmp`, takže se po každém nasazení interval začínal znovu a úloha v provozu nikdy neproběhla (log beat 6. 12.: jen `fetch-bank-notices`, v produkci 0 předpisů).
   - *Koncept a spuštění*: průvodce zakládá koncept (volba „Spustit nájem hned“ výchozí vypnutá). `GET/POST …/leases/<id>/start/` (`ledger.services.start_preview`, `start_lease`): náhled a spuštění vystaví měsíce od začátku nájmu do příštího (`past: false` vynechá uplynulé). Stav smlouvy úpravou změnit nejde. Detail konceptu má panel „Koncept smlouvy“ a dialog s náhledem předpisů a volbou „Vystavit i uplynulé měsíce“. Aktivní smlouva založená přes API, nebo nové pravidlo u aktivní smlouvy, vystaví hned, co má existovat (`issue_due`).
@@ -23,9 +28,9 @@
 - **6. prosince 2026 — UUID identifikátory** (PR #45, nenasazeno).
   - Všech 16 modelů aplikace má primární klíč UUIDv7 (`config/ids.py`: 74 náhodných bitů, začátek je čas vzniku, takže řazení podle `id` dál znamená pořadí vzniku, na kterém stojí např. pořadí podepisujících nebo předpisů se stejnou splatností). Uživatelé Django (`auth.User`) zůstávají celočíselní, v URL ani API se neobjevují.
   - Migrace všech pěti aplikací přegenerované od `0001_initial` (zachované `BtreeGistExtension`). URL `<uuid:…>`, ID od klienta (`order` u fotek, `?lease=` u plateb, `lease` při zápisu avíza) přes `parse_id`: neplatné ID je 404/400, ne chyba 500. Frontend: ID jsou řetězce.
-  - `manage.py reset_to_uuid [--execute]`: jednorázový převod databáze se starým schématem. Zachová organizace (název, adresa pro avíza) a členství, smaže ostatní tabulky aplikace a nahrané soubory, migruje znovu. Na databázi s UUID nic nedělá.
+  - `reset_to_uuid` byl jednorázový převod; po rozhodnutí resetovat produkci (#49) smazán v #52.
   - *Ověření*: `uv run pytest` → vše prošlo (nové `tests/test_ids.py`: verze 7 a rostoucí pořadí 5000 ID, řazení podle vzniku, neplatná ID v URL a parametrech → 404 / prázdný seznam, avízo s neplatnou smlouvou → 400). `makemigrations --check` bez změn. `npx playwright test` → 31 passed, 1 nestabilní axe kontrast v `bank.spec.ts` (stejně jako na `main`, při opakování 9 z 10 prošlo). `reset_to_uuid` vyzkoušený na vývojové databázi se starým schématem: 2 organizace s adresami pro avíza a 3 členství zachované, druhý běh nic nedělá, `migrate --check` čisté.
-  - *Nasazení (čeká na pokyn)*: produkce má jen zkušební data (2 organizace, 2 členství, 1 nemovitost, 1 smlouva, 1 dokument, 1 podpis), zadavatel zvolil začít znovu. Po nasazení `deploy.sh` spustí `migrate`, který nic neudělá (`0001_initial` je zapsané), takže hned potom na serveru `docker compose exec backend python manage.py reset_to_uuid` (kontrola) a `--execute`. Do té doby API vrací chyby.
+  - *Nasazení*: resetem produkce v #49 (čeká na pokyn).
 
 - **5. prosince 2026 — Skutečná IP adresa za Caddy** (PR #39, nenasazeno).
   - Příznak v provozu: záznam o podpisu ukazoval IP `172.18.0.6` (kontejner Caddy). `client_ip` četl `REMOTE_ADDR`; stejně tak limity přihlášení v allauth, takže všichni návštěvníci sdíleli jeden limit.

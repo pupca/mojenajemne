@@ -1,7 +1,6 @@
 """Charges, payments and balances. All balance views go through this module."""
 
 import datetime as dt
-from collections import defaultdict
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
@@ -292,17 +291,3 @@ def monthly_history(
         row["remaining"] = row["charged"] - row["paid"]
         row["status"] = _status(row["charged"], row["paid"], row["due_date"], today)
     return [rows[key] for key in sorted(rows, reverse=True)]
-
-
-def income_by_month(organization_id: int, start: dt.date, end: dt.date) -> list[dict]:
-    """Payments grouped by the month they were received (cash view)."""
-    months: dict[dt.date, int] = defaultdict(int)
-    payments = Payment.objects.filter(
-        organization_id=organization_id,
-        cancelled_at__isnull=True,
-        received_on__gte=start,
-        received_on__lte=end,
-    )
-    for payment in payments:
-        months[month_start(payment.received_on)] += payment.amount
-    return [{"month": month, "received": amount} for month, amount in sorted(months.items())]

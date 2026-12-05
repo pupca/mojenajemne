@@ -5,7 +5,7 @@ from rest_framework.response import Response
 
 from config.ids import parse_id
 from core.bank import BankAccountError, spayd
-from core.dates import month_end, parse_period
+from core.dates import parse_period
 from leasing.api import LeaseChildViewSet, OrgRelatedField
 from leasing.models import Lease
 from organizations.permissions import OrganizationScopedMixin
@@ -183,17 +183,6 @@ class PaymentViewSet(
         except services.LedgerError as exc:
             return _conflict(exc)
         return Response(self.get_serializer(payment).data)
-
-
-class IncomeView(OrganizationScopedMixin, viewsets.ViewSet):
-    def list(self, request, *args, **kwargs):
-        today = timezone.localdate()
-        try:
-            start = parse_period(request.query_params.get("from", f"{today.year}-01"))
-            end = month_end(parse_period(request.query_params.get("to", f"{today:%Y-%m}")))
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(services.income_by_month(self.organization.pk, start, end))
 
 
 class OverviewView(OrganizationScopedMixin, viewsets.ViewSet):
