@@ -8,7 +8,7 @@
 | Banka | Avíza Air Bank a fronta párování sloučené (PR #25) | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
-| Provoz | https://mojenajemne.cz běží ve Stockholmu, HTTPS a DKIM ověřené, soubory v S3, avíza přes SES | Produkční přístup SES, první nasazení z GitHubu, Google klient, první správce v produkci. |
+| Provoz | https://mojenajemne.cz běží ve Stockholmu, HTTPS a DKIM ověřené, soubory v S3, avíza přes SES | Produkční přístup SES, první nasazení z GitHubu, první správce v produkci. Google klient má produkční adresu a callback (5. 12.), aplikace je ale v režimu „Testing“ — ostatní uživatelé se přihlásí až po zveřejnění nebo přidání mezi testovací uživatele. |
 
 ## Dokončené kroky
 
