@@ -1,10 +1,10 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Základ etapy 1 (PR #1) a formuláře smlouvy a dodatku (PR #2) jsou sloučené do `main`. Přechod rozhraní na shadcn/ui s návrhy dalších obrazovek čeká na revizi v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) a rozhraní na shadcn/ui s návrhy obrazovek (PR #3). Oddělení nemovitostí a nájemníků čeká na revizi v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Základ a formuláře sloučeny (PR #1, #2), rozhraní na shadcn/ui v revizi | Korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
+| Evidence nájmu | Sloučeno PR #1–#3, nemovitosti a nájemníci v revizi | Fotky, parametry jednotky a inzerát. Dále korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
 | Portál | Plánováno, návrh na `/navrhy/portal` | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
@@ -48,7 +48,23 @@
   - `cd backend && uv run pytest` → 28 passed (backend beze změny).
   - `npm run e2e` po `flush && seed_demo` → 8 passed. Nově `screens.spec.ts`: všechny obrazovky včetně návrhů bez porušení WCAG 2.2 AA podle axe na 1440 i 390 px. `lease-forms.spec.ts` ověřuje dialog storna, tedy chybu bez důvodu a stornovanou platbu s důvodem.
 
+- **5. prosince 2026 — Nemovitosti a nájemníci** (větev `claude/nemovitosti-najemnici` z `main` po sloučení PR #3). Struktura podle rozhodnutí zadavatele v [requirements.md](requirements.md#rozhodnutí-zadavatele-struktura-aplikace-5-prosince-2026).
+  - *Model*: nový `leasing.Tenant` s polem pro jméno, e-mailem, telefonem a interní poznámkou. Smlouva má `tenants`, tedy vazbu M:N, a nahrazuje tím textové pole `tenant_names`. To zůstává jako odvozená vlastnost. Migrace všech aplikací jsou znovu vygenerované jako `0001_initial`. Vývojovou databázi je proto potřeba založit znovu: `dropdb mojenajemne && createdb -O mojenajemne mojenajemne && manage.py migrate && manage.py seed_demo`.
+  - *API*: `/tenants/` (CRUD, smazání nájemníka se smlouvou vrací 409). Seznam obsahuje smlouvy s příznakem `current` a součet `outstanding` a `overdue`, počítaný třemi skupinovými dotazy (`ledger.services.balances_by_lease`). `/units/` má `occupancy` (obsazená, volná, mimo provoz, odvozeno ze smluv) a `current_lease`, detail jednotky přidává `leases` jako historii nájemníků. Filtr `?property=`. `/properties/` vrací počty jednotek, obsazených a volných. `POST /leases/` přijímá `tenants` (id) a `new_tenants` (osoby založené v téže transakci) a vyžaduje aspoň jednoho nájemníka. Čte `tenant_list`.
+  - *Rozhraní*: menu obsahuje Přehled, Nemovitosti, Nájemníci, Platby a banka, Dokumenty a Vyúčtování.
+    - Stránky `/nemovitosti`, `/nemovitosti/:id` a `/jednotky/:id`. Detail jednotky ukazuje aktuální nájem, historii nájemníků, akci Nový nájemník u volné jednotky a místo pro fotky a inzerát.
+    - Stránky `/najemnici` (stav plateb), `/najemnici/:id` (kontakty, úprava, nájmy, zůstatek) a `/najemnici/novy`. Ten má kroky nájemník nebo spolunájemníci, jednotka, doba, platba a předpis a předvyplní `?jednotka=` nebo `?najemnik=`.
+    - Detail smlouvy zůstává na `/smlouvy/:id` s odkazy na nájemníky a jednotku. `/smlouvy` přesměruje na `/najemnici`. Výchozí stránka je `/nemovitosti`.
+  - Demo data obsahují bývalého nájemníka bytu 2B (Tomáš Beneš, 2024–2025) pro historii.
+- **Ověření (lokálně, macOS, PostgreSQL 14)**
+  - `cd backend && uv run pytest` → 35 passed (7 nových v `tests/test_tenants.py`: povinný nájemník, existující a nový spolunájemník, seznam s dluhem po splatnosti, historie a obsazenost jednotky, budoucí a ukončená smlouva, CRUD a ochrana před smazáním, izolace organizací včetně přiřazení cizího nájemníka). Ruff a `makemigrations --check` jsou čisté.
+  - `cd frontend && npx tsc -b && npm run lint && npm run build` → OK.
+  - `npm run e2e` po `flush && seed_demo` → 8 passed. `lease-forms.spec.ts` prochází postup Nový nájemník se spolunájemníkem, detail nájemníka a historii jednotky. `screens.spec.ts` kontroluje axe na všech nových obrazovkách na 1440 i 390 px. Snímky jsou v `design/mojenajemne.fig` na stránce „Nemovitosti a nájemníci 2026-12-05“.
+
 ## Zbývá v etapě 1
+
+- **Fotky, parametry jednotky a inzerát** (nejbližší krok): plocha, dispozice, podlaží a nabízená cena, soukromé úložiště fotek a text inzerátu ke zkopírování.
+- **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.
 
 - **Přihlášení přes Google/Facebook a pozvánky** (django-allauth, bez veřejné registrace). Teď funguje jen e-mail a heslo pro uživatele založené v adminu.
 - **Korekce u dodatku se zpětnou účinností** (nejbližší krok). Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.

@@ -138,6 +138,43 @@ def lease_balance(lease: Lease, as_of: dt.date | None = None, today: dt.date | N
     }
 
 
+def balances_by_lease(lease_ids, today: dt.date | None = None) -> dict[int, dict]:
+    """Outstanding and overdue amount per lease in three grouped queries (for lists).
+
+    Same rules as `lease_balance`: charges minus non-cancelled payments; overdue counts
+    charges due before today.
+    """
+    today = today or timezone.localdate()
+    ids = list(lease_ids)
+    charged = dict(
+        Charge.objects.filter(lease_id__in=ids)
+        .values_list("lease_id")
+        .annotate(s=Sum("amount"))
+        .values_list("lease_id", "s")
+    )
+    due = dict(
+        Charge.objects.filter(lease_id__in=ids, due_date__lt=today)
+        .values_list("lease_id")
+        .annotate(s=Sum("amount"))
+        .values_list("lease_id", "s")
+    )
+    paid = dict(
+        Payment.objects.filter(lease_id__in=ids, cancelled_at__isnull=True)
+        .values_list("lease_id")
+        .annotate(s=Sum("amount"))
+        .values_list("lease_id", "s")
+    )
+    result = {}
+    for lease_id in ids:
+        balance = charged.get(lease_id, 0) - paid.get(lease_id, 0)
+        result[lease_id] = {
+            "outstanding": max(balance, 0),
+            "credit": max(-balance, 0),
+            "overdue": max(due.get(lease_id, 0) - paid.get(lease_id, 0), 0),
+        }
+    return result
+
+
 def _status(charged: int, paid: int, due_date: dt.date, today: dt.date) -> str:
     if paid >= charged:
         return "paid"

@@ -23,6 +23,8 @@ docker compose exec backend python manage.py seed_demo
 
 Potřebuješ PostgreSQL 16 s databází a uživatelem `mojenajemne` (heslo `mojenajemne`), [uv](https://docs.astral.sh/uv/) a Node 22.
 
+Dokud aplikace neběží v provozu, migrace se při změně modelu generují znovu od `0001_initial`. Když `migrate` po aktualizaci selže, založ vývojovou databázi znovu (`dropdb mojenajemne && createdb -O mojenajemne mojenajemne`) a spusť `migrate` a `seed_demo`.
+
 ```sh
 cd backend
 export DJANGO_DEBUG=1

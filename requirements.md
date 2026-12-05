@@ -13,7 +13,7 @@ Doména je určená pro produkční nasazení. Lokální vývoj a testy na ní n
 
 Postav českou webovou aplikaci pro pronajímatele a správce bytů. Správce eviduje byty, nájemní smlouvy, pravidelné i jednorázové platby a dokumenty. Aplikace načítá příchozí bankovní platby, navrhuje jejich přiřazení a průběžně ukazuje, co je zaplacené, po splatnosti nebo přijaté navíc. Nájemník má vlastní portál se smlouvou, platebními údaji, historií a vyúčtováním.
 
-V aplikaci používej názvy **Nemovitost**, **Jednotka** a **Nájemní smlouva**. Jednotka je například byt, garáž nebo komerční prostor. První verzi navrhni pro české rezidenční nájmy, CZK a časové pásmo Europe/Prague. Opakované předpisy a alokace plateb navrhni tak, aby později posloužily i pro splátkové kalendáře. Samostatnou správu obecných dluhů přidej až po ověření nájemního workflow.
+V aplikaci používej názvy **Nemovitost**, **Jednotka**, **Nájemník** a **Nájemní smlouva**. Jednotka je například byt, garáž, parkovací stání nebo komerční prostor. V rozhraní se používá „nájemník“, ve smlouvách a dokumentech právní termín „nájemce“. První verzi navrhni pro české rezidenční nájmy, CZK a časové pásmo Europe/Prague. Opakované předpisy a alokace plateb navrhni tak, aby později posloužily i pro splátkové kalendáře. Samostatnou správu obecných dluhů přidej až po ověření nájemního workflow.
 
 ## Rozhodnutí zadavatele (5. prosince 2026)
 
@@ -29,6 +29,14 @@ Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 - **Plánované úlohy** běží v Celery od začátku.
 - **Osobní údaje (výchozí nastavení).** Údaje nájemníka a historii smlouvy uchovávej po dobu trvání smlouvy a 10 let po jejím skončení kvůli účetním a daňovým lhůtám, potom je anonymizuj. Nájemník může požádat o export svých údajů; správce ho vytvoří ze smlouvy. Přístup nájemníka k portálu po skončení smlouvy vypni po 12 měsících, pokud ho správce neprodlouží. Před produkčním provozem ověř lhůty s odpovědnou osobou.
 - **Etapa 1** zadává data přes správu dat (Django admin) a hlavní tok správce (detail smlouvy, předpis, platba, zůstatek) je v React aplikaci podle DESIGN.md.
+
+## Rozhodnutí zadavatele: struktura aplikace (5. prosince 2026)
+
+- **Nemovitosti a nájemníci jsou oddělené.** Hlavní navigace správce má sekce **Přehled**, **Nemovitosti**, **Nájemníci**, **Platby a banka**, **Dokumenty** a **Vyúčtování**. Nájemní smlouva v hlavní navigaci není.
+- **Nemovitosti.** Nemovitost obsahuje jednotky. U jednotky je vidět, zda je volná nebo obsazená, aktuální nájemník a **historie nájemníků** podle smluv.
+- **Nájemník je samostatná osoba** s kontaktními údaji. Smlouva vzniká přidělením jednotky nájemníkovi. Jedna smlouva může mít více nájemníků a jeden nájemník může mít více smluv, současných i minulých. Detail nájemníka ukazuje jeho smlouvy, zůstatek a platby. Detail smlouvy je dostupný z nájemníka i z jednotky.
+- **Inzerát volné jednotky.** Jednotka má fotky, parametry (plocha, dispozice, podlaží) a nabízenou cenu. Z volné jednotky lze připravit text inzerátu a sadu fotek ke zkopírování, například pro Facebook. Aplikace sama na sociální sítě nepublikuje. Dodává se samostatně po oddělení nemovitostí a nájemníků.
+- **Splátky bez jednotky (později).** Model osoby a smlouvy navrhni tak, aby šlo později evidovat dohodu o splátkách bez jednotky, například půjčku 10 000 Kč splácenou po 1 000 Kč měsíčně. Využije stejné předpisy, platby, saldo a párování. Obrazovky pro splátky nejsou součástí etapy 1.
 
 ## Role a přístup
 
@@ -46,7 +54,8 @@ Správce může být členem více organizací. Oprávnění na serveru vždy ov
 |---|---|
 | Organizace a členství | Identita organizace, role uživatele, kontaktní údaje, výchozí nastavení splatnosti a notifikací. |
 | Nemovitost a jednotka | Adresa, označení jednotky, typ a stav. Smlouvy se vážou na jednotku a zachovávají její historii. |
-| Smlouva | Hlavní jednotka, nájemníci, začátek a konec, stav, platební instrukce, cílový bankovní účet a interní platební reference. Ke smlouvě lze na zvolené období připojit další evidované jednotky, například garážové stání. |
+| Nájemník | Osoba v organizaci: jméno a příjmení, e-mail, telefon a interní poznámka. Ukládej jen údaje potřebné ke správě nájmu. Váže se na smlouvy, ne přímo na jednotku. |
+| Smlouva | Hlavní jednotka, jeden nebo více nájemníků, začátek a konec, stav, platební instrukce, cílový bankovní účet a interní platební reference. Ke smlouvě lze na zvolené období připojit další evidované jednotky, například garážové stání. |
 | Dodatek | Vazba na smlouvu, označení, datum podpisu, datum účinnosti, případný konec, stav a přiložený dokument. Obsahuje jednu nebo více strukturovaných změn, například úpravu sazby, připojení nebo odebrání stání nebo prodloužení smlouvy. |
 | Pravidlo předpisu | Pravidelná položka, typ, částka, splatnost a platnost od–do. Položka může náležet konkrétní jednotce. Zálohy veď po jednotlivých službách. Změnu sazby eviduj jako novou verzi stejné položky s vazbou na dodatek. |
 | Předpis | Konkrétní částka k úhradě za položku a období, například lednové nájemné nebo záloha na vodu. Eviduj také jistotu, jednorázový předpis, nedoplatek z vyúčtování a počáteční dluh. |
@@ -81,7 +90,7 @@ Počítej částky v haléřích nebo pomocí databázového desetinného typu. 
 
 ## Obrazovky, dokumenty a e-mail
 
-- **Správce** má přehled očekávaných a přijatých plateb, dluhů po splatnosti a nepřiřazených transakcí. Hlavní obrazovky jsou seznam jednotek, detail smlouvy, bankovní import a fronta plateb, dokumenty a vyúčtování. U přehledů přidej filtr období a export CSV.
+- **Správce** má přehled očekávaných a přijatých plateb, dluhů po splatnosti a nepřiřazených transakcí. Hlavní obrazovky jsou nemovitosti s jednotkami a historií nájemníků, nájemníci, detail smlouvy, bankovní import a fronta plateb, dokumenty a vyúčtování. U přehledů přidej filtr období a export CSV.
 - **Nájemník** po přihlášení vidí aktuální dluh, příští splatnost, platební instrukce včetně účtu a VS, historii po měsících a dokumenty ke stažení. Smlouva, dodatky, předávací protokol a vydaná vyúčtování mají výslovný příznak zveřejnění. Interní poznámky a bankovní avíza zůstávají přístupné správci. Soubory ukládej soukromě a oprávnění ověřuj u každého stažení.
 - **Upomínky** posílej podle nastavení organizace a po uplynutí zvolené lhůty. Ukládej historii pokusů a výsledek doručení, opakování úlohy musí použít stejný identifikátor upomínky. Při nejasném výsledku odeslání nech stav ověřit správcem před dalším pokusem. Těsně před odesláním znovu zkontroluj saldo. Když je u smlouvy věrohodný návrh nepřiřazené platby, upomínku odlož do kontroly správce. V první verzi upomínky nejprve zobraz jako návrhy ke schválení.
 

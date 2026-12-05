@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from leasing.models import ChargeRule, Lease, Property, Unit
+from leasing.models import ChargeRule, Lease, Property, Tenant, Unit
 from organizations.models import Membership, Organization
 
 DEMO_PASSWORD = "demo-heslo-2026"
@@ -51,9 +51,8 @@ class Command(BaseCommand):
         lease, created = Lease.objects.get_or_create(
             organization=pilot,
             unit=flat,
+            start_date=dt.date(2026, 1, 1),
             defaults={
-                "tenant_names": "Jana Nováková",
-                "start_date": dt.date(2026, 1, 1),
                 "status": Lease.Status.ACTIVE,
                 "due_day": 15,
                 "variable_symbol": "2026002",
@@ -62,6 +61,12 @@ class Command(BaseCommand):
             },
         )
         if created:
+            jana, _ = Tenant.objects.get_or_create(
+                organization=pilot,
+                name="Jana Nováková",
+                defaults={"email": "jana.novakova@example.test", "phone": "+420 600 000 001"},
+            )
+            lease.tenants.add(jana)
             for key, kind, label, amount in [
                 ("rent", "rent", "Nájemné", 25_000_00),
                 ("advance-services", "advance", "Zálohy na služby", 3_000_00),
@@ -75,6 +80,25 @@ class Command(BaseCommand):
                     amount=amount,
                     valid_from=lease.start_date,
                 )
+
+        # A former tenant of the same flat, so the unit has a history.
+        former, created = Lease.objects.get_or_create(
+            organization=pilot,
+            unit=flat,
+            start_date=dt.date(2024, 3, 1),
+            defaults={
+                "end_date": dt.date(2025, 12, 31),
+                "status": Lease.Status.ENDED,
+                "due_day": 15,
+                "variable_symbol": "2024001",
+                "bank_account": "19-2000145399/0800",
+            },
+        )
+        if created:
+            tomas, _ = Tenant.objects.get_or_create(
+                organization=pilot, name="Tomáš Beneš", defaults={"phone": "+420 600 000 002"}
+            )
+            former.tenants.add(tomas)
 
         other_house, _ = Property.objects.get_or_create(organization=other, name="Na Kopci 3")
         Unit.objects.get_or_create(organization=other, property=other_house, label="Byt 1A")

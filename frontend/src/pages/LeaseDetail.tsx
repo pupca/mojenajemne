@@ -1,6 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { TenantLinks } from '../components/domain'
 import { Check, ChevronRight, Copy } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -40,7 +41,12 @@ export function LeaseDetail() {
     (location.state as { message?: string } | null)?.message ?? '',
   )
   const navigate = useNavigate()
-  useBreadcrumbs([{ label: 'Smlouvy', to: '/smlouvy' }, { label: lease?.unit_label ?? 'Detail smlouvy' }])
+  const firstTenant = lease?.tenant_list[0]
+  useBreadcrumbs([
+    { label: 'Nájemníci', to: '/najemnici' },
+    ...(firstTenant ? [{ label: firstTenant.name, to: `/najemnici/${firstTenant.id}` }] : []),
+    { label: lease ? `Smlouva ${lease.unit_label}` : 'Smlouva' },
+  ])
 
   // A message passed by the previous page is shown once, not again after a reload.
   useEffect(() => {
@@ -93,7 +99,10 @@ export function LeaseDetail() {
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-[2rem]">{lease.unit_label}</h1>
           <p className="text-muted-foreground">
-            {lease.tenant_names}
+            <TenantLinks tenants={lease.tenant_list} /> ·{' '}
+            <Link to={`/jednotky/${lease.unit}`} className="hover:underline">
+              {lease.property_name}
+            </Link>
             {lease.address && ` · ${lease.address}`}
           </p>
         </div>

@@ -10,7 +10,7 @@ async function login(page: Page) {
   await page.getByLabel('E-mail').fill('spravce@pilot.test')
   await page.getByLabel('Heslo').fill('demo-heslo-2026')
   await page.getByRole('button', { name: 'Přihlásit se' }).click()
-  await expect(page.getByRole('heading', { name: 'Nájemní smlouvy' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nemovitosti', level: 1 })).toBeVisible()
 }
 
 async function check(page: Page, name: string, project: string) {
@@ -24,15 +24,32 @@ async function check(page: Page, name: string, project: string) {
 test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, testInfo) => {
   const project = testInfo.project.name
   await login(page)
-  await check(page, '1-smlouvy', project)
+  await check(page, '1-nemovitosti', project)
+
+  await page.goto('/nemovitosti/1')
+  await expect(page.getByRole('heading', { name: 'Pod Dvorem 12' })).toBeVisible()
+  await check(page, '1b-nemovitost', project)
+
+  await page.goto('/jednotky/1')
+  await expect(page.getByRole('heading', { name: 'Historie nájemníků' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Historie nájemníků' })).toContainText('Tomáš Beneš')
+  await check(page, '1c-jednotka', project)
+
+  await page.goto('/najemnici')
+  await expect(page.getByRole('heading', { name: 'Nájemníci', level: 1 })).toBeVisible()
+  await check(page, '2-najemnici', project)
+
+  await page.goto('/najemnici/1')
+  await expect(page.getByRole('heading', { name: 'Jana Nováková' })).toBeVisible()
+  await check(page, '2b-najemnik', project)
 
   await page.goto('/smlouvy/1')
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await check(page, '2-detail-smlouvy', project)
+  await expect(page.getByRole('heading', { name: 'Byt 2B' })).toBeVisible()
+  await check(page, '2c-smlouva', project)
 
-  await page.goto('/smlouvy/nova')
-  await expect(page.getByRole('heading', { name: 'Nová nájemní smlouva' })).toBeVisible()
-  await check(page, '3-nova-smlouva', project)
+  await page.goto('/najemnici/novy')
+  await expect(page.getByRole('heading', { name: 'Nový nájemník' })).toBeVisible()
+  await check(page, '3-novy-najemnik', project)
 
   await page.goto('/navrhy/prehled')
   await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()

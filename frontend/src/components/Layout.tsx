@@ -9,7 +9,7 @@ import {
   LayoutDashboard,
   LogOut,
   Receipt,
-  ScrollText,
+  Users,
   Smartphone,
   Wrench,
 } from 'lucide-react'
@@ -74,11 +74,12 @@ export function useBreadcrumbs(crumbs: Crumb[]) {
   }, [key, set])
 }
 
-type NavItem = { to: string; label: string; icon: typeof Home; draft?: boolean; end?: boolean }
+type NavItem = { to: string; label: string; icon: typeof Home; draft?: boolean; also?: string[] }
 
 const MAIN_NAV: NavItem[] = [
   { to: '/navrhy/prehled', label: 'Přehled', icon: LayoutDashboard, draft: true },
-  { to: '/smlouvy', label: 'Smlouvy', icon: ScrollText },
+  { to: '/nemovitosti', label: 'Nemovitosti', icon: Building2, also: ['/jednotky'] },
+  { to: '/najemnici', label: 'Nájemníci', icon: Users, also: ['/smlouvy'] },
   { to: '/navrhy/parovani', label: 'Platby a banka', icon: Landmark, draft: true },
 ]
 const LATER_NAV = [
@@ -96,7 +97,7 @@ function NavMenu({ items }: { items: NavItem[] }) {
         <SidebarMenuItem key={item.to}>
           <SidebarMenuButton
             asChild
-            isActive={pathname === item.to || pathname.startsWith(`${item.to}/`)}
+            isActive={[item.to, ...(item.also ?? [])].some((p) => pathname === p || pathname.startsWith(`${p}/`))}
             tooltip={item.label}
           >
             <NavLink to={item.to} onClick={() => setOpenMobile(false)}>
