@@ -63,7 +63,7 @@ def _hand(name: str) -> random.Random:
 
 def _handwrite(pdf: FPDF, name: str, x: float, line_y: float, w: float) -> None:
     """The name as signed with a pen: a slanted hand going slightly uphill, words a bit
-    uneven, the first name smaller, and usually a quick stroke underneath."""
+    uneven, and the first name smaller."""
     hand = _hand(name)
     words = name.split() or [name]
     scales = [0.85 if i == 0 and len(words) > 1 else 1.0 for i in range(len(words))]
@@ -90,18 +90,6 @@ def _handwrite(pdf: FPDF, name: str, x: float, line_y: float, w: float) -> None:
             with pdf.skew(ax=hand.uniform(-12, -6), ay=0, x=cursor, y=word_y):
                 pdf.text(cursor, word_y, word)
             cursor += pdf.get_string_width(word) + size * scale * 0.12
-        if hand.random() < 0.75:
-            span = cursor - left
-            pdf.set_draw_color(*INK)
-            pdf.set_line_width(0.35)
-            pdf.bezier(
-                [
-                    (cursor - 2, baseline - 2),
-                    (cursor + 4, baseline + 5),
-                    (left + span * 0.6, baseline + 3.5),
-                    (left + span * hand.uniform(0.1, 0.3), baseline + hand.uniform(1.5, 3)),
-                ]
-            )
 
 
 def _signature_block(pdf: FPDF, signer, x: float, y: float, w: float) -> None:
