@@ -38,7 +38,7 @@ npm install
 npm run dev                              # http://localhost:5173, /api, /admin a /accounts jdou na Django
 ```
 
-Fotky nemovitostí se ukládají do `MEDIA_ROOT` (výchozí `backend/media/`, mimo git) a stahují se jen přes API. `flush` je nesmaže; staré demo soubory můžeš smazat ručně (`rm -rf backend/media/properties`).
+Fotky nemovitostí a dokumenty ke smlouvám se ukládají do `MEDIA_ROOT` (`properties/`, `documents/`) (výchozí `backend/media/`, mimo git) a stahují se jen přes API. `flush` je nesmaže; staré demo soubory můžeš smazat ručně (`rm -rf backend/media/properties`).
 
 ### Přihlášení přes Google
 

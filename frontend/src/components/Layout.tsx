@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import {
   Building2,
   ChevronsUpDown,
-  FileText,
   Home,
   Landmark,
   LayoutDashboard,
@@ -83,7 +82,6 @@ const MAIN_NAV: NavItem[] = [
   { to: '/navrhy/parovani', label: 'Platby a banka', icon: Landmark, draft: true },
 ]
 const LATER_NAV = [
-  { label: 'Dokumenty', icon: FileText },
   { label: 'Vyúčtování', icon: Receipt },
 ]
 const DRAFT_NAV: NavItem[] = [{ to: '/navrhy/portal', label: 'Portál nájemníka', icon: Smartphone, draft: true }]

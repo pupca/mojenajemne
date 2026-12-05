@@ -213,3 +213,20 @@ export type Overview = {
     tenant_names: string
   }[]
 }
+
+export type DocumentKind = 'contract' | 'amendment' | 'handover' | 'settlement' | 'other'
+
+export type LeaseDocument = {
+  id: number
+  kind: DocumentKind
+  kind_label: string
+  title: string
+  amendment: number | null
+  amendment_label: string
+  original_name: string
+  content_type: string
+  size: number
+  published: boolean
+  created_at: string
+  url: string
+}

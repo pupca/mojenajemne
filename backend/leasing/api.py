@@ -17,12 +17,13 @@ from rest_framework.response import Response
 
 from organizations.permissions import OrganizationScopedMixin
 
-from . import listing, photos, services
+from . import documents, listing, photos, services
 from .models import (
     Amendment,
     AmendmentChange,
     ChargeRule,
     Lease,
+    LeaseDocument,
     Property,
     PropertyPhoto,
     Tenant,
@@ -671,3 +672,115 @@ class AmendmentViewSet(
         except services.AmendmentError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(self.get_serializer(amendment).data)
+
+
+class LeaseDocumentSerializer(serializers.ModelSerializer):
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    amendment_label = serializers.CharField(source="amendment.label", read_only=True, default="")
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LeaseDocument
+        fields = [
+            "id",
+            "kind",
+            "kind_label",
+            "title",
+            "amendment",
+            "amendment_label",
+            "original_name",
+            "content_type",
+            "size",
+            "published",
+            "created_at",
+            "url",
+        ]
+        read_only_fields = ["original_name", "content_type", "size", "created_at"]
+
+    def get_url(self, obj) -> str:
+        return f"/api/orgs/{obj.organization_id}/leases/{obj.lease_id}/documents/{obj.pk}/file/"
+
+    def validate_title(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Vyplňte název.")
+        return value
+
+    def validate_amendment(self, value):
+        lease = self.context["lease"]
+        if value is not None and value.lease_id != lease.pk:
+            raise serializers.ValidationError("Dodatek patří k jiné smlouvě.")
+        return value
+
+
+class LeaseDocumentViewSet(
+    LeaseChildViewSet,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
+):
+    """Documents under /leases/<lease_id>/documents/. Upload one file per request in "file"."""
+
+    serializer_class = LeaseDocumentSerializer
+    parser_classes = [MultiPartParser, JSONParser]
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self):
+        return LeaseDocument.objects.filter(lease=self.lease).select_related("amendment")
+
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), "lease": self.lease}
+
+    def create(self, request, *args, **kwargs):
+        upload = request.FILES.get("file")
+        if upload is None:
+            return Response({"file": "Vyberte soubor."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            extension, content_type = documents.check_upload(upload)
+        except documents.DocumentError as exc:
+            return Response({"file": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        data = {
+            "kind": request.data.get("kind") or LeaseDocument.Kind.OTHER,
+            "title": request.data.get("title") or documents.title_from_name(upload.name),
+            "amendment": request.data.get("amendment") or None,
+            "published": str(request.data.get("published", "")).lower() in {"1", "true"},
+        }
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        document = LeaseDocument(
+            organization=self.organization,
+            lease=self.lease,
+            original_name=upload.name[:255],
+            extension=extension,
+            content_type=content_type,
+            size=upload.size,
+            uploaded_by=request.user,
+            **serializer.validated_data,
+        )
+        document.file.save(upload.name, upload, save=False)
+        try:
+            document.save()
+        except Exception:
+            document.file.storage.delete(document.file.name)  # No orphaned file.
+            raise
+        return Response(self.get_serializer(document).data, status=status.HTTP_201_CREATED)
+
+    def perform_destroy(self, instance):
+        storage, name = instance.file.storage, instance.file.name
+        instance.delete()
+        transaction.on_commit(lambda: storage.delete(name))
+
+    @action(detail=True, methods=["get"])
+    def file(self, request, *args, **kwargs):
+        document = self.get_object()
+        response = FileResponse(
+            document.file.open("rb"),
+            as_attachment=request.query_params.get("inline") != "1"
+            or document.content_type != "application/pdf",
+            filename=document.original_name,
+            content_type=document.content_type,
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["Content-Security-Policy"] = "sandbox"
+        return response

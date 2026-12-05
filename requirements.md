@@ -33,7 +33,7 @@ Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 
 ## Rozhodnutí zadavatele: struktura aplikace (5. prosince 2026)
 
-- **Nemovitosti a nájemníci jsou oddělené.** Hlavní navigace správce má sekce **Přehled**, **Nemovitosti**, **Nájemníci**, **Platby a banka**, **Dokumenty** a **Vyúčtování**. Nájemní smlouva v hlavní navigaci není.
+- **Nemovitosti a nájemníci jsou oddělené.** Hlavní navigace správce má sekce **Přehled**, **Nemovitosti**, **Nájemníci**, **Platby a banka** a **Vyúčtování**. Samostatná sekce Dokumenty není (rozhodnutí zadavatele 5. 12. 2026): dokument vždy patří ke smlouvě, případně k jejímu dodatku, a spravuje se v detailu smlouvy. Nájemní smlouva v hlavní navigaci není.
 - **Nemovitost je jedna pronajímaná věc, bez jednotek** (rozhodnutí zadavatele 5. prosince 2026: obvykle jeden byt na jedné adrese). Nemovitosti jsou v tabulce, kde je lze přidávat, upravovat a mazat. Smazat nelze nemovitost se smlouvou. U nemovitosti je vidět, zda je volná nebo pronajatá, aktuální nájemník a **historie nájemníků** podle smluv.
 - **Nájemník je samostatná osoba** s kontaktními údaji. Smlouva vzniká přidělením nemovitosti nájemníkovi. Jedna smlouva může mít více nájemníků a jeden nájemník může mít více smluv, současných i minulých. Detail nájemníka ukazuje jeho smlouvy, zůstatek a platby. Detail smlouvy je dostupný z nájemníka i z nemovitosti.
 - **Inzerát volné nemovitosti.** Nemovitost má fotky, parametry (plocha, dispozice, podlaží) a nabízenou cenu. Z volné nemovitosti lze připravit text inzerátu a sadu fotek ke zkopírování, například pro Facebook. Aplikace sama na sociální sítě nepublikuje. Fotky jsou soukromé, před uložením se z nich odstraní poloha a údaje o fotoaparátu a stahují se jen po kontrole oprávnění.
@@ -63,7 +63,7 @@ Správce může být členem více organizací. Oprávnění na serveru vždy ov
 | Přijímací účet a účet plátce | Organizace může mít více přijímacích účtů. Ke smlouvě může být potvrzeno více účtů plátců. Účet plátce může být sdílený mezi smlouvami. |
 | Bankovní transakce | Zdroj, přijímací účet, protiúčet, typ, datum, částka, měna, bankovní identifikátor, variabilní symbol a stav ověření. Ulož původ importu a stav zpracování. |
 | Platba ke smlouvě | Přijatá platba se po identifikaci váže ke smlouvě, ne ke konkrétnímu předpisu. Nepřiřazená platba čeká ve frontě. Viz rozhodnutí o saldu výše. |
-| Dokument, vyúčtování a audit | Dokumenty s omezením viditelnosti a verzemi, podklady a vydané vyúčtování, audit změn předpisů, alokací, dokumentů a doručování. |
+| Dokument, vyúčtování a audit | Dokumenty ke smlouvě (typ, volitelná vazba na dodatek, příznak zveřejnění nájemníkovi) s verzemi, podklady a vydané vyúčtování, audit změn předpisů, alokací, dokumentů a doručování. |
 
 Počítej částky v haléřích nebo pomocí databázového desetinného typu. VS uchovávej jako text. Normalizuj české účty včetně předčíslí a kódu banky, s podporou českého IBAN. U smluv bez VS může správce přidat unikátní platební referenci pro budoucí platby a zveřejnit ji v portálu. Stávající platby bez VS musí systém umět zpracovat podle účtu plátce nebo ručně.
 

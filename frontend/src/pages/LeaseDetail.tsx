@@ -20,6 +20,7 @@ import { useBreadcrumbs } from '../components/Layout'
 import { FormShell } from '../components/forms'
 import { useSubmit } from '../lib/useSubmit'
 import { LeaseTerms } from '../components/LeaseTerms'
+import { LeaseDocuments } from '../components/LeaseDocuments'
 import { Amount, Button, Field, Notice, Panel, StatusBadge } from '../components/app-ui'
 import { ApiError, api } from '../lib/api'
 import { formatCzk, formatDate, formatMonth, parseCzk, todayIso } from '../lib/format'
@@ -175,6 +176,8 @@ export function LeaseDetail() {
       <LeaseTerms orgId={organization!.id} lease={lease} onChanged={done} />
 
       <Payments orgId={organization!.id} balance={balance} onDone={done} />
+
+      <LeaseDocuments base={base} />
 
       {balance.deposits.length > 0 && (
         <Panel>
