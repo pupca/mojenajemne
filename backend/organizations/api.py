@@ -15,6 +15,7 @@ def _me(user) -> dict:
         "id": user.pk,
         "email": user.email,
         "name": user.get_full_name() or user.get_username(),
+        "is_staff": user.is_staff,
         "organizations": [
             {"id": m.organization_id, "name": m.organization.name, "role": m.role}
             for m in memberships
