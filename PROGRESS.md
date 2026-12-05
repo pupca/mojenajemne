@@ -1,6 +1,6 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#25: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, stránka Podpisy, úprava a mazání smlouvy, lidé v organizaci a bankovní avíza Air Bank s frontou párování. Produkční server v AWS běží (PR #26), aplikace na něm je nasazená a čeká na DNS domény.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#25: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, stránka Podpisy, úprava a mazání smlouvy, lidé v organizaci a bankovní avíza Air Bank s frontou párování. Produkční server v AWS (Stockholm) běží s nasazenou aplikací a čeká, až se zveřejní DNS domény.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
@@ -8,7 +8,7 @@
 | Banka | Avíza Air Bank a fronta párování sloučené (PR #25) | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
-| Provoz | Server běží, aplikace nasazená (3.65.242.82), zálohy ověřené | DNS záznamy domény, produkční přístup SES, proměnné repozitáře pro deploy, Google klient, schránka avíz. |
+| Provoz | Server ve Stockholmu běží, aplikace nasazená (56.228.135.92), zálohy ověřené, DNS záznamy zadané u Forpsi | Ověřit HTTPS a DKIM po zveřejnění domény, produkční přístup SES, první nasazení z GitHubu, Google klient, příjem avíz přes SES. |
 
 ## Dokončené kroky
 
@@ -248,6 +248,13 @@
   - Záloha: ruční spuštění `mojenajemne-backup.service` nahrálo dump do S3; obnova do zkušební databáze `restore_check` prošla (41 záznamů v `django_migrations`), databáze pak smazána.
 - **Neověřeno** — Certifikát Let's Encrypt a přístup přes doménu (DNS `mojenajemne.cz` zatím nemá A ani NS záznamy), odeslání e-mailu přes SES, job `production` v GitHub Actions (chybí proměnné repozitáře).
 - **Zbývá** — DNS záznamy z `terraform output dns_records` u správce domény, žádost o produkční přístup SES, proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET`, Google klient s produkčním URI přesměrování, schránka avíz (`BANK_IMAP_*`), první správce v produkci (`createsuperuser` nebo `add_member`).
+
+- **5. prosince 2026 — Přesun produkce do Stockholmu** (větev `produkce-stockholm`). Zadavatel chce produkci v regionu, kde účet nemá jiné služby. Sken EU regionů: Frankfurt měl 3 instance a vlastní VPC jiného projektu, `eu-north-1`, `eu-west-1`, `eu-west-2` a `eu-west-3` byly prázdné (EC2, VPC, Lambda, CloudFormation, DynamoDB, RDS, ECR, SQS, API Gateway, S3, SES identity). Zvolen `eu-north-1`: prázdný, nejlevnější v EU, SES odesílání i příjem (`inbound-smtp.eu-north-1.amazonaws.com`).
+  - Frankfurt zrušen (`terraform destroy`, bez skutečných dat), nový stav Terraformu v `mojenajemne-tfstate-eu-north-1-993298895423`, názvy bucketů obsahují region. `terraform apply` ve Stockholmu: 67 zdrojů, server `i-0c22b1a09c665726d`, IP `56.228.135.92`. Proměnné repozitáře `AWS_INSTANCE_ID` a `OPS_BUCKET` přepsané.
+  - DNS: zvažovaná zóna v Route 53 zrušena, protože doména je od registrace 5. 12. 2026 u Forpsi se zapnutým DNSSEC a přesun jmenných serverů by vyžadoval DNSSEC vypnout. U Forpsi upraven A záznam na `56.228.135.92` (TTL 300) a přidány 3 DKIM CNAME, MX a SPF pro `bounce.`, SPF `-all`, DMARC `p=quarantine` a CAA `0 issue letsencrypt.org`. Zástupný `*.mojenajemne.cz CNAME` od Forpsi zůstal.
+- **Ověření** — cloud-init doběhl (Compose v5.8.1, disk `/srv/data`, oba časovače). Ruční nasazení tagu `0aaa4f4` přes SSM: všech šest služeb běží, kontrola backendu prošla, `mojenajemne-backup.service` doběhla. Zvenku `http://56.228.135.92/` vrací 308, porty 22, 5432, 8000 a 8080 zavřené. Administrace Forpsi ukazuje všech 10 záznamů.
+- **Neověřeno** — Jmenné servery Forpsi záznamy zatím nevydávají a registr `.cz` zatím nemá delegaci domény (registrace z 5. 12. 2026). HTTPS certifikát, ověření DKIM v SES a přístup přes `https://mojenajemne.cz` čekají na zveřejnění. Job `production` v GitHub Actions zatím neběžel.
+- **Zbývá** — Po zveřejnění DNS ověřit `dig A mojenajemne.cz`, HTTPS a stav DKIM v SES (`aws sesv2 get-email-identity --email-identity mojenajemne.cz --region eu-north-1`). Žádost o produkční přístup SES v `eu-north-1`. První nasazení pushem do `deploy`. Příjem avíz přes SES do S3 místo IMAP (samostatný PR). Prázdný bucket stavu ve Frankfurtu `mojenajemne-tfstate-993298895423` lze smazat.
 
 ## Zbývá v etapě 1
 

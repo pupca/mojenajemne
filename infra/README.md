@@ -19,7 +19,7 @@ internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicor
 | Obrazy | ECR `mojenajemne-backend` a `mojenajemne-web` (arm64), tag = commit |
 | Zálohy | Každou noc `pg_dump` a nahrané soubory do S3 `mojenajemne-prod-eu-north-1-993298895423/backups/` (dumpy 35 dní, staré verze souborů 90 dní). Navíc denní snapshot datového disku (7 dní). |
 | E-mail ven | Amazon SES SMTP, doména `mojenajemne.cz` s DKIM |
-| DNS | Route 53 zóna `mojenajemne.cz`, záznamy v Terraformu, delegace u Forpsi |
+| DNS | Forpsi (registrátor, jejich jmenné servery, DNSSEC zapnutý). Záznamy podle `terraform output dns_records` se zadávají ručně v administraci Forpsi. |
 
 ## Založení (jednou)
 
@@ -28,12 +28,12 @@ infra/bootstrap-state.sh
 cd infra/terraform
 terraform init
 terraform apply
-terraform output name_servers
+terraform output dns_records
 ```
 
 Pak:
 
-1. DNS domény spravuje Route 53 (`infra/terraform/dns.tf`: A záznam aplikace, CAA jen pro Let's Encrypt a Amazon, DKIM pro SES, MX a SPF pro `bounce.`, SPF `-all` a DMARC). U registrátora (Forpsi) nastav doméně NSSET se jmennými servery z `name_servers`. Caddy získá certifikát sám, jakmile doména ukazuje na server.
+1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznam aplikace, tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC a CAA jen pro Let's Encrypt. Po výměně serveru (nová Elastic IP) uprav A záznam. Caddy získá certifikát sám, jakmile doména ukazuje na server.
 2. V SES požádej o produkční přístup (Account dashboard → Request production access). Do té doby SES doručuje jen na ověřené adresy.
 3. V GitHubu nastav proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET` z `terraform output`.
 4. Doplň tajné údaje, které Terraform nezná, například:
