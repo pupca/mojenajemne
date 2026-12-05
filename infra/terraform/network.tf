@@ -43,7 +43,7 @@ resource "aws_security_group" "web" {
 
 resource "aws_vpc_security_group_ingress_rule" "http" {
   security_group_id = aws_security_group.web.id
-  description       = "HTTP (Let's Encrypt and redirect to HTTPS)"
+  description       = "HTTP for Lets Encrypt and redirect to HTTPS"
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
   from_port         = 80
@@ -61,7 +61,7 @@ resource "aws_vpc_security_group_ingress_rule" "https" {
 
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.web.id
-  description       = "Updates, ECR, SES, IMAP, Let's Encrypt"
+  description       = "Updates, ECR, SES, IMAP, Lets Encrypt"
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
 }
