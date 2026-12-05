@@ -156,6 +156,12 @@
   - `npm run e2e` → 18 passed. `signing.spec.ts` prochází podpis přes dialog, stáhne podepsané PDF a ve druhém testu nahraje podepsaný dokument, zruší označení a označí ho znovu, obojí s axe. Auditní stránku a dialog jsem prohlédl.
   - Další krok: portál nájemníka (podpis bez odkazu z e-mailu), případně kvalifikované časové razítko k podepsanému PDF.
 
+- **5. prosince 2026 — Tabulka dokumentů a dialog nahrávání** (větev `claude/documents-table`).
+  - Panel Dokumenty v detailu smlouvy (`frontend/src/components/LeaseDocuments.tsx`) ukazuje dokumenty v tabulce se sloupci Dokument, Typ, Podpis, Nahráno a Nájemník. Na užších obrazovkách se Typ, Nahráno a Nájemník schovají a typ se přesune pod název. Každý řádek má menu akcí.
+  - Nahrávání je v dialogu „Nahrát dokumenty“: česká zóna pro výběr nebo přetažení souborů, typ, dodatek a volba „Dokumenty jsou už podepsané“ s datem. Soubory, které se nenahrají, zůstanou v dialogu i s chybou.
+- **Ověření (lokálně)**
+  - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 18 passed (`documents.spec.ts` a `signing.spec.ts` nahrávají přes dialog, axe na dialogu). V prohlížeči jsem prohlédl tabulku a dialog v úzkém okně.
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.

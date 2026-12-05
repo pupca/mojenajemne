@@ -25,15 +25,23 @@ test('správce nahraje dokument ke smlouvě, zveřejní ho, stáhne a smaže', a
 
   await page.getByRole('link', { name: 'Otevřít smlouvu: Byt 1C' }).first().click()
   const panel = page.getByRole('region', { name: 'Dokumenty' })
-  await panel.getByLabel('Typ').selectOption('handover')
-  await panel.locator('#document-upload').setInputFiles([
+  await panel.getByRole('button', { name: 'Nahrát dokumenty' }).click()
+  const upload = page.getByRole('dialog', { name: 'Nahrát dokumenty' })
+  await upload.getByRole('button', { name: 'Nahrát', exact: true }).click()
+  await expect(upload.getByText('Vyberte aspoň jeden soubor.')).toBeVisible()
+  await upload.getByLabel('Typ').selectOption('handover')
+  await upload.getByLabel('Soubory').setInputFiles([
     { name: `${title}.pdf`, mimeType: 'application/pdf', buffer: PDF },
     { name: 'podvrh.pdf', mimeType: 'application/pdf', buffer: Buffer.from('<html></html>') },
   ])
+  await expectAccessible(page)
+  await upload.getByRole('button', { name: 'Nahrát', exact: true }).click()
+  // The failed file stays in the dialog, the good one is already in the table.
+  await expect(upload.getByText('podvrh.pdf: Obsah souboru neodpovídá jeho příponě.')).toBeVisible()
+  await upload.getByRole('button', { name: 'Zrušit' }).click()
   await expect(panel.getByText('Nahráno 1 dokument.')).toBeVisible()
-  await expect(panel.getByText('podvrh.pdf: Obsah souboru neodpovídá jeho příponě.')).toBeVisible()
 
-  const item = panel.getByRole('listitem').filter({ hasText: title })
+  const item = panel.getByRole('row').filter({ hasText: title })
   await expect(item).toContainText('Předávací protokol')
   await item.getByRole('button', { name: `Akce pro ${title}` }).click()
   const href = await page.getByRole('menuitem', { name: 'Stáhnout' }).getAttribute('href')
