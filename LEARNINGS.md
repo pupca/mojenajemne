@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 5. prosince 2026 — Svislý Separator ze shadcn ignoruje třídy ze starších ukázek
+
+- **Příznak** — Čára vedle tlačítka navigace v hlavičce vede přes celou výšku hlavičky až k hornímu okraji a vypadá jako cizí prvek.
+- **Příčina** — Aktuální `components/ui/separator.tsx` nastavuje atribut `data-vertical` a třídu `data-vertical:self-stretch`. Třída `data-[orientation=vertical]:h-4` ze starších ukázek shadcn se proto neuplatní.
+- **Prevence** — U Separatoru ze shadcn používej varianty `data-vertical:` a `data-horizontal:`, pro krátký oddělovač `data-vertical:h-4 data-vertical:self-center`. Po přidání komponenty zkontroluj vygenerované selektory.
+- **Důkaz** — `frontend/src/components/Layout.tsx`, snímky `screens.spec.ts` (hlavička na 1440 a 390 px).
+
 ### 5. prosince 2026 — Text inzerátu obsahuje nezlomitelné mezery
 
 - **Příznak** — E2E kontrola `toHaveValue(/12 900 Kč/)` selže, i když text v poli vypadá stejně.
