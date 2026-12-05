@@ -1,0 +1,92 @@
+# Provoz
+
+Produkce běží na jednom serveru v AWS (Frankfurt, `eu-central-1`, účet `993298895423`, profil `veracity-serverless`). Server je EC2 `t4g.small` s Amazon Linuxem 2023 a celou aplikací v Docker Compose. Zvenku jsou otevřené jen porty 80 a 443. SSH otevřené není, přístup vede přes AWS Session Manager.
+
+```
+internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicorn)
+                                                         ├ worker, beat (Celery) ─ redis
+                                                         └ db (PostgreSQL 16)
+127.0.0.1:8080 ─ Caddy ─ Django admin (jen tunelem přes Session Manager)
+```
+
+| Co | Kde |
+|---|---|
+| Infrastruktura | `infra/terraform/` (stav v S3 `mojenajemne-tfstate-993298895423`) |
+| První start serveru | `infra/terraform/cloud-init.sh`: Docker, swap, datový disk, časovače záloh a aktualizací |
+| Stack na serveru | `infra/server/compose.yaml`, `deploy.sh`, `backup.sh` v `/opt/mojenajemne` |
+| Data | Samostatný šifrovaný disk `/srv/data` (PostgreSQL, nahrané soubory, certifikáty). Přežije výměnu serveru. |
+| Konfigurace a tajné údaje | Parameter Store `/mojenajemne/prod/*`. `deploy.sh` z nich skládá `.env`, které může číst jen root. |
+| Obrazy | ECR `mojenajemne-backend` a `mojenajemne-web` (arm64), tag = commit |
+| Zálohy | Každou noc `pg_dump` a nahrané soubory do S3 `mojenajemne-prod-993298895423/backups/` (dumpy 35 dní, staré verze souborů 90 dní). Navíc denní snapshot datového disku (7 dní). |
+| E-mail ven | Amazon SES SMTP, doména `mojenajemne.cz` s DKIM |
+
+## Založení (jednou)
+
+```sh
+infra/bootstrap-state.sh
+cd infra/terraform
+terraform init
+terraform apply
+terraform output dns_records
+```
+
+Pak:
+
+1. U správce DNS domény založ záznamy z `dns_records`: A záznam pro aplikaci, tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, DMARC. Caddy získá certifikát sám, jakmile A záznam ukazuje na server.
+2. V SES požádej o produkční přístup (Account dashboard → Request production access). Do té doby SES doručuje jen na ověřené adresy.
+3. V GitHubu nastav proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET` z `terraform output`.
+4. Doplň tajné údaje, které Terraform nezná, například:
+
+   ```sh
+   aws ssm put-parameter --profile veracity-serverless --region eu-central-1 \
+     --type SecureString --name /mojenajemne/prod/GOOGLE_CLIENT_SECRET --value '…'
+   ```
+
+   - Google: `GOOGLE_CLIENT_ID` (String) a `GOOGLE_CLIENT_SECRET`. V Google Cloud přidej URI přesměrování `https://<doména>/accounts/google/login/callback/`.
+   - Schránka avíz: `BANK_IMAP_HOST`, `BANK_IMAP_USER`, `BANK_IMAP_PASSWORD` (catch-all pro `INBOUND_EMAIL_DOMAIN`).
+
+   Změna parametru se projeví při dalším nasazení.
+
+## Nasazení
+
+```sh
+git push origin main:deploy
+```
+
+Workflow `Deploy` spustí backend, frontend, e2e a docker kontroly. Když projdou, job `production` sestaví obrazy, nahraje je do ECR a `infra/server/` do S3. Pak přes Session Manager spustí `deploy.sh <commit>`: ten načte parametry, stáhne obrazy, provede `migrate` a `collectstatic`, spustí stack a ověří, že backend odpovídá. Návrat ke starší verzi: na serveru `bash /opt/mojenajemne/deploy.sh <starší commit>`. Migrace se tím nevrací.
+
+## Přístup na server
+
+Potřebuješ AWS CLI a [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html).
+
+```sh
+ID=$(terraform -chdir=infra/terraform output -raw instance_id)
+aws ssm start-session --profile veracity-serverless --region eu-central-1 --target "$ID"
+sudo -i; cd /opt/mojenajemne; docker compose ps; docker compose logs -f backend
+```
+
+Django admin (http://localhost:8080/admin/):
+
+```sh
+aws ssm start-session --profile veracity-serverless --region eu-central-1 --target "$ID" \
+  --document-name AWS-StartPortForwardingSession --parameters portNumber=8080,localPortNumber=8080
+# Správce: na serveru docker compose exec backend python manage.py createsuperuser
+```
+
+## Obnova ze zálohy
+
+```sh
+cd /opt/mojenajemne
+aws s3 ls s3://$(sed -n 's/^BACKUP_BUCKET=//p' .env)/backups/db/
+aws s3 cp s3://…/backups/db/<čas>.dump /tmp/restore.dump
+docker compose stop backend worker beat
+docker compose exec -T db pg_restore -U mojenajemne -d mojenajemne --clean --if-exists < /tmp/restore.dump
+aws s3 sync s3://…/backups/media/ /srv/data/media/ && chown -R 10001:10001 /srv/data/media
+docker compose up -d
+```
+
+Při ztrátě celého disku vytvoř svazek ze snapshotu a nahraď jím `aws_ebs_volume.data` (`terraform import`), nebo založ prázdný disk a obnov data z S3 podle postupu výše.
+
+## Výměna serveru
+
+Změna `cloud-init.sh` nebo `terraform apply -replace=aws_instance.app` založí nový server. Datový disk a Elastic IP zůstanou. Pak spusť nasazení (`workflow_dispatch` nebo push do `deploy`), protože nový server aplikaci zatím nemá.

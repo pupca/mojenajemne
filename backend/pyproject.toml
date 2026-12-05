@@ -12,6 +12,7 @@ dependencies = [
     "dkimpy>=1.1",
     "dnspython>=2.7",
     "fpdf2>=2.9.0",
+    "gunicorn>=23",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.2",
     "pypdf>=7.2.0",

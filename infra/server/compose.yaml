@@ -1,0 +1,72 @@
+# Production stack on the single server. deploy.sh writes .env (secrets from Parameter Store,
+# REGISTRY and IMAGE_TAG) next to this file and runs `docker compose up -d`.
+# Only Caddy is published: 80/443 publicly, 8080 (admin) on 127.0.0.1 for a Session Manager tunnel.
+x-backend: &backend
+  image: ${REGISTRY}/mojenajemne-backend:${IMAGE_TAG}
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://mojenajemne:${POSTGRES_PASSWORD}@db:5432/mojenajemne
+    CELERY_BROKER_URL: redis://redis:6379/0
+    MEDIA_ROOT: /data/media
+    STATIC_ROOT: /data/static
+    DJANGO_BEHIND_PROXY: "1"
+  volumes:
+    - /srv/data/media:/data/media
+    - /srv/data/static:/data/static
+  user: "10001:10001"
+  restart: unless-stopped
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_started }
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mojenajemne
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: mojenajemne
+    volumes: ["/srv/data/postgres:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mojenajemne"]
+      interval: 5s
+      retries: 30
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no
+    restart: unless-stopped
+    logging: *logging
+
+  backend:
+    <<: *backend
+    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 60 --access-logfile -
+
+  worker:
+    <<: *backend
+    command: celery -A config worker -l info --concurrency 2
+
+  beat:
+    <<: *backend
+    command: celery -A config beat -l info -s /tmp/celerybeat-schedule
+
+  web:
+    image: ${REGISTRY}/mojenajemne-web:${IMAGE_TAG}
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - /srv/data/caddy:/data
+      - /srv/data/static:/srv/static:ro
+    restart: unless-stopped
+    depends_on: [backend]
+    logging: *logging

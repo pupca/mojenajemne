@@ -165,6 +165,20 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Banku poznáváme podle platného DKIM podpisu její domény (`banking/mail.verified_domains` zkouší všechny podpisy), From jen vybírá parser pro neověřené avízo ke kontrole. Text se před odstraněním diakritiky normalizuje na NFC a jméno se bere ze stejné pozice v původním textu. Testy podepisují syntetická avíza vlastním klíčem a podvržené i upravené avízo musí skončit ke kontrole.
 - **Důkaz** — `backend/tests/test_banking.py` (`test_doubtful_notices_wait_for_the_manager`), lokální ověření skutečného avíza Air Bank 5. 12. 2026.
 
+### 5. 12. 2026 — Caddy: `respond` se neuplatní před `handle`
+
+- **Příznak** — Ve `frontend/Caddyfile` mělo `respond @admin 404` skrýt `/admin/`, ale adresa vracela 200 (index.html aplikace).
+- **Příčina** — Caddy řadí direktivy podle pevného pořadí, ne podle zápisu: `handle` je před `respond`, takže `/admin/` zachytil obecný `handle` se SPA.
+- **Prevence** — Výjimky z cest piš jako samostatný `handle @matcher { respond … }`, který Caddy vyhodnotí jako první shodu. Po změně Caddyfile ověř lokálně stavem `/admin/` a `/static/…` na veřejném portu (má být 404).
+- **Důkaz** — Lokální běh `infra/server/compose.yaml`: před opravou `/admin/` 200 s HTML aplikace, po opravě 404; admin přes `127.0.0.1:8080` 200.
+
+### 5. 12. 2026 — Celery v kontejneru hlásí běh pod rootem
+
+- **Příznak** — Worker spuštěný jako uživatel 10001 vypisuje `SecurityWarning: You're running the worker with superuser privileges`.
+- **Příčina** — `useradd --system` nezaložil skupinu 10001. Celery nenajde skupinu v `/etc/group` a předpokládá root.
+- **Prevence** — `backend/Dockerfile` zakládá skupinu `app` (`groupadd --gid 10001`) a uživatele v ní.
+- **Důkaz** — `docker compose exec worker id` ukazoval `gid=10001` bez jména; po opravě log workeru varování neobsahuje.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

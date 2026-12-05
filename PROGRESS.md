@@ -1,13 +1,14 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#22: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, rychlejší e2e testy a stránka Podpisy. Do `main` je sloučená i úprava a mazání smlouvy (PR #23). Do `main` jsou sloučení i lidé v organizaci (PR #24). Bankovní avíza a fronta párování jsou v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#25: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, stránka Podpisy, úprava a mazání smlouvy, lidé v organizaci a bankovní avíza Air Bank s frontou párování. Produkční provoz (jeden server v AWS) je připravený v samostatném PR a čeká na `terraform apply`.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Sloučeno, lidé v organizaci v PR | Korekce u dodatků se zpětnou účinností, nájemníci smlouvy v dialogu úpravy. |
-| Banka | Avíza Air Bank a fronta párování v PR | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
+| Evidence nájmu | Sloučeno | Korekce u dodatků se zpětnou účinností, nájemníci smlouvy v dialogu úpravy. |
+| Banka | Avíza Air Bank a fronta párování sloučené (PR #25) | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
+| Provoz | Infrastruktura a nasazení připravené, nic zatím nevytvořeno | `terraform apply`, DNS záznamy, produkční přístup SES, první nasazení. |
 
 ## Dokončené kroky
 
@@ -223,7 +224,7 @@
   - `manage.py add_member` zůstává pro prvního vlastníka nové organizace.
 - **Ověření** — `pytest` → 98 passed (nový `tests/test_members.py`: pozvání, existující účet, role, odebrání, správce bez práv, jiná organizace), `npx playwright test` → 30 passed (nový `e2e/members.spec.ts`: pozvání, role, opětovné odeslání, odebrání, přepnutí organizace na desktopu i mobilu, přístupnost dialogu a stránky). Stránka a dialog prohlédnuty na desktopu i mobilu.
 
-- **5. prosince 2026 — Bankovní avíza Air Bank a fronta párování** (větev `banka-avize`).
+- **5. prosince 2026 — Bankovní avíza Air Bank a fronta párování** (PR #25, sloučeno).
   - Aplikace `backend/banking`: `BankTransaction` (zdroj, směr, částka v haléřích, účty, VS, kód transakce, ověření, stav, návrh smlouvy, důvod, vazba na `Payment`). Deduplikace omezením na Message-ID (nebo hash) a na kód transakce banky v organizaci.
   - Každá organizace má náhodnou adresu `Organization.inbound_token` @ `INBOUND_EMAIL_DOMAIN` (ne ID, aby nešla uhodnout); vlastník ji může vyměnit. Avízo se přiřadí organizaci podle adresy příjemce.
   - `banking/mail.py`: banka se pozná podle platného DKIM podpisu její domény (`dkimpy`, kontroluje všechny podpisy), ne podle hlavičky From. `banking/airbank.py`: parser šablony „Zvýšení/Snížení zůstatku“ (ověřeno na skutečném avízu 5. 12. 2026, v testech jen syntetická data), částky v haléřích bez floatů.
@@ -232,6 +233,16 @@
   - Frontend: stránka `/platby` (`pages/Bank.tsx`) místo návrhu `/navrhy/parovani` (přesměrováno, návrh smazán): adresa pro avíza s návodem pro Air Bank, fronta Ke kontrole (zapsat k navržené nebo vybrané smlouvě, nesouvisí s nájmem), Vyřízené s odkazem na smlouvu a vrácením ke kontrole.
 - **Ověření** — `pytest` → 116 passed (nový `tests/test_banking.py` s avízy podepsanými testovacím klíčem: parser, normalizace účtů, směrování, duplicity, podvržené a upravené avízo, rozhodování, API, izolace organizací, IMAP přes falešného klienta). Skutečné avízo Air Bank z `~/Downloads` prošlo parserem i DKIM ověřením lokálně, do repozitáře nešlo. `npx playwright test` → 32 passed (nový `e2e/bank.spec.ts`: nahrání avíza, duplicita, nesouvisí a zpět, zápis ke smlouvě; `screens.spec.ts` místo návrhu kontroluje skutečnou stránku), lint a build OK.
 - **Zbývá** — Produkční catch-all schránka a doména (rozhodne zadavatel), parser Raiffeisenbank (potřeba vzorků), import CSV výpisu, položka Přehledu „platby ke kontrole“, automatické zapisování jednoznačných plateb po ověřovacím cyklu, lokální IMAP server pro vývoj (GreenMail neumí catch-all).
+
+- **5. prosince 2026 — Produkční provoz** (větev `produkce`). Jeden server v AWS (`eu-central-1`, účet `993298895423`, profil `veracity-serverless`), popis v [infra/README.md](infra/README.md).
+  - *Terraform* (`infra/terraform/`): vlastní VPC, EC2 `t4g.small` (AL2023 arm64, IMDSv2, šifrované disky), samostatný datový disk s `prevent_destroy` a denními snapshoty (DLM, 7 dní), Elastic IP. Security group otevírá jen 80 a 443, SSH není. Dále ECR (neměnné tagy, 15 obrazů), soukromý S3 bucket na releasy a zálohy (verzování, jen TLS, expirace), SES identita s DKIM a MAIL FROM, SMTP uživatel omezený na odesílatele z domény, Parameter Store `/mojenajemne/prod/*` s náhodným `DJANGO_SECRET_KEY` a heslem databáze, GitHub OIDC role jen pro prostředí `production`. Stav Terraformu je v S3 bucketu z `infra/bootstrap-state.sh`.
+  - *Server* (`infra/terraform/cloud-init.sh`, `infra/server/`): Docker a Compose (ověřený sha256), swap 2 GB, datový disk `/srv/data`, noční záloha (`pg_dump` a soubory do S3) a týdenní bezpečnostní aktualizace. `deploy.sh` složí `.env` z Parameter Store, stáhne obrazy, spustí `migrate` a `collectstatic`, zapne stack a ověří odpověď backendu.
+  - *Obrazy*: `backend/Dockerfile` (gunicorn, bez dev závislostí přes `UV_SYNC_ARGS=--no-dev`, uživatel `app` 10001) a `frontend/Dockerfile` (build SPA a Caddy). `frontend/Caddyfile`: HTTPS, bezpečnostní hlavičky, `/api` a `/accounts` na backend, `/admin` a `/static` zvenku 404, admin jen na `127.0.0.1:8080`.
+  - *Django*: `DJANGO_BEHIND_PROXY` (`SECURE_PROXY_SSL_HEADER`), SMTP přihlášení a TLS pro SES (`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`), `STATIC_ROOT` z prostředí. Závislost `gunicorn`.
+  - *Deploy workflow*: job `production` na `ubuntu-24.04-arm` sestaví a nahraje obrazy, nahraje `infra/server/` do S3 a přes Session Manager spustí `deploy.sh`.
+- **Ověření** — `terraform validate` OK; `terraform plan` proti účtu (bez S3 backendu, v dočasné kopii): 57 to add, 0 to change, 0 to destroy. Lokální běh produkčního `infra/server/compose.yaml` s obrazy z obou Dockerfile (APP_DOMAIN=localhost, interní certifikát Caddy): migrace a collectstatic prošly, všech šest služeb běží, `/` a `/prehled` 200, `/admin/` a `/static/…` zvenku 404, admin a statika přes lokální port 200, HTTP → 308, hlavičky HSTS, nosniff a DENY, `/assets/*` s immutable cache. Přihlášení `spravce@pilot.test` přes HTTPS 200 se Secure cookie, `/api/auth/me/` vrací organizaci Pilot, přihlášení s cizím Refererem 403. Worker zapisuje do `/data/media`, `pg_dump` vytvoří dump s 32 tabulkami. `uv run pytest` 116 passed, ruff čistý.
+- **Neověřeno** — Skutečné `terraform apply`, cloud-init na serveru, certifikát Let's Encrypt, odeslání přes SES, job `production` v GitHub Actions a obnova ze zálohy na serveru. Ověří se při založení.
+- **Zbývá** — Rozhodnutí zadavatele: DNS domény `mojenajemne.cz` (kde se spravuje) a souhlas s `terraform apply`. Pak DNS záznamy, žádost o produkční přístup SES, proměnné repozitáře, Google klient pro produkční doménu, schránka avíz a první nasazení se zkouškou obnovy.
 
 ## Zbývá v etapě 1
 
