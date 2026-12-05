@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useBreadcrumbs } from '../components/Layout'
+import { PageSkeleton } from '../components/skeletons'
 import { useSubmit } from '../lib/useSubmit'
 import { Amount, Button, Field, Notice, PageHeader, Panel, SelectField } from '../components/app-ui'
 import { api } from '../lib/api'
@@ -122,7 +123,7 @@ export function TenantNew() {
   }
 
   if (loadError) return <Notice tone="danger">{loadError}</Notice>
-  if (!properties) return <p className="text-muted-foreground">Načítám…</p>
+  if (!properties) return <PageSkeleton panels={1} />
 
   const firstFree =
     properties.find((p) => String(p.id) === presetProperty) ??

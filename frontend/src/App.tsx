@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useMatch } from 'react-router'
 import { Layout } from './components/Layout'
+import { LoginSkeleton } from './components/skeletons'
 import { LeaseDetail } from './pages/LeaseDetail'
 import { Properties } from './pages/Properties'
 import { PropertyDetail } from './pages/PropertyDetail'
@@ -8,20 +9,25 @@ import { TenantNew } from './pages/TenantNew'
 import { Tenants } from './pages/Tenants'
 import { Login } from './pages/Login'
 import { Overview } from './pages/Overview'
-import { SignDocument } from './pages/SignDocument'
+import { ForgotPassword, SetPassword } from './pages/SetPassword'
+import { PortalApp } from './pages/portal/PortalApp'
 import { MatchingDraft } from './pages/drafts/MatchingDraft'
-import { TenantPortalDraft } from './pages/drafts/TenantPortalDraft'
 import { useSession } from './session'
 
 export default function App() {
   const { me, loading } = useSession()
-  // The signing page is public: the personal link works without logging in.
-  const signing = useMatch('/podpis/:token')
-  if (signing) return <SignDocument token={signing.params.token ?? ''} />
-  if (loading) return <p className="p-8 text-muted-foreground">Načítám…</p>
+  // Public pages: setting a password from an invitation or reset e-mail.
+  const password = useMatch('/heslo/:uid/:token')
+  const forgot = useMatch('/zapomenute-heslo')
+  if (password) return <SetPassword uid={password.params.uid ?? ''} token={password.params.token ?? ''} />
+  if (forgot) return <ForgotPassword />
+  if (loading) return <LoginSkeleton />
   if (!me) return <Login />
-  if (!me.organizations.length)
+  // Tenants (contact persons of leases) use the portal; managers the app.
+  if (!me.organizations.length) {
+    if (me.portal) return <PortalApp />
     return <p className="p-8">Nejste členem žádné organizace. Požádejte správce o pozvánku.</p>
+  }
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -39,7 +45,6 @@ export default function App() {
         <Route path="/navrhy/parovani" element={<MatchingDraft />} />
         <Route path="*" element={<Navigate to="/prehled" replace />} />
       </Route>
-      <Route path="/navrhy/portal" element={<TenantPortalDraft />} />
     </Routes>
   )
 }

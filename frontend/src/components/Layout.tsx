@@ -9,7 +9,6 @@ import {
   LogOut,
   Receipt,
   Users,
-  Smartphone,
   Wrench,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -36,7 +35,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -84,7 +82,6 @@ const MAIN_NAV: NavItem[] = [
 const LATER_NAV = [
   { label: 'Vyúčtování', icon: Receipt },
 ]
-const DRAFT_NAV: NavItem[] = [{ to: '/navrhy/portal', label: 'Portál nájemníka', icon: Smartphone, draft: true }]
 
 function NavMenu({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
@@ -171,12 +168,6 @@ function AppSidebar() {
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Pohled nájemníka</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <NavMenu items={DRAFT_NAV} />
           </SidebarGroupContent>
         </SidebarGroup>
         {/* Django admin is a staff tool (technical data fixes), not part of the product. */}

@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowDownLeft, Building2, CalendarClock, ChevronLeft, Ch
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { Skeleton } from '@/components/ui/skeleton'
+import { OverviewSkeleton } from '../components/skeletons'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Amount, Notice, PageHeader, ToneBadge, TONE } from '../components/app-ui'
 import { TenantLinks } from '../components/domain'
@@ -177,7 +177,7 @@ export function Overview() {
         actions={<MonthSwitcher offset={offset} setOffset={setOffset} label={label} />}
       />
       {error && <Notice tone="danger">{error}</Notice>}
-      {!data && !error && <Skeleton className="h-40 w-full" />}
+      {!data && !error && <OverviewSkeleton />}
       {data && (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

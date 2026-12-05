@@ -137,17 +137,19 @@ export function DocumentDialog({
               <Row label="Nájemník v portálu">{doc.published ? 'Vidí dokument' : 'Nevidí'}</Row>
             </dl>
             <div className="flex flex-wrap gap-2">
-              <Button asChild variant="secondary">
-                <a href={doc.url}>
-                  <Download aria-hidden="true" />
-                  Stáhnout originál
-                </a>
-              </Button>
-              {signature?.signed_file_url && (
+              {/* Once signed in the app, only the signed PDF can be downloaded. */}
+              {signature?.signed ? (
                 <Button asChild>
-                  <a href={signature.signed_file_url}>
+                  <a href={doc.url}>
                     <FileCheck aria-hidden="true" />
                     Stáhnout podepsané PDF
+                  </a>
+                </Button>
+              ) : (
+                <Button asChild variant="secondary">
+                  <a href={doc.url}>
+                    <Download aria-hidden="true" />
+                    Stáhnout
                   </a>
                 </Button>
               )}
@@ -193,12 +195,13 @@ export function DocumentDialog({
                 <div className="space-y-3 rounded-lg p-4 ring-1 ring-border">
                   <p>
                     {contact?.email
-                      ? `Kontaktní osoba ${contact.name} dostane na ${contact.email} osobní odkaz. Podpis potvrdí kódem z e-mailu.`
+                      ? `Kontaktní osoba ${contact.name} podepíše dokument v portálu nájemníka. Upozornění dostane na ${contact.email}${contact.portal_status === 'none' ? ' i s pozvánkou do portálu' : ''}.`
                       : 'Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.'}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Od odeslání je dokument zamčený: nejde smazat, aby všichni podepsali stejný soubor. Po posledním
-                    podpisu vznikne podepsané PDF se záznamem o podpisu a přijde všem e-mailem.
+                    podpisu vznikne podepsané PDF se stránkou podpisů a záznamem o podpisu, přijde všem e-mailem a
+                    původní verze už nepůjde stáhnout.
                   </p>
                   <div className="flex min-h-11 items-center gap-2">
                     <Checkbox id="landlord-signs" checked={landlord} onCheckedChange={(v) => setLandlord(v === true)} />
@@ -260,10 +263,10 @@ export function DocumentDialog({
                       <Button
                         variant="secondary"
                         disabled={busy}
-                        onClick={() => void act('signature/resend/', 'Nový odkaz k podpisu je odeslaný.')}
+                        onClick={() => void act('signature/remind/', 'Upozornění je odeslané znovu.')}
                       >
                         <Send aria-hidden="true" />
-                        Poslat odkaz znovu
+                        Připomenout nájemníkovi
                       </Button>
                     )}
                     <Button
@@ -282,7 +285,7 @@ export function DocumentDialog({
                 <>
                   <p className="text-muted-foreground">
                     Podepsáno {signature.completed_at && formatDateTime(signature.completed_at)}. Podepsané PDF obsahuje
-                    původní stránky a záznam o podpisu.
+                    původní stránky, stránku podpisů a záznam o podpisu.
                   </p>
                   <Signers signature={signature} />
                   <dl className="space-y-1 text-sm">

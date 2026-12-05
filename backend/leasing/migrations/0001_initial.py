@@ -206,4 +206,14 @@ class Migration(migrations.Migration):
             name='contact',
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='contact_for', to='leasing.tenant', verbose_name='kontaktní osoba'),
         ),
+        migrations.AddField(
+            model_name='tenant',
+            name='portal_invited_at',
+            field=models.DateTimeField(blank=True, null=True, verbose_name='pozvánka do portálu'),
+        ),
+        migrations.AddField(
+            model_name='tenant',
+            name='user',
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='tenant_profiles', to=settings.AUTH_USER_MODEL, verbose_name='účet v portálu'),
+        ),
     ]

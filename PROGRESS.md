@@ -6,7 +6,7 @@
 |---|---|---|
 | Evidence nájmu | Sloučeno PR #1–#9, Google přihlášení v revizi | Obrazovka pozvánek místo `add_member`, korekce u dodatků se zpětnou účinností. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
-| Portál | Plánováno, návrh na `/navrhy/portal` | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
+| Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
 
 ## Dokončené kroky
@@ -161,6 +161,20 @@
   - Nahrávání je v dialogu „Nahrát dokumenty“: česká zóna pro výběr nebo přetažení souborů, typ, dodatek a volba „Dokumenty jsou už podepsané“ s datem. Soubory, které se nenahrají, zůstanou v dialogu i s chybou.
 - **Ověření (lokálně)**
   - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 18 passed (`documents.spec.ts` a `signing.spec.ts` nahrávají přes dialog, axe na dialogu). V prohlížeči jsem prohlédl tabulku a dialog v úzkém okně.
+
+- **5. prosince 2026 — Portál nájemníka a podpis v portálu** (stejná větev `claude/documents-table`, PR #18, na přání zadavatele v jednom PR).
+  - *Přístup*: `Tenant.user` a `portal_invited_at` (`backend/leasing/models.py`). Nová aplikace `backend/portal`: `invites.py` (pozvánka, odkaz na nastavení hesla přes `default_token_generator`, stav none/invited/active, znovupoužití účtu se stejným e-mailem) a API `/api/portal/leases/…` (detail se saldem, QR, měsíční platbou, historií a platbami; dokumenty zveřejněné nebo k podpisu; soubor, `sign/`, `decline/`). Rozsah je vždy `Lease.objects.filter(contact__user=user)`, jinak 404. Správce zve přes `POST tenants/{id}/portal-invite/`.
+  - *Heslo*: `/api/auth/password/check|set|reset/` (`backend/organizations/api.py`), platnost odkazu 7 dní (`PASSWORD_RESET_TIMEOUT`). Frontend `/heslo/:uid/:token` a `/zapomenute-heslo` (`frontend/src/pages/SetPassword.tsx`), odkaz „Zapomněli jste heslo?“ na přihlášení.
+  - *Podpis*: jednorázový odkaz a kód z e-mailu jsou zrušené (pole tokenu a kódu, veřejné `/api/sign/*` i stránka `SignDocument.tsx`). Nájemník podepisuje přihlášený v portálu, ověření je „přihlášení do portálu nájemníka (e-mail)“. `signature/resend/` nahradilo `signature/remind/`. Po dokončení vrací `documents/{id}/file/` i portálový soubor jen podepsané PDF, akce `signed-file` zmizela.
+  - *Podepsané PDF* (`backend/signing/pdf.py`): za originálem je stránka „Podpisy“ (role, jméno písmem podpisu DejaVu Serif Italic, čára, datum a razítko „Podepsáno elektronicky“) a pak záznam o podpisu.
+  - *Frontend*: `frontend/src/pages/portal/` (PortalApp, PortalLease: zbývá uhradit, QR, měsíční platba, záložky Dokumenty a Předpisy a platby, dialog podpisu s náhledem PDF). Uživatel bez organizace a s portálem dostane jen portál. V detailu smlouvy je u kontaktní osoby stav portálu a tlačítko „Pozvat do portálu“. Návrh portálu a skupina „Pohled nájemníka“ v menu zmizely.
+  - *Skeletony místo „Načítám“*: `frontend/src/components/skeletons.tsx` pro přihlášení, Přehled, detail smlouvy, nového nájemníka, portál a náhled dodatku.
+  - *Demo*: Jana Nováková (Byt 2B) má přístup `jana.novakova@example.test` / `demo-heslo-2026`.
+- **Ověření (lokálně)**
+  - `uv run pytest` → 83 passed (`tests/test_signing.py` 7 testů: celý tok v portálu se 3stránkovým PDF a stažením jen podepsané verze, podepisuje jen kontaktní osoba, změněný soubor, odmítnutí, připomenutí, zrušení; `tests/test_portal.py` 6 testů: pozvánka a heslo, pravidla pozvánky, znovupoužití účtu, jen vlastní smlouva a ztráta přístupu, zveřejněné dokumenty, obnova hesla). Ruff čistý, `makemigrations --check` → No changes.
+  - `npx tsc -b && npm run lint` → 0 chyb. Po `flush && seed_demo` `npx playwright test` → 20 passed: nájemnice nastaví heslo z pozvánky v e-mailu, podepíše v portálu, správce podepíše v aplikaci, oba stáhnou stejné podepsané PDF; Jana vidí platby a předpisy a `/prehled` ji vrátí do portálu; axe bez porušení.
+  - Stránku Podpisy a záznam o podpisu jsem prohlédl ve vygenerovaném PDF, portál na 1280 px i na iPhone 13.
+  - Zbývá: přístup nájemníka po skončení smlouvy (12 měsíců), vyúčtování v portálu, kvalifikované časové razítko.
 
 ## Zbývá v etapě 1
 

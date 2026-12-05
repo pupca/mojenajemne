@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { Separator } from '@/components/ui/separator'
 import { Logo } from '../components/Layout'
 import { Button, Field, Notice } from '../components/app-ui'
@@ -91,6 +92,9 @@ export function Login() {
             {busy ? 'Přihlašuji…' : 'Přihlásit se'}
           </Button>
         </form>
+        <Link to="/zapomenute-heslo" className="inline-flex min-h-6 items-center text-sm text-primary underline">
+          Zapomněli jste heslo?
+        </Link>
       </div>
     </main>
   )

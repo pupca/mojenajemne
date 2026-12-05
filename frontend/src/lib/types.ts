@@ -1,5 +1,15 @@
 export type Organization = { id: number; name: string; role: string }
-export type Me = { id: number; email: string; name: string; is_staff: boolean; organizations: Organization[] }
+export type Me = {
+  id: number
+  email: string
+  name: string
+  is_staff: boolean
+  /** The user is the contact person of a lease and uses the tenant portal. */
+  portal: boolean
+  organizations: Organization[]
+}
+
+export type PortalStatus = 'none' | 'invited' | 'active'
 
 export type ChargeRuleKind = 'rent' | 'advance' | 'extra_rent'
 
@@ -73,6 +83,8 @@ export type Tenant = {
   leases: LeaseSummary[]
   outstanding: number
   overdue: number
+  portal_status: PortalStatus
+  portal_invited_at: string | null
 }
 
 export type AmendmentChange = {
@@ -121,7 +133,13 @@ export type Lease = {
   tenant_names: string
   tenant_list: TenantRef[]
   contact: number | null
-  contact_detail: { id: number; name: string; email: string } | null
+  contact_detail: {
+    id: number
+    name: string
+    email: string
+    portal_status: PortalStatus
+    portal_invited_at: string | null
+  } | null
   start_date: string
   end_date: string | null
   status: LeaseStatus
@@ -253,6 +271,7 @@ export type SignatureSigner = {
   name: string
   email: string
   status: 'pending' | 'signed' | 'declined'
+  notified_at: string | null
   signed_at: string | null
   declined_at: string | null
   decline_reason: string
@@ -273,27 +292,58 @@ export type Signature = {
   note: string
   document_sha256: string
   signed_sha256: string
-  signed_file_url: string | null
+  /** The signed PDF exists; the document's url then serves only it. */
+  signed: boolean
   signers: SignatureSigner[]
 }
 
-export type PublicSignature = {
-  document_title: string
-  document_kind: string
-  organization: string
-  property: string
+export type PortalLeaseSummary = {
+  id: number
+  property_name: string
   address: string
-  signer_name: string
-  email: string
-  signer_status: SignatureSigner['status']
-  status: Signature['status']
-  document_sha256: string
-  code_sent: boolean
-  signed_file: boolean
-  signers: {
-    name: string
-    role: SignatureSigner['role']
-    status: SignatureSigner['status']
-    signed_at: string | null
-  }[]
+  organization: string
+  start_date: string
+  end_date: string | null
+  status: LeaseStatus
+  status_label: string
+}
+
+export type PortalLease = PortalLeaseSummary & {
+  tenant_name: string
+  due_day: number
+  bank_account: string
+  variable_symbol: string
+  monthly: { label: string; kind: string; amount: number }[]
+  outstanding: number
+  overdue: number
+  credit: number
+  next_due: { date: string; amount: number } | null
+  history: HistoryRow[]
+  qr_payment: string | null
+  payments: { id: number; received_on: string; amount: number }[]
+  documents_to_sign: number
+}
+
+export type PortalDocument = {
+  id: number
+  title: string
+  kind_label: string
+  created_at: string
+  size: number
+  content_type: string
+  url: string
+  signature: {
+    method: Signature['method']
+    status: Signature['status']
+    status_label: string
+    completed_at: string | null
+    signed_on: string | null
+    my_status: SignatureSigner['status'] | null
+    signers: {
+      name: string
+      role: SignatureSigner['role']
+      status: SignatureSigner['status']
+      signed_at: string | null
+    }[]
+  } | null
 }

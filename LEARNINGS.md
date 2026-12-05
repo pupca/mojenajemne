@@ -109,6 +109,20 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Backendové testy generují PDF přes fpdf2 (`synthetic_pdf()` v `tests/test_signing.py`), e2e skládá malé platné PDF s tabulkou xref (`syntheticPdf()` v `e2e/signing.spec.ts`). Žádost o podpis nečitelné PDF odmítne s 400.
 - **Důkaz** — `test_unreadable_pdf_cannot_be_requested`, `npm run e2e` → 18 passed.
 
+### 5. prosince 2026 — Úprava počáteční migrace, když na ni navazují jiné aplikace
+
+- **Příznak** — Po smazání `leasing/0001_initial.py` kvůli přegenerování hlásí `makemigrations` `NodeNotFoundError`, protože na ni odkazují migrace `ledger` a `signing`.
+- **Příčina** — Závislosti ostatních aplikací se načtou dřív, než vznikne nová migrace.
+- **Prevence** — Do produkce skládáme změny do 0001: obnovit 0001 z gitu, vygenerovat 0002, její operace přesunout na konec 0001 a 0002 smazat. Pak `dropdb/createdb`, `migrate`, `seed_demo` a `makemigrations --check`.
+- **Důkaz** — `makemigrations --check` → No changes po přidání `Tenant.user` (PR #18).
+
+### 5. prosince 2026 — Prettier na existujícím souboru přeformátuje celý soubor
+
+- **Příznak** — Po `prettier --write` na `LeaseTerms.tsx` byl diff přes celý soubor místo pár řádků.
+- **Příčina** — Starší soubory nejsou psané ve stylu prettieru a projekt ho nespouští v CI.
+- **Prevence** — Prettier spouštět jen na nových souborech; u existujících upravovat ručně a kontrolovat `npm run lint`.
+- **Důkaz** — `git diff --stat` u `LeaseTerms.tsx` v PR #18 obsahuje jen změny portálu.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

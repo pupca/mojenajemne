@@ -6,7 +6,6 @@ from leasing import api as leasing_api
 from ledger import api as ledger_api
 from organizations import api as org_api
 from organizations.auth_adapters import google_urlpatterns
-from signing import api as signing_api
 
 org = SimpleRouter()
 org.register("properties", leasing_api.PropertyViewSet, basename="property")
@@ -34,15 +33,13 @@ urlpatterns = [
     # Only the Google redirect and callback; allauth's own pages (signup, password) stay off.
     path("accounts/", include(google_urlpatterns)),
     path("api/auth/csrf/", org_api.csrf),
-    # Public signing pages: the personal link token is the credential.
-    path("api/sign/<str:token>/", signing_api.detail),
-    path("api/sign/<str:token>/file/", signing_api.document_file),
-    path("api/sign/<str:token>/code/", signing_api.send_code),
-    path("api/sign/<str:token>/sign/", signing_api.sign),
-    path("api/sign/<str:token>/decline/", signing_api.decline),
     path("api/auth/login/", org_api.login_view),
     path("api/auth/logout/", org_api.logout_view),
     path("api/auth/me/", org_api.me),
+    path("api/auth/password/check/", org_api.password_check),
+    path("api/auth/password/set/", org_api.password_set),
+    path("api/auth/password/reset/", org_api.password_reset),
+    path("api/portal/", include("portal.urls")),
     path("api/orgs/<int:org_id>/", include(org.urls)),
     path("api/orgs/<int:org_id>/leases/<int:lease_id>/", include(lease.urls)),
     path("api/orgs/<int:org_id>/properties/<int:property_id>/", include(prop.urls)),
