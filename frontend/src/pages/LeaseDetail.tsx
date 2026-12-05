@@ -177,7 +177,7 @@ export function LeaseDetail() {
 
       <Payments orgId={organization!.id} balance={balance} onDone={done} />
 
-      <LeaseDocuments base={base} />
+      <LeaseDocuments base={base} contact={lease.contact_detail} />
 
       {balance.deposits.length > 0 && (
         <Panel>

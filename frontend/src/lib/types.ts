@@ -231,4 +231,41 @@ export type LeaseDocument = {
   published: boolean
   created_at: string
   url: string
+  signature: Signature | null
+  locked: boolean
+}
+
+export type SignatureSigner = {
+  id: number
+  role: 'tenant' | 'landlord'
+  name: string
+  email: string
+  status: 'pending' | 'signed' | 'declined'
+  signed_at: string | null
+  declined_at: string | null
+  decline_reason: string
+}
+
+export type Signature = {
+  id: number
+  status: 'pending' | 'completed' | 'declined' | 'cancelled'
+  status_label: string
+  created_at: string
+  completed_at: string | null
+  signers: SignatureSigner[]
+}
+
+export type PublicSignature = {
+  document_title: string
+  document_kind: string
+  organization: string
+  property: string
+  address: string
+  signer_name: string
+  email: string
+  signer_status: SignatureSigner['status']
+  status: Signature['status']
+  document_sha256: string
+  code_sent: boolean
+  signers: { name: string; role: SignatureSigner['role']; status: SignatureSigner['status']; signed_at: string | null }[]
 }

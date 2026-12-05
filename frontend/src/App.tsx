@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useMatch } from 'react-router'
 import { Layout } from './components/Layout'
 import { LeaseDetail } from './pages/LeaseDetail'
 import { Properties } from './pages/Properties'
@@ -8,12 +8,16 @@ import { TenantNew } from './pages/TenantNew'
 import { Tenants } from './pages/Tenants'
 import { Login } from './pages/Login'
 import { Overview } from './pages/Overview'
+import { SignDocument } from './pages/SignDocument'
 import { MatchingDraft } from './pages/drafts/MatchingDraft'
 import { TenantPortalDraft } from './pages/drafts/TenantPortalDraft'
 import { useSession } from './session'
 
 export default function App() {
   const { me, loading } = useSession()
+  // The signing page is public: the personal link works without logging in.
+  const signing = useMatch('/podpis/:token')
+  if (signing) return <SignDocument token={signing.params.token ?? ''} />
   if (loading) return <p className="p-8 text-muted-foreground">Načítám…</p>
   if (!me) return <Login />
   if (!me.organizations.length)

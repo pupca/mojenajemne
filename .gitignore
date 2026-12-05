@@ -12,3 +12,4 @@ staticfiles/
 coverage/
 test-results/
 playwright-report/
+.mail/

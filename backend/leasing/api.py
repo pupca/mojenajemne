@@ -16,6 +16,9 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from organizations.permissions import OrganizationScopedMixin
+from signing import services as signing
+from signing.api import client_ip, signature_data, user_agent
+from signing.models import SignatureRequest
 
 from . import documents, listing, photos, services
 from .models import (
@@ -702,6 +705,8 @@ class AmendmentViewSet(
 
 class LeaseDocumentSerializer(serializers.ModelSerializer):
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    signature = serializers.SerializerMethodField()
+    locked = serializers.SerializerMethodField()
     amendment_label = serializers.CharField(source="amendment.label", read_only=True, default="")
     url = serializers.SerializerMethodField()
 
@@ -720,11 +725,19 @@ class LeaseDocumentSerializer(serializers.ModelSerializer):
             "published",
             "created_at",
             "url",
+            "signature",
+            "locked",
         ]
         read_only_fields = ["original_name", "content_type", "size", "created_at"]
 
     def get_url(self, obj) -> str:
         return f"/api/orgs/{obj.organization_id}/leases/{obj.lease_id}/documents/{obj.pk}/file/"
+
+    def get_signature(self, obj):
+        return signature_data(signing.active_request(obj))
+
+    def get_locked(self, obj) -> bool:
+        return signing.is_locked(obj)
 
     def validate_title(self, value):
         value = value.strip()
@@ -792,10 +805,69 @@ class LeaseDocumentViewSet(
             raise
         return Response(self.get_serializer(document).data, status=status.HTTP_201_CREATED)
 
-    def perform_destroy(self, instance):
-        storage, name = instance.file.storage, instance.file.name
-        instance.delete()
+    def destroy(self, request, *args, **kwargs):
+        document = self.get_object()
+        if signing.is_locked(document):
+            return Response(
+                {"detail": "Dokument čeká na podpis nebo je podepsaný, smazat ho nelze."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        storage, name = document.file.storage, document.file.name
+        with transaction.atomic():
+            # Cancelled or declined requests go with the document; their audit has no use alone.
+            SignatureRequest.objects.filter(document=document).delete()
+            document.delete()
         transaction.on_commit(lambda: storage.delete(name))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _signature_action(self, run):
+        try:
+            run()
+        except signing.SigningError as exc:
+            return Response({"detail": str(exc)}, status=exc.status)
+        document = self.get_object()
+        return Response(self.get_serializer(document).data)
+
+    @action(detail=True, methods=["post"], url_path="signature")
+    def request_signature(self, request, *args, **kwargs):
+        """Ask the lease contact (and with landlord_signs also the manager) to sign the PDF."""
+        document = self.get_object()
+        landlord = request.data.get("landlord_signs") is True
+        return self._signature_action(
+            lambda: signing.request_signature(document, request.user, landlord)
+        )
+
+    def _open_request(self):
+
+        return SignatureRequest.objects.filter(
+            document=self.get_object(), status=SignatureRequest.Status.PENDING
+        ).first()
+
+    @action(detail=True, methods=["post"], url_path="signature/cancel")
+    def cancel_signature(self, request, *args, **kwargs):
+        open_request = self._open_request()
+        if open_request is None:
+            return Response({"detail": "Žádná žádost nečeká."}, status=status.HTTP_409_CONFLICT)
+        return self._signature_action(lambda: signing.cancel(open_request))
+
+    @action(detail=True, methods=["post"], url_path="signature/resend")
+    def resend_signature(self, request, *args, **kwargs):
+        open_request = self._open_request()
+        if open_request is None:
+            return Response({"detail": "Žádná žádost nečeká."}, status=status.HTTP_409_CONFLICT)
+        return self._signature_action(lambda: signing.resend_link(open_request))
+
+    @action(detail=True, methods=["post"], url_path="signature/sign")
+    def sign_signature(self, request, *args, **kwargs):
+        """The manager signs as the landlord, confirmed by being logged in."""
+        open_request = self._open_request()
+        if open_request is None:
+            return Response({"detail": "Žádná žádost nečeká."}, status=status.HTTP_409_CONFLICT)
+        return self._signature_action(
+            lambda: signing.sign_as_landlord(
+                open_request, request.user, client_ip(request), user_agent(request)
+            )
+        )
 
     @action(detail=True, methods=["get"])
     def file(self, request, *args, **kwargs):

@@ -88,6 +88,20 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Odkazy v hlavičce mají `inline-flex min-h-6`. Pomocná funkce axe v `e2e/lease-forms.spec.ts` vypisuje i selektor porušení, takže je hned vidět, který prvek to je.
 - **Důkaz** — `frontend/src/components/Layout.tsx`, `npm run e2e` → 14 passed.
 
+### 5. prosince 2026 — `useParams` mimo `<Routes>` vrací prázdný objekt
+
+- **Příznak** — Veřejná stránka podpisu ukázala „HTTP 404“, i když stejný token přes `curl` vracel 200.
+- **Příčina** — `App` vykreslí `SignDocument` po `useMatch('/podpis/:token')` ještě před kontrolou přihlášení, tedy mimo `<Routes>`. `useParams()` tam vrací `{}`, a tak stránka volala `/api/sign//`.
+- **Prevence** — Komponenty vykreslené mimo `<Routes>` dostávají parametry z `useMatch(...).params` jako props.
+- **Důkaz** — `frontend/src/App.tsx`, `e2e/signing.spec.ts` → passed.
+
+### 5. prosince 2026 — axe v druhé stránce Playwrightu
+
+- **Příznak** — `AxeBuilder.analyze()` hlásí „Please use browser.newContext()“.
+- **Příčina** — Stránka z `browser.newPage()` nemá kontext, který axe potřebuje.
+- **Prevence** — Druhého uživatele (například nájemníka bez přihlášení) otevírej přes `browser.newContext()` a `context.newPage()`. Kontext nemá `baseURL`, takže adresu skládej z `page.url()`.
+- **Důkaz** — `frontend/e2e/signing.spec.ts`.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

@@ -2,6 +2,11 @@
 x-backend: &backend
   build: ./backend
   env_file: .env
+  environment:
+    # Development e-mails go to Mailpit here; without Docker they are files in backend/.mail/.
+    DJANGO_EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+    EMAIL_HOST: mailpit
+    EMAIL_PORT: "1025"
   volumes: ["./backend:/app"]
   depends_on:
     db: { condition: service_healthy }
