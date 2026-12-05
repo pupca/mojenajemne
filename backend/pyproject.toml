@@ -8,6 +8,7 @@ dependencies = [
     "dj-database-url>=2",
     "django>=5.2,<5.3",
     "django-allauth[socialaccount]>=65",
+    "django-storages[s3]>=1.14",
     "djangorestframework>=3.16",
     "dkimpy>=1.1",
     "dnspython>=2.7",

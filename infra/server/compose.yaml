@@ -7,12 +7,10 @@ x-backend: &backend
   environment:
     DATABASE_URL: postgres://mojenajemne:${POSTGRES_PASSWORD}@db:5432/mojenajemne
     CELERY_BROKER_URL: redis://redis:6379/0
-    MEDIA_ROOT: /data/media
     STATIC_ROOT: /data/static
     BANK_INBOX_DIR: /data/inbound
     DJANGO_BEHIND_PROXY: "1"
   volumes:
-    - /srv/data/media:/data/media
     - /srv/data/static:/data/static
     - /srv/data/inbound:/data/inbound
   user: "10001:10001"
@@ -62,6 +60,7 @@ services:
     image: ${REGISTRY}/mojenajemne-web:${IMAGE_TAG}
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
+      SITE_DOMAIN: ${SITE_DOMAIN}
     ports:
       - "80:80"
       - "443:443"

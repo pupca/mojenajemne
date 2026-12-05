@@ -11,13 +11,15 @@ internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicor
 
 | Co | Kde |
 |---|---|
+| Adresy | `mojenajemne.cz` je veřejný web (úvod a ochrana osobních údajů, `frontend/site/`), `app.mojenajemne.cz` aplikace. Obojí obsluhuje Caddy v obrazu `web`. |
 | Infrastruktura | `infra/terraform/` (stav v S3 `mojenajemne-tfstate-eu-north-1-993298895423`) |
 | První start serveru | `infra/terraform/cloud-init.sh`: Docker, swap, datový disk, časovače záloh a aktualizací |
 | Stack na serveru | `infra/server/compose.yaml`, `deploy.sh`, `backup.sh` v `/opt/mojenajemne` |
-| Data | Samostatný šifrovaný disk `/srv/data` (PostgreSQL, nahrané soubory, certifikáty). Přežije výměnu serveru. |
+| Data | Samostatný šifrovaný disk `/srv/data` (PostgreSQL, certifikáty, doručená avíza). Přežije výměnu serveru. |
+| Nahrané soubory | Fotky, dokumenty a podepsaná PDF v soukromém S3 `mojenajemne-files-eu-north-1-993298895423` (`files.tf`): verzování, šifrování, jen TLS, staré verze 90 dní. Aplikace má vlastního IAM uživatele jen pro tento bucket (`FILES_S3_*` v Parameter Store), soubory uživatelům posílá sama po kontrole oprávnění. |
 | Konfigurace a tajné údaje | Parameter Store `/mojenajemne/prod/*`. `deploy.sh` z nich skládá `.env`, které může číst jen root. |
 | Obrazy | ECR `mojenajemne-backend` a `mojenajemne-web` (arm64), tag = commit |
-| Zálohy | Každou noc `pg_dump` a nahrané soubory do S3 `mojenajemne-prod-eu-north-1-993298895423/backups/` (dumpy 35 dní, staré verze souborů 90 dní). Navíc denní snapshot datového disku (7 dní). |
+| Zálohy | Každou noc `pg_dump` do S3 `mojenajemne-prod-eu-north-1-993298895423/backups/db/` (35 dní) a denní snapshot datového disku (7 dní). Nahrané soubory chrání verzování jejich bucketu. |
 | E-mail ven | Amazon SES SMTP, doména `mojenajemne.cz` s DKIM |
 | Avíza z banky | SES přijímá poštu pro `avize.mojenajemne.cz` (MX u Forpsi) a ukládá ji do `s3://…/inbound/`. Časovač `mojenajemne-inbound` (`inbound-sync.sh`) ji každou minutu přesune do `/srv/data/inbound/new`, worker ji zpracuje (`banking/inbox.py`). Kontejnery tak nepotřebují přístup k AWS. |
 | DNS | Forpsi (registrátor, jejich jmenné servery, DNSSEC zapnutý). Záznamy podle `terraform output dns_records` se zadávají ručně v administraci Forpsi. |
@@ -34,7 +36,7 @@ terraform output dns_records
 
 Pak:
 
-1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznam aplikace, tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC, CAA jen pro Let's Encrypt a MX pro `avize.` (příjem avíz přes SES). Zástupný záznam `*.mojenajemne.cz`, který Forpsi zakládá, je zbytečný a lze ho smazat. Po výměně serveru (nová Elastic IP) uprav A záznam. Caddy získá certifikát sám, jakmile doména ukazuje na server.
+1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznamy webu (`mojenajemne.cz`) a aplikace (`app.mojenajemne.cz`), tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC, CAA jen pro Let's Encrypt a MX pro `avize.` (příjem avíz přes SES). Zástupný záznam `*.mojenajemne.cz`, který Forpsi zakládá, je zbytečný a lze ho smazat; explicitní záznamy mají přednost před ním. Po výměně serveru (nová Elastic IP) uprav oba A záznamy. Caddy získá certifikát sám, jakmile doména ukazuje na server.
 2. V SES požádej o produkční přístup (Account dashboard → Request production access). Do té doby SES doručuje jen na ověřené adresy.
 3. V GitHubu nastav proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET` z `terraform output`.
 4. Doplň tajné údaje, které Terraform nezná, například:
@@ -44,7 +46,7 @@ Pak:
      --type SecureString --name /mojenajemne/prod/GOOGLE_CLIENT_SECRET --value '…'
    ```
 
-   - Google: `GOOGLE_CLIENT_ID` (String) a `GOOGLE_CLIENT_SECRET`. V Google Cloud přidej URI přesměrování `https://<doména>/accounts/google/login/callback/`.
+   - Google: `GOOGLE_CLIENT_ID` (String) a `GOOGLE_CLIENT_SECRET`. V Google Cloud přidej URI přesměrování `https://app.mojenajemne.cz/accounts/google/login/callback/`. Pro zveřejnění aplikace Google vyžaduje úvodní stránku `https://mojenajemne.cz` a odkaz na `https://mojenajemne.cz/ochrana-osobnich-udaju`.
    - Avíza chodí přes SES (výše), IMAP schránka (`BANK_IMAP_*`) je jen alternativa.
 
    Změna parametru se projeví při dalším nasazení.
@@ -83,9 +85,10 @@ aws s3 ls s3://$(sed -n 's/^BACKUP_BUCKET=//p' .env)/backups/db/
 aws s3 cp s3://…/backups/db/<čas>.dump /tmp/restore.dump
 docker compose stop backend worker beat
 docker compose exec -T db pg_restore -U mojenajemne -d mojenajemne --clean --if-exists < /tmp/restore.dump
-aws s3 sync s3://…/backups/media/ /srv/data/media/ && chown -R 10001:10001 /srv/data/media
 docker compose up -d
 ```
+
+Smazaný nebo přepsaný nahraný soubor vrátíš z předchozí verze v bucketu souborů (`aws s3api list-object-versions --bucket mojenajemne-files-… --prefix <cesta>` a `copy-object` se `--copy-source …?versionId=…`).
 
 Při ztrátě celého disku vytvoř svazek ze snapshotu a nahraď jím `aws_ebs_volume.data` (`terraform import`), nebo založ prázdný disk a obnov data z S3 podle postupu výše.
 

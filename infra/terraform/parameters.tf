@@ -18,6 +18,7 @@ locals {
     DJANGO_ALLOWED_HOSTS        = "${var.app_domain},localhost"
     DJANGO_CSRF_TRUSTED_ORIGINS = "https://${var.app_domain},http://localhost:8080"
     APP_DOMAIN                  = var.app_domain
+    SITE_DOMAIN                 = var.site_domain
     APP_BASE_URL                = "https://${var.app_domain}"
     DEFAULT_FROM_EMAIL          = "Moje nájemné <noreply@${var.mail_domain}>"
     DJANGO_EMAIL_BACKEND        = "django.core.mail.backends.smtp.EmailBackend"
@@ -27,11 +28,15 @@ locals {
     EMAIL_HOST_USER             = aws_iam_access_key.smtp.id
     INBOUND_EMAIL_DOMAIN        = var.inbound_email_domain
     BACKUP_BUCKET               = aws_s3_bucket.ops.bucket
+    FILES_S3_BUCKET             = aws_s3_bucket.files.bucket
+    FILES_S3_REGION             = var.region
+    FILES_S3_ACCESS_KEY_ID      = aws_iam_access_key.files.id
   }
   secret = {
-    DJANGO_SECRET_KEY   = random_password.django_secret.result
-    POSTGRES_PASSWORD   = random_password.postgres.result
-    EMAIL_HOST_PASSWORD = aws_iam_access_key.smtp.ses_smtp_password_v4
+    DJANGO_SECRET_KEY          = random_password.django_secret.result
+    POSTGRES_PASSWORD          = random_password.postgres.result
+    EMAIL_HOST_PASSWORD        = aws_iam_access_key.smtp.ses_smtp_password_v4
+    FILES_S3_SECRET_ACCESS_KEY = aws_iam_access_key.files.secret
   }
 }
 

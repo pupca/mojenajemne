@@ -3,7 +3,7 @@
 | Údaj | Hodnota |
 |---|---|
 | Název produktu | **Moje nájemné** |
-| Cílová doména | **mojenajemne.cz** |
+| Cílová doména | **mojenajemne.cz** (veřejný web), **app.mojenajemne.cz** (aplikace) |
 | Podtitul | **Nájmy, platby a smlouvy na jednom místě.** |
 | Rozhraní | Čeština, CZK, Europe/Prague |
 
@@ -19,6 +19,7 @@ V aplikaci používej názvy **Nemovitost**, **Nájemník** a **Nájemní smlouv
 
 Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 
+- **Veřejný web a aplikace** (rozhodnutí zadavatele 5. 12. 2026). Na `mojenajemne.cz` je statická úvodní stránka (pro koho a co aplikace umí, přihlášení, pilotní provoz na pozvánku) a stránka Ochrana osobních údajů, kterou vyžaduje i zveřejnění přihlášení přes Google. Aplikace a portál nájemníka běží na `app.mojenajemne.cz`. Adresy aplikace na hlavní doméně (například odkazy ze starších e-mailů) přesměrují do aplikace.
 - **Přístup jen na pozvánku.** Bez veřejné registrace. Přihlášení přes Google, Facebook a další poskytovatele, volitelně e-mail a heslo. Sociální přihlášení připojí účet poskytovatele jen k existujícímu aktivnímu uživateli se stejným e-mailem, který poskytovatel uvádí jako ověřený. Neznámý nebo neověřený e-mail vrátí uživatele na přihlášení s vysvětlením a účet nevznikne.
 - **Saldo jako součet.** Zůstatek smlouvy je součet předpisů minus součet přijatých plateb. Platba se nepřiřazuje ke konkrétní položce. Přeplatek jen snižuje celkový dluh a zobrazuje se jako kredit. Stav jednotlivých měsíců se pro přehled odvozuje tak, že se platby započítají od nejstaršího měsíce.
 - **Oprava platby** je storno s důvodem. Stornovaná platba zůstává v historii a nezapočítává se.

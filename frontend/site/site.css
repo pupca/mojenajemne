@@ -1,0 +1,24 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/manrope';
+/* The app's theme (DESIGN.md), so the website and the app look the same. */
+@import '../src/index.css';
+@source '.';
+
+@layer components {
+  .prose-cs h2 {
+    @apply mt-10 mb-3 font-display text-xl font-bold;
+  }
+  .prose-cs h3 {
+    @apply mt-6 mb-2 font-semibold;
+  }
+  .prose-cs p,
+  .prose-cs ul {
+    @apply mb-4 leading-7 text-foreground;
+  }
+  .prose-cs ul {
+    @apply list-disc space-y-1 pl-6;
+  }
+  .prose-cs a {
+    @apply text-primary underline;
+  }
+}
