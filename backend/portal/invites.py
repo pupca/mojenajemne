@@ -8,11 +8,13 @@ link to set one. Google login works too, for the same verified e-mail.
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
-from django.core.mail import send_mail
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+
+import mailing
+from mailing import Action, Email, b, password_days
 
 
 class InviteError(Exception):
@@ -71,21 +73,37 @@ def invite(tenant, document=None) -> None:
 
     lease = tenant.contact_for.select_related("property", "organization").first()
     organization = lease.organization.name if lease else tenant.organization.name
-    lines = [f"Dobrý den,\n\n{organization} vás zve do portálu nájemníka Moje nájemné."]
-    lines.append("V portálu vidíte, kolik a kdy platit, historii plateb a dokumenty ke smlouvě.")
+    paragraphs = [
+        f"{b(organization)} vás zve do portálu nájemníka aplikace Moje nájemné.",
+        "V portálu vidíte, kolik a kdy platit, platební údaje s QR kódem, historii plateb "
+        "a dokumenty ke smlouvě.",
+    ]
     if document is not None:
-        lines.append(f"Čeká tam na vás k podpisu dokument „{document.title}“.")
+        paragraphs.append(f"Čeká tam na vás k podpisu dokument {b(document.title)}.")
+    notes = []
     if can_log_in(tenant):
-        lines.append(f"Přihlaste se svým účtem:\n{portal_link(lease)}")
+        action = Action("Otevřít portál", portal_link(lease))
     else:
-        lines.append(
-            f"Nastavte si heslo (odkaz platí {settings.PASSWORD_RESET_TIMEOUT // 86400} dní):\n"
-            f"{password_link(user)}"
-        )
+        action = Action("Nastavit heslo", password_link(user))
+        paragraphs.append(f"Nejdřív si nastavte heslo. Odkaz platí {password_days()} dní.")
         if settings.GOOGLE_CLIENT_ID:
-            lines.append(f"Můžete se také přihlásit přes Google s e-mailem {user.email}.")
+            notes.append(f"Můžete se také přihlásit přes Google s e-mailem {b(user.email)}.")
     subject = "Dokument k podpisu" if document is not None else "Pozvánka do portálu nájemníka"
-    send_mail(f"{subject} · {organization}", "\n\n".join(lines) + "\n", None, [user.email])
+    mailing.send(
+        Email(
+            subject=f"{subject} · {organization}",
+            preheader=(
+                f"{organization} vás žádá o podpis dokumentu {document.title}."
+                if document is not None
+                else f"{organization} vás zve do portálu nájemníka."
+            ),
+            paragraphs=paragraphs,
+            action=action,
+            notes=notes,
+            organization=organization,
+        ),
+        [user.email],
+    )
 
 
 def send_password_reset(email: str) -> None:
@@ -94,11 +112,17 @@ def send_password_reset(email: str) -> None:
     user = User.objects.filter(email__iexact=email.strip(), is_active=True).first()
     if user is None:
         return
-    send_mail(
-        "Nové heslo · Moje nájemné",
-        "Dobrý den,\n\nnové heslo si nastavíte zde (odkaz platí "
-        f"{settings.PASSWORD_RESET_TIMEOUT // 86400} dní):\n{password_link(user)}\n\n"
-        "Pokud jste o nové heslo nežádali, e-mail ignorujte.\n",
-        None,
+    mailing.send(
+        Email(
+            subject="Nové heslo · Moje nájemné",
+            preheader="Odkaz pro nastavení nového hesla.",
+            paragraphs=[
+                "někdo (nejspíš vy) požádal o nové heslo k účtu "
+                f"{b(user.email)} v aplikaci Moje nájemné.",
+                f"Nové heslo si nastavíte přes odkaz níže. Odkaz platí {password_days()} dní.",
+            ],
+            action=Action("Nastavit nové heslo", password_link(user)),
+            notes=["Pokud jste o nové heslo nežádali, e-mail ignorujte. Heslo zůstane beze změny."],
+        ),
         [user.email],
     )

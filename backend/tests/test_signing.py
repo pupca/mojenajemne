@@ -75,6 +75,7 @@ def test_full_flow_in_portal(pilot, doc, django_capture_on_commit_callbacks):
     invitation = mail.outbox[-1]
     assert invitation.to == ["jana@example.test"]
     assert "smlouva" in invitation.body and "/heslo/" in invitation.body
+    assert ">Nastavit heslo</a>" in invitation.alternatives[0][0]
     tenant = tenant_client()
 
     listed = tenant.get(f"/api/portal/leases/{p['lease'].pk}/documents/").json()
@@ -125,6 +126,8 @@ def test_full_flow_in_portal(pilot, doc, django_capture_on_commit_callbacks):
     last = mail.outbox[-1]
     assert sorted(last.to) == ["jana@example.test", "spravce@pilot.test"]
     assert last.attachments[0][1] == signed
+    assert last.attachments[0][0] == "smlouva - podepsáno.pdf"
+    assert "<strong>smlouva</strong>" in last.alternatives[0][0]
 
 
 def test_only_the_contact_signs(pilot, outsider, doc, django_capture_on_commit_callbacks):

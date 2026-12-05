@@ -36,6 +36,8 @@ def test_owner_invites_a_new_person(pilot, settings):
     assert message.subject == "Pozvánka do organizace Pilot"
     assert "Petra Správcová vás zve do organizace Pilot" in message.body
     assert "http://app.test/heslo/" in message.body
+    html = message.alternatives[0][0]
+    assert "<strong>Petra Správcová</strong> vás zve" in html and ">Nastavit heslo</a>" in html
 
     again = p["client"].post(url(p), {"email": "eva.mala@example.test"}, format="json")
     assert again.status_code == 400 and "už v organizaci" in again.data["email"][0]

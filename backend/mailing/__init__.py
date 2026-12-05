@@ -1,0 +1,91 @@
+"""E-mails of the app in one look: an HTML layout with a plain-text alternative.
+
+Every e-mail is described by an `Email` (greeting, paragraphs, one button, notes) and rendered
+by the same templates, so the modules that send mail only say what to tell the recipient.
+Wrap a value in `b()` to show it in bold; all text is escaped, so names and titles from users
+can never add markup.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+from django.conf import settings
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
+from django.utils.html import escape
+from django.utils.safestring import mark_safe
+
+_BOLD = re.compile("\x02(.*?)\x03", re.S)  # what b() puts around a value
+
+
+def b(value) -> str:
+    """The value in bold."""
+    return "\x02" + str(value).replace("\x02", "").replace("\x03", "") + "\x03"
+
+
+def password_days() -> int:
+    return settings.PASSWORD_RESET_TIMEOUT // 86400
+
+
+@dataclass
+class Action:
+    label: str
+    url: str
+
+
+@dataclass
+class Email:
+    subject: str
+    paragraphs: list[str]
+    action: Action | None = None
+    notes: list[str] = field(default_factory=list)  # smaller text below the button
+    preheader: str = ""  # shown by mail clients next to the subject
+    organization: str = ""  # who the app writes for, in the footer
+    greeting: str = "Dobrý den,"
+
+
+def _html(text: str) -> str:
+    return mark_safe(_BOLD.sub(r"<strong>\1</strong>", escape(text)))
+
+
+def _plain(text: str) -> str:
+    return _BOLD.sub(r"\1", text)
+
+
+def render(email: Email) -> tuple[str, str]:
+    """Returns (plain text, HTML)."""
+    site = settings.SITE_BASE_URL.rstrip("/")
+    context = {
+        "email": email,
+        "site_url": site,
+        "site_host": site.split("://", 1)[-1],
+        "privacy_url": f"{site}/ochrana-osobnich-udaju",
+        "preheader": _plain(email.preheader or email.paragraphs[0]),
+    }
+    html = render_to_string(
+        "mailing/email.html",
+        context
+        | {
+            "paragraphs": [_html(p) for p in email.paragraphs],
+            "notes": [_html(n) for n in email.notes],
+        },
+    )
+    text = render_to_string(
+        "mailing/email.txt",
+        context
+        | {
+            "paragraphs": [_plain(p) for p in email.paragraphs],
+            "notes": [_plain(n) for n in email.notes],
+        },
+    )
+    return text.strip() + "\n", html
+
+
+def send(email: Email, to: list[str], attachments=()) -> None:
+    """Sends the e-mail; attachments are (filename, content, mimetype)."""
+    text, html = render(email)
+    message = EmailMultiAlternatives(_plain(email.subject), text, None, to)
+    message.attach_alternative(html, "text/html")
+    for attachment in attachments:
+        message.attach(*attachment)
+    message.send()
