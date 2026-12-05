@@ -194,3 +194,9 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Příčina** — Co se podařilo ověřit.
 - **Prevence** — Jaký test, databázové omezení, postup nebo pravidlo zabrání opakování.
 - **Důkaz** — Odkaz na test, změnu nebo reprodukci se syntetickými daty.
+
+## Ověření DNS záznamu dotazuj na více autoritativních serverů
+- **Příznak**: `dig @ns.forpsi.net` hodinu nevracel MX `avize`, přestože byl u Forpsi uložený a pošta už chodila.
+- **Příčina**: `ns.forpsi.net` z vývojové sítě neodpovídá (timeout vypadá jako prázdná odpověď u `dig +short`).
+- **Prevence**: ptej se všech NS z `dig +short NS <doména>` a porovnej SOA serial; prázdný `+short` bez `status:` neber jako „záznam chybí“.
+- **Ověření**: 5. 12. 2026 `ns.forpsi.cz` a `ns.forpsi.it` vracely MX se serialem 2026120503, `ns.forpsi.net` nic (PROGRESS, přeposílání pošty).

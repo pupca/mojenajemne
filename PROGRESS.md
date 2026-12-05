@@ -12,6 +12,13 @@
 
 ## Dokončené kroky
 
+- **5. prosince 2026 — Přeposílání pošty pro admin@mojenajemne.cz** (větev `preposilani-posty`, navazuje na `ochrana-udaju`).
+  - SES pravidlo `forward` pro `forward_addresses` (výchozí `admin`) uloží zprávu do `s3://…/mail/` (30 dní) a spustí Lambdu `infra/mail-forwarder/forward.py`. Ta zprávu pošle znovu z `preposlano@mojenajemne.cz` (DKIM domény, projde DMARC), jméno odesílatele dá do From a jeho adresu do Reply-To. Zprávu s virem zahodí, spam označí `[SPAM?]` v předmětu, zprávu nad 9 MB nahradí upozorněním s klíčem v S3. Cílová adresa je jen v SSM `/mojenajemne/mail/forward-to`.
+  - `dns_records` obsahuje MX `mojenajemne.cz` → `inbound-smtp.eu-north-1.amazonaws.com`.
+  - Ověření: `uv run --with pytest pytest infra/mail-forwarder` → 4 passed (přepis hlaviček včetně jména v UTF-8, zachované Reply-To, označení spamu, zpráva bez From, upozornění na velkou zprávu); test odhalil nedekódované jméno odesílatele. Ruff čistý, `terraform validate` OK, plán bez mazání.
+  - *V provozu (5. 12.)*: forwarder nasazený cíleným `terraform apply -target=…` (parametry domén z #30 zůstaly beze změny), cílová adresa v SSM, ověřená v SES (sandbox). MX `mojenajemne.cz` zadaný u Forpsi. Zkušební zpráva odeslaná, doručení čeká na zveřejnění MX.
+  - *Avíza přes SES ověřena*: zkušební zpráva na `probe@avize.mojenajemne.cz` prošla SES → S3 → `/srv/data/inbound/failed/` (adresa bez organizace, jak se čeká). Dřívější kontrola MX dotazovala `ns.forpsi.net`, který z této sítě neodpovídá; `ns.forpsi.cz` a `ns.forpsi.it` záznam vracely.
+
 - **5. prosince 2026 — Veřejný web a aplikace na app.mojenajemne.cz** (větev `ochrana-udaju`).
   - *Web* (`frontend/site/`): statické stránky bez JavaScriptu se stejným tématem a fonty jako aplikace (`vite.site.config.ts`, výstup `dist-site/`). Úvodní stránka, `/ochrana-osobnich-udaju` a vlastní stránka 404. `npm run site` je náhled na :5175. Sestavení selže, kdyby stránka obsahovala `[DOPLNIT: …]`. Provozovatel: Martin Popelák, IČO 75386232; kontakt admin@mojenajemne.cz (DIČ záměrně neuvedeno, obsahuje rodné číslo).
   - *Provoz*: Caddy obsluhuje `SITE_DOMAIN` (statický web, adresy aplikace přesměruje 302 na `APP_DOMAIN`) a `APP_DOMAIN` (aplikace beze změny). Terraform: nová proměnná `site_domain`, `app_domain` je `app.mojenajemne.cz`, `dns_records` obsahuje A záznamy pro obě.

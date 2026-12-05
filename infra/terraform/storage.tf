@@ -78,7 +78,7 @@ resource "aws_s3_bucket_policy" "ops" {
         Effect    = "Allow"
         Principal = { Service = "ses.amazonaws.com" }
         Action    = "s3:PutObject"
-        Resource  = "${aws_s3_bucket.ops.arn}/inbound/*"
+        Resource  = ["${aws_s3_bucket.ops.arn}/inbound/*", "${aws_s3_bucket.ops.arn}/mail/*"]
         Condition = {
           StringEquals = { "AWS:SourceAccount" = var.account_id }
           ArnLike      = { "AWS:SourceArn" = "arn:aws:ses:${var.region}:${var.account_id}:receipt-rule-set/${local.name}:receipt-rule/*" }
@@ -139,6 +139,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "ops" {
     }
     noncurrent_version_expiration {
       noncurrent_days = 7
+    }
+  }
+
+  rule {
+    id     = "forwarded-mail"
+    status = "Enabled"
+    filter {
+      prefix = "mail/"
+    }
+    expiration {
+      days = 30
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 1
     }
   }
 
