@@ -1,4 +1,29 @@
 export type MemberRole = 'owner' | 'manager'
+export type LeaseRef = { id: number; label: string }
+export type BankTransaction = {
+  id: number
+  source: 'email' | 'upload'
+  bank: string
+  bank_label: string
+  /** The bank's DKIM signature checked out. */
+  verified: boolean
+  direction: 'in' | 'out'
+  amount: number
+  currency: string
+  booked_on: string
+  own_account: string
+  counter_account: string
+  counter_name: string
+  variable_symbol: string
+  bank_reference: string
+  status: 'proposed' | 'review' | 'matched' | 'ignored'
+  status_label: string
+  suggested_lease: LeaseRef | null
+  reason: string
+  lease: LeaseRef | null
+  received_at: string
+  decided_at: string | null
+}
 export type Organization = { id: number; name: string; role: MemberRole }
 export type Member = {
   id: number

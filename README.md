@@ -65,6 +65,19 @@ Přístup je jen na pozvánku: Google přihlásí jen existujícího aktivního 
 
 Ruční vystavení předpisů: `uv run python manage.py generate_charges` vystaví, co má k dnešku existovat (tento i příští měsíc, nájem se platí předem). `--period 2026-12` vystaví jeden měsíc. Lokálně neběží Celery, takže se předpisy samy nevystaví.
 
+### Bankovní avíza
+
+Každá organizace má vlastní náhodnou adresu `<kód>@INBOUND_EMAIL_DOMAIN` (stránka Platby a banka). Na ni se v bance nastaví posílání upozornění o pohybech na účtu. Všechny adresy domény končí v jedné schránce (catch-all), kterou backend každých 5 minut čte přes IMAP (Celery úloha `banking.tasks.fetch_notices`). Zpracovaná avíza přesune do složky `Zpracovano`, nerozpoznané do `Nerozpoznano`.
+
+```sh
+INBOUND_EMAIL_DOMAIN=avize.example.cz   # catch-all doména pro avíza (výchozí avize.localhost)
+BANK_IMAP_HOST=imap.example.cz           # bez něj se schránka nečte
+BANK_IMAP_USER=…
+BANK_IMAP_PASSWORD=…                     # heslo aplikace, jen v prostředí
+```
+
+Lokálně schránka není potřeba: avízo uložené jako `.eml` nahraješ na stránce Platby a banka, nebo `uv run python manage.py ingest_bank_notice soubor.eml --organization 1`. Jednorázové načtení schránky: `uv run python manage.py fetch_bank_notices`. Zatím umíme Air Bank. Avízo bez platného DKIM podpisu banky, na neznámý účet nebo bez jednoznačné smlouvy čeká na kontrolu; i jasný návrh správce potvrzuje.
+
 ### Testy a kontroly
 
 ```sh

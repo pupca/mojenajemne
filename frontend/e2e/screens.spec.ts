@@ -2,8 +2,8 @@ import AxeBuilder from '@axe-core/playwright'
 import { type Page } from '@playwright/test'
 import { expect, signIn, test } from './fixtures'
 
-// Design drafts (/navrhy/…) render demo data; this checks they load, are accessible
-// and saves screenshots for design review in test-results/screens/.
+// Main screens with demo data: they load, are accessible, and screenshots for design review
+// are saved in test-results/screens/.
 
 
 async function check(page: Page, name: string, project: string) {
@@ -55,12 +55,8 @@ test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page, demo }
   await expect(page.getByRole('heading', { name: 'Nový nájemník' })).toBeVisible()
   await check(page, '3-novy-najemnik', project)
 
-  await page.goto('/navrhy/parovani')
-  await expect(page.getByRole('heading', { name: 'Párování plateb' })).toBeVisible()
-  await check(page, '5-parovani', project)
-  if (project === 'mobile') {
-    await page.getByRole('button', { name: /MALA TEREZA/ }).click()
-    await expect(page.getByRole('dialog')).toContainText('Návrh: Byt 3A')
-    await check(page, '5b-parovani-detail', project)
-  }
+  await page.goto('/navrhy/parovani') // The old draft URL leads to the real page.
+  await expect(page.getByRole('heading', { name: 'Platby a banka', level: 1 })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Adresa pro avíza' })).toContainText('@avize.localhost')
+  await check(page, '5-platby', project)
 })

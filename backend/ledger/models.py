@@ -55,6 +55,7 @@ class Payment(models.Model):
 
     class Source(models.TextChoices):
         MANUAL = "manual", "Ruční zadání"
+        BANK = "bank", "Z banky"
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
     lease = models.ForeignKey(
