@@ -9,10 +9,12 @@ x-backend: &backend
     CELERY_BROKER_URL: redis://redis:6379/0
     MEDIA_ROOT: /data/media
     STATIC_ROOT: /data/static
+    BANK_INBOX_DIR: /data/inbound
     DJANGO_BEHIND_PROXY: "1"
   volumes:
     - /srv/data/media:/data/media
     - /srv/data/static:/data/static
+    - /srv/data/inbound:/data/inbound
   user: "10001:10001"
   restart: unless-stopped
   depends_on:

@@ -34,7 +34,7 @@ umask 022
 aws ecr get-login-password --region "$REGION" |
   docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
 
-install -d -o 10001 -g 10001 /srv/data/media /srv/data/static
+install -d -o 10001 -g 10001 /srv/data/media /srv/data/static /srv/data/inbound
 install -d /srv/data/postgres /srv/data/caddy
 
 docker compose pull --quiet
@@ -42,6 +42,11 @@ docker compose up -d --wait db redis
 docker compose run --rm --no-deps backend python manage.py migrate --noinput
 docker compose run --rm --no-deps backend python manage.py collectstatic --noinput -v 0
 docker compose up -d --remove-orphans
+
+# Timers that come with the release (cloud-init only sets up what the first boot needs).
+install -m 644 systemd/*.service systemd/*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now mojenajemne-inbound.timer
 
 # The backend answers through Caddy's local admin port before the release counts as deployed.
 for _ in $(seq 1 30); do

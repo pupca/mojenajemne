@@ -36,3 +36,33 @@ resource "aws_iam_user_policy" "smtp" {
 resource "aws_iam_access_key" "smtp" {
   user = aws_iam_user.smtp.name
 }
+
+# Incoming bank notices: SES receives mail for every address at inbound_email_domain (MX record
+# in dns_records) and stores each message in the ops bucket under inbound/. The server moves them
+# to /srv/data/inbound/new every minute (infra/server/inbound-sync.sh); the app checks the bank's
+# DKIM signature itself, SES spam and virus verdicts are only extra headers.
+
+resource "aws_ses_receipt_rule_set" "main" {
+  rule_set_name = local.name
+}
+
+resource "aws_ses_active_receipt_rule_set" "main" {
+  rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
+}
+
+resource "aws_ses_receipt_rule" "notices" {
+  name          = "bank-notices"
+  rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
+  recipients    = [var.inbound_email_domain]
+  enabled       = true
+  scan_enabled  = true
+  tls_policy    = "Require"
+
+  s3_action {
+    position          = 1
+    bucket_name       = aws_s3_bucket.ops.id
+    object_key_prefix = "inbound/"
+  }
+
+  depends_on = [aws_s3_bucket_policy.ops]
+}

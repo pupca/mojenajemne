@@ -31,6 +31,7 @@ output "dns_records" {
       { name = "bounce.${var.mail_domain}", type = "MX", value = "10 feedback-smtp.${var.region}.amazonses.com" },
       { name = "bounce.${var.mail_domain}", type = "TXT", value = "v=spf1 include:amazonses.com ~all" },
       { name = var.mail_domain, type = "TXT", value = "v=spf1 -all" },
+      { name = var.inbound_email_domain, type = "MX", value = "10 inbound-smtp.${var.region}.amazonaws.com" },
       { name = "_dmarc.${var.mail_domain}", type = "TXT", value = "v=DMARC1; p=quarantine; adkim=r; aspf=r" },
       { name = var.mail_domain, type = "CAA", value = "0 issue \"letsencrypt.org\"" },
     ],

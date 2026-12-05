@@ -64,14 +64,27 @@ resource "aws_s3_bucket_policy" "ops" {
   bucket = aws_s3_bucket.ops.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid       = "TlsOnly"
-      Effect    = "Deny"
-      Principal = "*"
-      Action    = "s3:*"
-      Resource  = [aws_s3_bucket.ops.arn, "${aws_s3_bucket.ops.arn}/*"]
-      Condition = { Bool = { "aws:SecureTransport" = "false" } }
-    }]
+    Statement = [
+      {
+        Sid       = "TlsOnly"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:*"
+        Resource  = [aws_s3_bucket.ops.arn, "${aws_s3_bucket.ops.arn}/*"]
+        Condition = { Bool = { "aws:SecureTransport" = "false" } }
+      },
+      {
+        Sid       = "SesStoresNotices"
+        Effect    = "Allow"
+        Principal = { Service = "ses.amazonaws.com" }
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.ops.arn}/inbound/*"
+        Condition = {
+          StringEquals = { "AWS:SourceAccount" = var.account_id }
+          ArnLike      = { "AWS:SourceArn" = "arn:aws:ses:${var.region}:${var.account_id}:receipt-rule-set/${local.name}:receipt-rule/*" }
+        }
+      },
+    ]
   })
 }
 
@@ -115,6 +128,17 @@ resource "aws_s3_bucket_lifecycle_configuration" "ops" {
     }
     noncurrent_version_expiration {
       noncurrent_days = 1
+    }
+  }
+
+  rule {
+    id     = "inbound"
+    status = "Enabled"
+    filter {
+      prefix = "inbound/"
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 7
     }
   }
 

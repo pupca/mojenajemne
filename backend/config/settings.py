@@ -179,7 +179,9 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Moje nájemné <norep
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:5173")
 # Bank notices: each organization has <token>@INBOUND_EMAIL_DOMAIN (a catch-all mailbox).
 INBOUND_EMAIL_DOMAIN = os.environ.get("INBOUND_EMAIL_DOMAIN", "avize.localhost")
-# The catch-all mailbox read over IMAP (credentials only from the environment).
+# Notices delivered as files (Amazon SES → S3 → this directory on the server, infra/README.md).
+BANK_INBOX_DIR = os.environ.get("BANK_INBOX_DIR", "")
+# Alternatively a catch-all mailbox read over IMAP (credentials only from the environment).
 BANK_IMAP_HOST = os.environ.get("BANK_IMAP_HOST", "")
 BANK_IMAP_PORT = int(os.environ.get("BANK_IMAP_PORT", "993"))
 BANK_IMAP_SSL = env_bool("BANK_IMAP_SSL", True)
@@ -210,6 +212,6 @@ CELERY_BEAT_SCHEDULE = {
     },
     "fetch-bank-notices": {
         "task": "banking.tasks.fetch_notices",
-        "schedule": 5 * 60,  # Does nothing until BANK_IMAP_HOST is set.
+        "schedule": 60,  # Does nothing until BANK_INBOX_DIR or BANK_IMAP_HOST is set.
     },
 }

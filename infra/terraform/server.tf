@@ -164,6 +164,12 @@ resource "aws_iam_role_policy" "app" {
         Resource = "${aws_s3_bucket.ops.arn}/backups/*"
       },
       {
+        Sid      = "TakeIncomingNotices"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.ops.arn}/inbound/*"
+      },
+      {
         Sid      = "ListBucket"
         Effect   = "Allow"
         Action   = "s3:ListBucket"

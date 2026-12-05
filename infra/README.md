@@ -19,6 +19,7 @@ internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicor
 | Obrazy | ECR `mojenajemne-backend` a `mojenajemne-web` (arm64), tag = commit |
 | Zálohy | Každou noc `pg_dump` a nahrané soubory do S3 `mojenajemne-prod-eu-north-1-993298895423/backups/` (dumpy 35 dní, staré verze souborů 90 dní). Navíc denní snapshot datového disku (7 dní). |
 | E-mail ven | Amazon SES SMTP, doména `mojenajemne.cz` s DKIM |
+| Avíza z banky | SES přijímá poštu pro `avize.mojenajemne.cz` (MX u Forpsi) a ukládá ji do `s3://…/inbound/`. Časovač `mojenajemne-inbound` (`inbound-sync.sh`) ji každou minutu přesune do `/srv/data/inbound/new`, worker ji zpracuje (`banking/inbox.py`). Kontejnery tak nepotřebují přístup k AWS. |
 | DNS | Forpsi (registrátor, jejich jmenné servery, DNSSEC zapnutý). Záznamy podle `terraform output dns_records` se zadávají ručně v administraci Forpsi. |
 
 ## Založení (jednou)
@@ -33,7 +34,7 @@ terraform output dns_records
 
 Pak:
 
-1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznam aplikace, tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC a CAA jen pro Let's Encrypt. Po výměně serveru (nová Elastic IP) uprav A záznam. Caddy získá certifikát sám, jakmile doména ukazuje na server.
+1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznam aplikace, tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC, CAA jen pro Let's Encrypt a MX pro `avize.` (příjem avíz přes SES). Zástupný záznam `*.mojenajemne.cz`, který Forpsi zakládá, je zbytečný a lze ho smazat. Po výměně serveru (nová Elastic IP) uprav A záznam. Caddy získá certifikát sám, jakmile doména ukazuje na server.
 2. V SES požádej o produkční přístup (Account dashboard → Request production access). Do té doby SES doručuje jen na ověřené adresy.
 3. V GitHubu nastav proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET` z `terraform output`.
 4. Doplň tajné údaje, které Terraform nezná, například:
@@ -44,7 +45,7 @@ Pak:
    ```
 
    - Google: `GOOGLE_CLIENT_ID` (String) a `GOOGLE_CLIENT_SECRET`. V Google Cloud přidej URI přesměrování `https://<doména>/accounts/google/login/callback/`.
-   - Schránka avíz: `BANK_IMAP_HOST`, `BANK_IMAP_USER`, `BANK_IMAP_PASSWORD` (catch-all pro `INBOUND_EMAIL_DOMAIN`).
+   - Avíza chodí přes SES (výše), IMAP schránka (`BANK_IMAP_*`) je jen alternativa.
 
    Změna parametru se projeví při dalším nasazení.
 

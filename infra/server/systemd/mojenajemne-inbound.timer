@@ -1,0 +1,8 @@
+[Unit]
+Description=Every minute: bank notices from S3
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+[Install]
+WantedBy=timers.target
