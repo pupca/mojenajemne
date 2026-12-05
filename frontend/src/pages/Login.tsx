@@ -66,7 +66,6 @@ export function Login() {
       <div className="w-full max-w-sm space-y-4 rounded-[12px] border border-border bg-card p-6">
         <Logo />
         <h1 className="font-display text-2xl font-bold">Přihlášení</h1>
-        <p className="text-muted-foreground">Přístup je pouze na pozvánku.</p>
         {error && <Notice tone="danger">{error}</Notice>}
         {google && (
           <>
