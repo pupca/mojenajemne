@@ -1,8 +1,11 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { FormShell } from '../components/forms'
+import { useSubmit } from '../lib/useSubmit'
+import { LeaseTerms } from '../components/LeaseTerms'
 import { Amount, Button, Field, Notice, Panel, StatusBadge } from '../components/ui'
-import { ApiError, api, fieldErrors } from '../lib/api'
+import { ApiError, api } from '../lib/api'
 import { formatCzk, formatDate, formatMonth, parseCzk, todayIso } from '../lib/format'
 import type { Balance, Lease, MonthStatus } from '../lib/types'
 import { useSession } from '../session'
@@ -17,7 +20,16 @@ export function LeaseDetail() {
   const [balance, setBalance] = useState<Balance | null>(null)
   const [loadError, setLoadError] = useState('')
   const [open, setOpen] = useState<Form>(null)
-  const [message, setMessage] = useState('')
+  const location = useLocation()
+  const [message, setMessage] = useState<string>(
+    (location.state as { message?: string } | null)?.message ?? '',
+  )
+  const navigate = useNavigate()
+
+  // A message passed by the previous page is shown once, not again after a reload.
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
 
   const reload = useCallback(async () => {
     try {
@@ -143,6 +155,8 @@ export function LeaseDetail() {
         )}
       </Panel>
 
+      <LeaseTerms orgId={organization!.id} lease={lease} onChanged={done} />
+
       <Payments orgId={organization!.id} balance={balance} onDone={done} />
 
       {balance.deposits.length > 0 && (
@@ -255,59 +269,6 @@ function PaymentInfo({ lease, balance }: { lease: Lease; balance: Balance }) {
       </div>
     </Panel>
   )
-}
-
-function FormShell({
-  title,
-  onSubmit,
-  onCancel,
-  busy,
-  error,
-  children,
-}: {
-  title: string
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void
-  onCancel: () => void
-  busy: boolean
-  error: string
-  children: ReactNode
-}) {
-  return (
-    <form onSubmit={onSubmit} className="mt-4 space-y-4 rounded-[12px] border border-border bg-surface p-4" noValidate>
-      <h3 className="font-display text-lg font-bold">{title}</h3>
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
-      <div className="flex gap-2">
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Ukládám…' : 'Uložit'}
-        </Button>
-        <Button type="button" variant="secondary" onClick={onCancel}>
-          Zrušit
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-function useSubmit(onDone: (msg: string) => void) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const run = async (action: () => Promise<string>) => {
-    setBusy(true)
-    setError('')
-    setErrors({})
-    try {
-      onDone(await action())
-    } catch (e) {
-      const fields = fieldErrors(e)
-      setErrors(fields)
-      setError(e instanceof Error && !Object.keys(fields).length ? e.message : fields.detail ?? 'Zkontrolujte zvýrazněná pole.')
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, error, errors, setErrors, run }
 }
 
 function PaymentForm({

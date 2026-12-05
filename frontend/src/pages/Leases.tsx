@@ -22,15 +22,23 @@ export function Leases() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold">Nájemní smlouvy</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-bold">Nájemní smlouvy</h1>
+        <Link
+          to="/smlouvy/nova"
+          className="inline-flex min-h-11 items-center rounded-[8px] bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary-hover"
+        >
+          Nová smlouva
+        </Link>
+      </div>
       {error && <p role="alert">{error}</p>}
       {!leases && !error && <p className="text-muted-foreground">Načítám…</p>}
       {leases?.length === 0 && (
         <Panel>
           <p>Zatím tu není žádná smlouva.</p>
-          <a className="text-primary underline" href="/admin/leasing/lease/add/">
-            Založit smlouvu ve správě dat
-          </a>
+          <Link className="text-primary underline" to="/smlouvy/nova">
+            Založit první smlouvu
+          </Link>
         </Panel>
       )}
       <ul className="space-y-3">

@@ -66,7 +66,7 @@ Snímky obrazovky se ukládají do `frontend/test-results/`.
 | [PROGRESS.md](PROGRESS.md) | Dokončené kroky, výsledky ověření a nejbližší práce. |
 | [LEARNINGS.md](LEARNINGS.md) | Ověřená poučení a odkazy na opatření proti opakování chyb. |
 | `backend/` | Django projekt: `organizations` (organizace, členství, přístup), `leasing` (nemovitosti, jednotky, smlouvy, dodatky, pravidla předpisů), `ledger` (předpisy, platby, jistoty, saldo). |
-| `frontend/` | React aplikace pro správce: přihlášení, seznam smluv a detail smlouvy. |
+| `frontend/` | React aplikace pro správce: přihlášení, seznam smluv, založení smlouvy, detail smlouvy s dodatky. |
 
 ## První zadání pro Claude Code nebo Codex
 

@@ -1,10 +1,10 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Etapa 1 je implementovaná a ověřená lokálně, čeká na revizi v PR.
+**Stav k 5. prosinci 2026** — Základ etapy 1 je sloučený do `main` (PR #1). Formuláře smlouvy a dodatku čekají na revizi v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Hotovo, v revizi | Přihlášení přes Google/Facebook a pozvánky, korekce u dodatků se zpětnou účinností. |
+| Evidence nájmu | Základ sloučen (PR #1), formuláře smlouvy a dodatku v revizi | Korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
 | Banka | Plánováno | Získat anonymizované vzorky před ověřením parserů. |
 | Portál | Plánováno | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
@@ -26,13 +26,23 @@
   - `npm run e2e` (Playwright + axe, 1440 px a iPhone 13 / 390 px) → 4 passed: předpis, opakované vystavení bez duplicity, částečná platba 20 000 Kč → zbývá 8 000 Kč, QR kód, žádné porušení WCAG 2.2 AA podle axe, druhá organizace nevidí smlouvu ani přes přímý odkaz.
   - `docker compose config` je platný. Sestavení obrazu backendu nešlo ověřit v cloudovém prostředí agenta (proxy s vlastním certifikátem blokuje pip uvnitř Dockeru); ověřuje ho job `docker` v CI.
 
+- **5. prosince 2026 — Formuláře pro založení smlouvy a dodatku** (větev `claude/lease-forms` z `main` po sloučení PR #1).
+  - *Nová smlouva* (`frontend/src/pages/LeaseNew.tsx`, `/smlouvy/nova`, tlačítko na seznamu smluv): evidovaná nebo nová jednotka, včetně nové nemovitosti, dále nájemníci, doba nájmu, splatnost, aktivace, účet, VS a měsíční položky s průběžným součtem. Vše se uloží jedním požadavkem v transakci (`POST /leases/` s `new_unit` a `initial_rules`, `backend/leasing/api.py`). Server ověřuje VS (jen číslice), den splatnosti 1–31, konec po začátku a jednotku nebo nemovitost jen z aktivní organizace. Při chybě nevznikne nic. Aktivní smlouva označí jednotku jako pronajatou.
+  - *Smlouva a dodatky* (`frontend/src/components/LeaseTerms.tsx`, v detailu smlouvy): aktuální položky (u budoucí smlouvy od jejího začátku), naplánované změny, ukončené položky a seznam dodatků se stavem Koncept, Potvrzený nebo Naplánovaný. Nový dodatek obsahuje změny sazby nebo nové položky, například stání s jednotkou a platností do. Po uložení se zobrazí náhled dopadu: dosud a nově, měsíční součet s rozdílem, varování a dotčené vystavené předpisy, které potvrzení blokují. Pak lze dodatek potvrdit, nebo koncept smazat (`DELETE` jen u konceptu, potvrzený vrací 409). Chybí-li `item_key` nové položky, odvodí se z popisu.
+  - Chyby z API se zobrazují u konkrétních polí, i u vnořených (`fieldErrors` převádí vnořené chyby na klíče `changes.0.amount`). Zpráva o úspěchu po přesměrování se po obnovení stránky už nezobrazí.
+- **Ověření (lokálně, macOS, PostgreSQL 14)**
+  - `cd backend && uv run pytest` → 28 passed (14 nových v `tests/test_lease_forms.py`: založení s novou a existující jednotkou, 7 validačních případů bez částečného uložení, unikátní klíče položek, cizí nemovitost odmítnuta, validace dodatku, nová položka bez klíče a mazání jen konceptu, včetně 404 pro jinou organizaci). Ruff a `makemigrations --check` jsou čisté.
+  - `cd frontend && npm run lint` → 0 chyb, 2 původní varování. `npm run build` → OK.
+  - `npm run e2e` po `flush && seed_demo` → 6 passed (nový `e2e/lease-forms.spec.ts` na 1440 i 390 px: založení smlouvy, chyba VS u pole, dodatek 21 000 → 22 700 Kč (+1 700), potvrzení, smazání konceptu, obnovení stránky a axe bez porušení WCAG 2.2 AA na formuláři, dodatku i náhledu).
+  - Neověřeno: `docker compose`, protože na tomto počítači neběží Docker.
+
 ## Zbývá v etapě 1
 
 - **Přihlášení přes Google/Facebook a pozvánky** (django-allauth, bez veřejné registrace). Teď funguje jen e-mail a heslo pro uživatele založené v adminu.
-- **Korekce u dodatku se zpětnou účinností.** Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.
-- **Formuláře ve frontendu pro založení smlouvy a dodatku.** Zatím přes `/admin/` a API.
+- **Korekce u dodatku se zpětnou účinností** (nejbližší krok). Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.
 - **Přepínač organizace** pro správce ve více organizacích (API ho podporuje, UI bere první členství).
-- **Storno platby** používá `window.prompt` pro důvod; nahradit dialogem.
+- **Storno platby** používá pro důvod `window.prompt`, nahradit dialogem.
+- **Úprava smlouvy** (konec, platební údaje) zatím jen přes `/admin/` nebo `PATCH`. `DELETE` smlouvy s předpisy vrací 500 kvůli `PROTECT`, je potřeba ho omezit nebo zakázat.
 
 ## Formát dalšího záznamu
 

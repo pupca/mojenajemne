@@ -1,22 +1,8 @@
 """A user of one organization never sees another organization's data, even by direct ID."""
 
-import pytest
-from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from organizations.models import Membership, Organization
-
 from .conftest import lease_url
-
-
-@pytest.fixture
-def outsider(db):
-    org = Organization.objects.create(name="Druhá správa")
-    user = get_user_model().objects.create_user("spravce@druha.test", password="x")
-    Membership.objects.create(user=user, organization=org, role=Membership.Role.OWNER)
-    client = APIClient()
-    client.force_authenticate(user)
-    return {"org": org, "client": client}
 
 
 def test_other_org_gets_nothing_by_direct_id(pilot, outsider):
