@@ -4,7 +4,7 @@
     {
       "name": "backend",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd backend && set -a && { [ ! -f .env ] || . ./.env; } && set +a && DJANGO_DEBUG=1 uv run python manage.py runserver 127.0.0.1:8000"],
+      "runtimeArgs": ["-c", "cd backend && set -a && { [ ! -f .env ] || . ./.env; } && set +a && DJANGO_DEBUG=1 uv run python manage.py migrate --noinput && DJANGO_DEBUG=1 uv run python manage.py runserver 127.0.0.1:8000"],
       "port": 8000
     },
     {

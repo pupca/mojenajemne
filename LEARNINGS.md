@@ -151,6 +151,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Nové písmo pro PDF zkontroluj na celou českou abecedu. Test `test_signature_font_has_all_czech_letters` hlídá písmo podpisů.
 - **Důkaz** — `backend/tests/test_signing.py`, náhled stránky Podpisy se jmény s háčky.
 
+### 5. 12. 2026 — Přihlášení selže po přepnutí na větev s migrací
+
+- **Příznak** — Přihlášení přes Google i heslem končí chybou, v logu backendu `column organizations_membership.invited_at does not exist`.
+- **Příčina** — Vývojový server běží z pracovní kopie, takže po přepnutí na větev s novou migrací používá nový model nad neaktualizovanou vývojovou databází.
+- **Prevence** — Konfigurace `backend` v `.claude/launch.json` spouští před `runserver` i `migrate --noinput`. Když server už běží, po přepnutí větve spusť `manage.py migrate`. Při návratu na větev bez migrace přidané nepovinné sloupce nevadí.
+- **Důkaz** — `showmigrations organizations` ukázalo neaplikovanou `0002_membership_invitation`; po `migrate` vrací `/api/auth/me` organizace a `/accounts/google/login/` přesměrovává (302).
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému
