@@ -126,6 +126,18 @@
   - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 14 passed. Nový `e2e/documents.spec.ts`: nahrání platného a podvrženého PDF, stažení stejných bajtů, zveřejnění, axe, smazání a 404 po smazání. Ručně ověřeno v prohlížeči.
   - Zbývá: verze dokumentu, náhled PDF v aplikaci, elektronický podpis (stav „čeká na podpis / podepsáno“), dokumenty k nemovitosti (PENB, karta bytu) a produkční úložiště (S3 kompatibilní, soukromý bucket).
 
+- **5. prosince 2026 — Kontaktní osoba smlouvy** (větev `claude/lease-contact`). Jde o přípravu na podpisy.
+  - `Lease.contact`: FK na nájemníka, je v `leasing/0001_initial`.
+  - `Lease.ensure_contact()` a signál `m2m_changed` drží kontakt vždy mezi nájemníky smlouvy. Výchozí je první nájemník. Když kontakt ze smlouvy odejde, přejde role na dalšího. Bez nájemníků je kontakt prázdný.
+  - API: `contact` se dá zapsat a musí být nájemník téže smlouvy, jinak vrátí 400. Pole `contact_detail` vrací id, jméno a e-mail.
+  - Frontend: v panelu Smlouva a dodatky je výběr „Kontaktní osoba“ (při více nájemnících) nebo jen jméno. Pod tím je, kam chodí e-maily, případně upozornění, že kontakt nemá e-mail.
+  - Odkazy drobečkové navigace mají 24 px na výšku (axe target-size).
+- **Ověření (lokálně)**
+  - `cd backend && uv run pytest` → 70 passed (3 nové v `tests/test_lease_contact.py`). Ruff je čistý a `makemigrations --check` hlásí No changes.
+  - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 14 passed. V jednom běhu předtím jednou selhal mobilní `lease-forms` na `toBeVisible`. Samostatně i v dalším plném běhu prošel, příčinu jsem nezjistil, takže je potřeba ho sledovat.
+  - V prohlížeči: Byt 1C s druhým nájemníkem, změna kontaktu a upozornění na chybějící e-mail.
+  - Další krok: žádost o podpis dokumentu (osobní odkaz pro kontaktní osobu, kód z e-mailu, zamčení dokumentu, podepsané PDF s auditní stránkou).
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.

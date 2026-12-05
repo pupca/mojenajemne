@@ -6,6 +6,8 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
 from django.db.models import F, Func, Q
+from django.db.models.signals import m2m_changed
+from django.dispatch import receiver
 
 from core.dates import add_months, due_date_in, month_start
 from organizations.models import Organization
@@ -112,6 +114,16 @@ class Lease(models.Model):
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="leases")
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="leases")
     tenants = models.ManyToManyField(Tenant, related_name="leases", verbose_name="nájemníci")
+    # The one tenant the app talks to: e-mails, signatures and later the portal. Always one of
+    # `tenants` (kept so by `ensure_contact` whenever the tenants change).
+    contact = models.ForeignKey(
+        Tenant,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="contact_for",
+        verbose_name="kontaktní osoba",
+    )
     start_date = models.DateField("začátek")
     end_date = models.DateField("konec", null=True, blank=True)
     status = models.CharField("stav", max_length=20, choices=Status.choices, default=Status.DRAFT)
@@ -137,6 +149,17 @@ class Lease(models.Model):
 
     def __str__(self) -> str:
         return f"{self.property.name} · {self.tenant_names}"
+
+    def ensure_contact(self) -> None:
+        """Keep the contact one of the tenants: the first tenant when unset or removed."""
+        ids = sorted(self.tenants.values_list("id", flat=True))
+        wanted = self.contact_id if self.contact_id in ids else (ids[0] if ids else None)
+        if wanted != self.contact_id:
+            self.contact_id = wanted
+            field = Lease._meta.get_field("contact")
+            if field.is_cached(self):
+                field.delete_cached_value(self)
+            Lease.objects.filter(pk=self.pk).update(contact_id=wanted)
 
     def charge_due_date(self, period: dt.date) -> dt.date:
         """When the charges for the month `period` are due. Rent is paid a month ahead: January
@@ -313,3 +336,17 @@ class LeaseDocument(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+@receiver(m2m_changed, sender=Lease.tenants.through)
+def _lease_tenants_changed(sender, instance, action, reverse, pk_set, **kwargs):
+    if action not in ("post_add", "post_remove", "post_clear"):
+        return
+    if reverse:  # Changed from the tenant's side: check every affected lease.
+        leases = Lease.objects.filter(pk__in=pk_set) if pk_set else instance.leases.all()
+        if action == "post_clear":
+            leases = Lease.objects.filter(contact=instance)
+        for lease in leases:
+            lease.ensure_contact()
+    else:
+        instance.ensure_contact()

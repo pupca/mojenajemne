@@ -81,6 +81,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Skrytý vstup pro soubory dostane `aria-label` a `tabIndex={-1}`, aby se na něj nedalo přejít Tabem a ovládal se jen tlačítkem.
 - **Důkaz** — `frontend/src/components/LeaseDocuments.tsx`, `npm run e2e` → 14 passed.
 
+### 5. prosince 2026 — Lepivá hlavička a axe `target-size` u drobečkové navigace
+
+- **Příznak** — Mobilní e2e `lease-forms` selhal na „target-size“ u `a[href$="najemnici"]` poté, co detail smlouvy dostal výběr kontaktní osoby.
+- **Příčina** — Odkaz v drobečkové navigaci měl kolem 20 px na výšku. Při posunu stránky překryla lepivá hlavička nový formulářový prvek, takže axe vyhodnotil dva cíle příliš blízko u sebe.
+- **Prevence** — Odkazy v hlavičce mají `inline-flex min-h-6`. Pomocná funkce axe v `e2e/lease-forms.spec.ts` vypisuje i selektor porušení, takže je hned vidět, který prvek to je.
+- **Důkaz** — `frontend/src/components/Layout.tsx`, `npm run e2e` → 14 passed.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

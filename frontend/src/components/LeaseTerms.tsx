@@ -62,6 +62,7 @@ export function LeaseTerms({ orgId, lease, onChanged }: Props) {
       <p className="mt-1 text-muted-foreground">
         Nájem {period(lease.start_date, lease.end_date)} · platí se předem, do {lease.due_day}. dne předchozího měsíce
       </p>
+      <ContactPerson orgId={orgId} lease={lease} onChanged={onChanged} />
 
       {formOpen && (
         <AmendmentForm
@@ -491,6 +492,56 @@ function AmendmentReview({
           Smazat koncept
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** The one tenant the app talks to (e-mails, signatures, portal). Changeable with co-tenants. */
+function ContactPerson({ orgId, lease, onChanged }: Props) {
+  const [error, setError] = useState('')
+  const contact = lease.contact_detail
+  if (!contact) return null
+
+  async function change(id: number) {
+    setError('')
+    try {
+      await api(`/api/orgs/${orgId}/leases/${lease.id}/`, { method: 'PATCH', json: { contact: id } })
+      const name = lease.tenant_list.find((t) => t.id === id)?.name
+      await onChanged(`Kontaktní osoba je ${name}.`)
+    } catch {
+      setError('Kontaktní osobu se nepodařilo změnit.')
+    }
+  }
+
+  return (
+    <div className="mt-4 space-y-2">
+      {lease.tenant_list.length > 1 ? (
+        <div className="max-w-sm">
+          <SelectField
+            label="Kontaktní osoba"
+            name="contact"
+            id="lease-contact"
+            value={contact.id}
+            onChange={(e) => void change(Number(e.target.value))}
+          >
+            {lease.tenant_list.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      ) : (
+        <p>
+          <span className="text-muted-foreground">Kontaktní osoba:</span> <span className="font-medium">{contact.name}</span>
+        </p>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {contact.email
+          ? `E-maily a žádosti o podpis chodí na ${contact.email}.`
+          : 'Kontaktní osoba nemá e-mail. Doplňte ho u nájemníka, jinak nepůjde vyžádat podpis.'}
+      </p>
+      {error && <Notice tone="danger">{error}</Notice>}
     </div>
   )
 }
