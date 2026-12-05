@@ -123,6 +123,7 @@ function initials(name: string) {
 
 function AppSidebar() {
   const { me, organization, logout } = useSession()
+  const staff = me?.is_staff ?? false
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -180,20 +181,23 @@ function AppSidebar() {
             <NavMenu items={DRAFT_NAV} />
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup className="mt-auto">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Správa dat">
-                  <a href="/admin/">
-                    <Wrench aria-hidden="true" />
-                    <span>Správa dat</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {/* Django admin is a staff tool (technical data fixes), not part of the product. */}
+        {staff && (
+          <SidebarGroup className="mt-auto">
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild tooltip="Správa dat">
+                    <a href="/admin/">
+                      <Wrench aria-hidden="true" />
+                      <span>Správa dat</span>
+                    </a>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>

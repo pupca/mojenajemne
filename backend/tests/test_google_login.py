@@ -52,7 +52,10 @@ def test_invited_user_logs_in_and_gets_linked(invited):
     client = Client()
     response = google_login(client, claims("spravce@pilot.test"))
     assert (response.status_code, response["Location"]) == (302, "/")
-    assert client.get("/api/auth/me/").json()["id"] == invited.pk
+    me = client.get("/api/auth/me/").json()
+    assert (me["id"], me["is_staff"]) == (invited.pk, False)
+    # No "Successfully signed in" queued for the next Django page (e.g. /admin).
+    assert not client.cookies.get("messages") and "_messages" not in client.session
     assert SocialAccount.objects.get(provider="google").user == invited
 
     # Next time the linked Google account is matched even if the e-mail changed there.

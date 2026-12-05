@@ -1,5 +1,5 @@
 export type Organization = { id: number; name: string; role: string }
-export type Me = { id: number; email: string; name: string; organizations: Organization[] }
+export type Me = { id: number; email: string; name: string; is_staff: boolean; organizations: Organization[] }
 
 export type ChargeRuleKind = 'rent' | 'advance' | 'extra_rent'
 

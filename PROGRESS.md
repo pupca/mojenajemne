@@ -100,7 +100,8 @@
   - `cd backend && uv run pytest` → 56 passed (8 nových v `tests/test_google_login.py`). Celý redirect a callback tok běží přes skutečná view, nahrazená je jen výměna kódu a dekódování `id_token`. Testy pokrývají pozvaného uživatele s připojením účtu, opakované přihlášení podle propojeného účtu, cizí a neověřený e-mail bez vzniku uživatele, zablokovaného uživatele, GET a chybějící CSRF, chybějícího klienta a příkaz `add_member`. Ruff je čistý a `makemigrations --check` hlásí No changes.
   - Prohlížeč s fiktivním klientem: tlačítko se zobrazí a chyba z `?chyba=` se vypíše. `curl` přes Vite proxy na POST → 302 na accounts.google.com s `redirect_uri=http://localhost:5173/accounts/google/login/callback/`.
   - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 12 passed (lokátory „Přihlásit se“ jsou nově `exact`).
-  - Skutečné přihlášení proti Google čeká na OAuth klienta zadavatele (postup v README).
+  - Skutečné přihlášení proti Google ověřil zadavatel 5. 12. 2026 (`pupca@pupca.cz`, přidaný přes `add_member`).
+- **5. prosince 2026 — Správa dat jen pro staff** (větev `claude/admin-link`). Odkaz „Správa dat“ (Django admin) se v postranním panelu zobrazí jen uživateli s `is_staff` (`/api/auth/me/` vrací `is_staff`). Běžný správce po přihlášení přes Google končil na přihlašovacím formuláři adminu se zelenou hláškou „Successfully signed in“ od allauth. `AccountAdapter.add_message` je proto prázdný. Ověřeno: test `test_invited_user_logs_in_and_gets_linked` bez opravy selže, s ní projde, backend → 56 passed; v prohlížeči správce `spravce@pilot.test` odkaz nevidí.
 
 ## Zbývá v etapě 1
 
