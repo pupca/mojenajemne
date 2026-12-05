@@ -141,9 +141,13 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
-# Production runs behind Caddy, which terminates HTTPS and sets X-Forwarded-Proto.
-if env_bool("DJANGO_BEHIND_PROXY", False):
+# Production runs behind Caddy, which terminates HTTPS and sets X-Forwarded-Proto. Caddy also
+# replaces X-Forwarded-For with the address it got the request from, so the last entry is the
+# visitor (REMOTE_ADDR is Caddy itself). Used for the signature audit and allauth rate limits.
+BEHIND_PROXY = env_bool("DJANGO_BEHIND_PROXY", False)
+if BEHIND_PROXY:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+ALLAUTH_TRUSTED_PROXY_COUNT = 1 if BEHIND_PROXY else 0
 
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",

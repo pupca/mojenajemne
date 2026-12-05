@@ -1,9 +1,17 @@
 """Helpers shared by the manager API (leasing.api) and the tenant portal (portal.api)."""
 
+from django.conf import settings
+
 from .models import SignatureRequest
 
 
 def client_ip(request) -> str | None:
+    """The visitor's address: behind the proxy the last X-Forwarded-For entry, which the proxy
+    itself wrote (earlier entries come from the client and can be forged)."""
+    if settings.BEHIND_PROXY:
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[-1].strip()
+        if forwarded:
+            return forwarded
     return request.META.get("REMOTE_ADDR") or None
 
 

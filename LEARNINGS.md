@@ -206,3 +206,10 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Příčina**: repozitář má zapnutý neměnný subject (`gh api repos/pupca/mojenajemne/actions/oidc/customization/sub` → `use_immutable_subject: true`), takže token nese `repo:pupca@88190/mojenajemne@1484711900:environment:production`, kdežto trust policy role čekala `repo:pupca/mojenajemne:…`.
 - **Prevence**: podmínku `sub` skládej z `github_repository_immutable` (`infra/terraform/github.tf`); při novém repozitáři nebo přejmenování ji zjisti tímto příkazem.
 - **Ověření**: 5. 12. 2026 po změně podmínky proběhl job `production` (PROGRESS, nasazení webu a app.mojenajemne.cz).
+
+### 5. prosince 2026 — IP adresa návštěvníka za reverzní proxy
+
+- **Příznak** — Záznam o podpisu v provozu ukazoval IP `172.18.0.6`, adresu kontejneru Caddy v síti Dockeru.
+- **Příčina** — Za Caddy je `REMOTE_ADDR` vždy proxy. Skutečná adresa je v `X-Forwarded-For`; Caddy bez `trusted_proxies` hlavičku od klienta zahodí a zapíše adresu spojení (ověřeno kontejnerem `caddy:2-alpine`).
+- **Prevence** — IP návštěvníka ber jen přes `signing.api.client_ip` (poslední položka `X-Forwarded-For` při `BEHIND_PROXY`), allauth má `ALLAUTH_TRUSTED_PROXY_COUNT`. Kdyby před Caddy přibyla další proxy (CDN, load balancer), zvyš počet důvěryhodných proxy na obou místech.
+- **Ověření** — `backend/tests/test_client_ip.py`.
