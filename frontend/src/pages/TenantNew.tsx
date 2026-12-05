@@ -95,7 +95,6 @@ export function TenantNew() {
       start_date: text('start_date'),
       end_date: text('end_date') || null,
       due_day: Number(text('due_day')),
-      pays_in_advance: text('pays_in_advance') !== 'current',
       status: form.get('active') ? 'active' : 'draft',
       variable_symbol: text('variable_symbol'),
       bank_account: text('bank_account'),
@@ -297,17 +296,11 @@ export function TenantNew() {
             <Field label="Začátek nájmu" name="start_date" type="date" defaultValue={nextMonthIso()} required error={errors.start_date} />
             <Field label="Konec nájmu (nepovinné)" name="end_date" type="date" error={errors.end_date} />
             <Field label="Den splatnosti v měsíci" name="due_day" type="number" min={1} max={31} defaultValue={15} required error={errors.due_day} />
-            <SelectField
-              label="Nájemné se platí"
-              name="pays_in_advance"
-              id="pays-in-advance"
-              defaultValue="advance"
-              error={errors.pays_in_advance}
-            >
-              <option value="advance">Předem (nájem za leden se platí v prosinci)</option>
-              <option value="current">V průběhu daného měsíce</option>
-            </SelectField>
           </div>
+          <p className="text-sm text-muted-foreground">
+            Nájemné se platí předem: nájem za leden je splatný v den splatnosti v prosinci, první měsíc při začátku
+            nájmu.
+          </p>
           <div className="flex min-h-11 items-center gap-2">
             <Checkbox id="active" name="active" defaultChecked />
             <Label htmlFor="active" className="text-base font-normal">

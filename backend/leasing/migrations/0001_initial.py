@@ -25,7 +25,6 @@ class Migration(migrations.Migration):
                 ('end_date', models.DateField(blank=True, null=True, verbose_name='konec')),
                 ('status', models.CharField(choices=[('draft', 'Koncept'), ('active', 'Aktivní'), ('ended', 'Ukončená')], default='draft', max_length=20, verbose_name='stav')),
                 ('due_day', models.PositiveSmallIntegerField(default=15, verbose_name='den splatnosti')),
-                ('pays_in_advance', models.BooleanField(default=True, verbose_name='platba předem')),
                 ('variable_symbol', models.CharField(blank=True, max_length=10, verbose_name='variabilní symbol')),
                 ('bank_account', models.CharField(blank=True, max_length=50, verbose_name='cílový účet')),
                 ('payment_reference', models.CharField(blank=True, max_length=50, verbose_name='platební reference')),

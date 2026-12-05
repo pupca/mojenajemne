@@ -24,7 +24,7 @@ Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 - **Oprava platby** je storno s důvodem. Stornovaná platba zůstává v historii a nezapočítává se.
 - **Bez poplatků z prodlení** a úroků z prodlení v první verzi.
 - **Jistota** se eviduje samostatně (výše, přijetí, vrácení) a nezapočítává se do zůstatku.
-- **Nájemné se obvykle platí předem.** Smlouva má volbu „předem“ (výchozí) nebo „v daném měsíci“. Při platbě předem je předpis za měsíc splatný v den splatnosti předchozího měsíce, například nájem za leden 15. prosince. První měsíc je splatný v den začátku nájmu. Předpis za příští měsíc vzniká 1. dne předchozího měsíce, aby existoval před splatností. Přehled počítá očekávané platby podle splatnosti v měsíci. V prosinci tedy očekává nájem za leden.
+- **Nájemné se platí vždy předem** (rozhodnutí zadavatele 5. 12. 2026, bez volby u smlouvy). Předpis za měsíc splatný v den splatnosti předchozího měsíce, například nájem za leden 15. prosince. První měsíc je splatný v den začátku nájmu. Předpis za příští měsíc vzniká 1. dne předchozího měsíce, aby existoval před splatností. Přehled počítá očekávané platby podle splatnosti v měsíci. V prosinci tedy očekává nájem za leden.
 - **Neúplné měsíce** mají vždy plnou měsíční částku. Správce může přidat vlastní jednorázovou položku k úhradě nebo počáteční dluh a zaznamenat libovolnou platbu.
 - **QR platba.** Detail smlouvy i portál nájemníka ukazují český QR kód pro platbu (formát SPAYD) se zbývající částkou, účtem a VS.
 - **Plánované úlohy** běží v Celery od začátku.
@@ -76,7 +76,7 @@ Počítej částky v haléřích nebo pomocí databázového desetinného typu. 
 
 ## Předpisy a saldo
 
-- Ze smlouvy generuj měsíční položky podle jejich platnosti. Výpočet spusť při aktivaci i plánovanou úlohou. Denní úloha vystaví aktuální měsíc a u plateb předem i příští. Opakovaný běh za stejný měsíc nesmí vytvořit duplicity. Změny cen použij od data účinnosti. Historii opravuj evidovanou korekcí s důvodem. Neúplný měsíc má plnou částku, rozdíl řeší správce vlastní položkou.
+- Ze smlouvy generuj měsíční položky podle jejich platnosti. Výpočet spusť při aktivaci i plánovanou úlohou. Denní úloha vystaví aktuální i příští měsíc. Opakovaný běh za stejný měsíc nesmí vytvořit duplicity. Změny cen použij od data účinnosti. Historii opravuj evidovanou korekcí s důvodem. Neúplný měsíc má plnou částku, rozdíl řeší správce vlastní položkou.
 - Při zavedení existující smlouvy umožni zadat počáteční dluh či kredit s datem a podkladem. Pohlídej, aby se stejná historie současně nezanesla počátečním stavem i importem.
 - Správce i nájemník vidí rozpad na položky, uhrazenou částku a zůstatek. Stav vypočítej jako součet předpisů minus součet plateb. Samostatně zobraz splatný dluh, budoucí splatnost a kredit. Historii lze zobrazit k vybranému datu. Jistotu eviduj samostatně.
 

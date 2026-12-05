@@ -15,8 +15,8 @@ test('přehled je úvodní obrazovka a ukazuje, co je potřeba vyřídit', async
   await expect(overdue).toContainText('Tereza Malá')
   await expect(overdue).toContainText('Po splatnosti')
   await expect(overdue).toContainText('7 000 Kč')
-  // Overdue debts come first.
-  await expect(worklist.getByRole('row').nth(1)).toContainText('Byt 1C')
+  // Overdue debts come first (the pilot spec may leave Byt 2B overdue too, with a larger debt).
+  await expect(worklist.getByRole('row').nth(1)).toContainText('Po splatnosti')
   await expect(
     worklist.getByRole('row').filter({ hasText: 'Garáž G4' }).filter({ hasText: 'Smlouva končí 31. 1. 2027' }),
   ).toBeVisible()
@@ -31,7 +31,7 @@ test('přehled je úvodní obrazovka a ukazuje, co je potřeba vyřídit', async
   await page.getByRole('button', { name: 'Předchozí měsíc' }).click()
   await expect(title).not.toHaveText(current ?? '')
   await expect(page.getByRole('button', { name: 'Tento měsíc' })).toBeVisible()
-  await expect(worklist.getByRole('row').nth(1)).toContainText('Byt 1C')
+  await expect(worklist.getByRole('row').nth(1)).toContainText('Po splatnosti')
 
   // The action leads to the lease.
   await page.getByRole('link', { name: 'Otevřít smlouvu: Byt 1C' }).click()

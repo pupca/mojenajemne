@@ -104,16 +104,16 @@
 - **5. prosince 2026 — Správa dat jen pro staff** (větev `claude/admin-link`). Odkaz „Správa dat“ (Django admin) se v postranním panelu zobrazí jen uživateli s `is_staff` (`/api/auth/me/` vrací `is_staff`). Běžný správce po přihlášení přes Google končil na přihlašovacím formuláři adminu se zelenou hláškou „Successfully signed in“ od allauth. `AccountAdapter.add_message` je proto prázdný. Ověřeno: test `test_invited_user_logs_in_and_gets_linked` bez opravy selže, s ní projde, backend → 56 passed; v prohlížeči správce `spravce@pilot.test` odkaz nevidí.
 
 - **5. prosince 2026 — Nájemné placené předem** (větev `claude/advance-payment`, podle platebních podmínek ve smlouvách zadavatele).
-  - `Lease.pays_in_advance` (výchozí `True`) a `Lease.charge_due_date(period)` (`backend/leasing/models.py`). Při platbě předem je měsíc M splatný v den splatnosti měsíce M−1 a první měsíc v den začátku nájmu, nikdy dřív. `Lease.periods_to_issue(today)` vrací tento a u plateb předem i příští měsíc.
+  - `Lease.charge_due_date(period)` (`backend/leasing/models.py`). Při platbě předem je měsíc M splatný v den splatnosti měsíce M−1 a první měsíc v den začátku nájmu, nikdy dřív. `Lease.periods_to_issue(today)` vrací tento a u plateb předem i příští měsíc.
   - `ledger.services.generate_due` volá denní úloha `generate_current_month` i `manage.py generate_charges` bez `--period`. Saldo k datu nově zahrnuje i předpisy splatné do toho data, tedy předem placený měsíc.
   - Přehled (`ledger/overview.py`): „Očekáváno“ počítá vše splatné v měsíci (vystavené i plánované). Položka „Chybí předpis“ hlídá i příští měsíc u plateb předem.
-  - Frontend: ve formuláři smlouvy je volba „Nájemné se platí“. V detailu smlouvy je text „platí se předem, do 15. dne předchozího měsíce“.
-  - Pilotní scénář (Byt 2B) a testovací fixture `pilot` zůstávají „v daném měsíci“, ostatní demo smlouvy jsou předem. Schéma se změnilo v `leasing/0001_initial`, vývojovou databázi je potřeba založit znovu.
+  - Frontend: v detailu smlouvy je text „platí se předem, do 15. dne předchozího měsíce“.
 - **Ověření (lokálně)**
   - `cd backend && uv run pytest` → 61 passed (5 nových v `tests/test_advance_payment.py`: splatnosti včetně prvního měsíce a začátku po dni splatnosti, vystavení 1. 12. za prosinec i leden a idempotence, dluh 16. 12. za leden a saldo k datu, Přehled za listopad a prosinec a položka Chybí předpis, API). Ruff je čistý.
   - `npx tsc -b && npm run lint` → 0 chyb. `npm run e2e` → 12 passed.
   - V prohlížeči: Byt 1C ukazuje „platí se předem, do 15. dne předchozího měsíce“. Přehled ukazuje dluh od splatnosti 15. 10. (předpis za listopad).
   - Zbývá: inflační navýšení k 1. lednu a smluvní pokuta z prodlení (ve smlouvách zadavatele, aplikace je zatím neřeší).
+- **5. prosince 2026 — Platba předem jako jediný režim** (větev `claude/advance-only`, rozhodnutí zadavatele). Odstraněno pole `Lease.pays_in_advance` i volba ve formuláři. Každá smlouva je placená předem, včetně pilotního scénáře: prosinec je splatný 15. 11. (`mojenajemne-pilot.md`, `tests/test_pilot.py`). Testy Přehledu a e2e `overview.spec.ts` počítají se splatností v předchozím měsíci. Pořadí dluhů v e2e už nepředpokládá, že první je Byt 1C, protože pilotní spec může nechat po splatnosti i Byt 2B. Ověřeno: pytest → 60 passed, ruff čistý, tsc bez chyb, e2e → 12 passed.
 
 ## Zbývá v etapě 1
 
