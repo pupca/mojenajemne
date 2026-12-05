@@ -90,6 +90,9 @@ class Command(BaseCommand):
                 defaults={"email": "jana.novakova@example.test", "phone": "+420 600 000 001"},
             )
             lease.tenants.add(jana)
+            # Demo tenant portal account for the contact person of Byt 2B.
+            jana.user = user("jana.novakova@example.test", "Jana", "Nováková")
+            jana.save(update_fields=["user"])
             for key, kind, label, amount in [
                 ("rent", "rent", "Nájemné", 25_000_00),
                 ("advance-services", "advance", "Zálohy na služby", 3_000_00),
@@ -193,7 +196,8 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"Demo data připravena. Přihlášení: spravce@pilot.test / {DEMO_PASSWORD} "
-                f"(druhá organizace: spravce@druha.test)"
+                f"(druhá organizace: spravce@druha.test, portál nájemníka: "
+                f"jana.novakova@example.test)"
             )
         )
 

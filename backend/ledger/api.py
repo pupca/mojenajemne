@@ -204,4 +204,4 @@ class OverviewView(OrganizationScopedMixin, viewsets.ViewSet):
             month = parse_period(request.query_params.get("month", f"{today:%Y-%m}"))
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(overview.overview(self.organization.pk, month, today))
+        return Response(overview.overview(self.organization.pk, month, today, request.user))

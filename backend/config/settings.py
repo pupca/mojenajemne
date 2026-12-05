@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "leasing",
     "ledger",
     "signing",
+    "portal",
 ]
 
 MIDDLEWARE = [
@@ -170,6 +171,8 @@ EMAIL_FILE_PATH = os.environ.get("EMAIL_FILE_PATH", str(BASE_DIR / ".mail"))
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Moje nájemné <noreply@mojenajemne.cz>")
 # Public address of the app, used in links sent by e-mail (signing links).
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:5173")
+# Portal invitations and password resets: the link to set a password is valid for 7 days.
+PASSWORD_RESET_TIMEOUT = 7 * 24 * 3600
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "1025"))
 

@@ -16,6 +16,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from organizations.permissions import OrganizationScopedMixin
+from portal import invites
 from signing import services as signing
 from signing.api import client_ip, signature_data, user_agent
 from signing.models import SignatureRequest
@@ -174,7 +175,24 @@ class TenantSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Tenant
-        fields = ["id", "name", "email", "phone", "note", "leases", "outstanding", "overdue"]
+        fields = [
+            "id",
+            "name",
+            "email",
+            "phone",
+            "note",
+            "leases",
+            "outstanding",
+            "overdue",
+            "portal_status",
+            "portal_invited_at",
+        ]
+        read_only_fields = ["portal_invited_at"]
+
+    portal_status = serializers.SerializerMethodField()
+
+    def get_portal_status(self, obj) -> str:
+        return invites.portal_status(obj)
 
     def validate_name(self, value):
         if not value.strip():
@@ -314,7 +332,15 @@ class LeaseSerializer(serializers.ModelSerializer):
 
     def get_contact_detail(self, obj):
         c = obj.contact
-        return {"id": c.id, "name": c.name, "email": c.email} if c else None
+        if c is None:
+            return None
+        return {
+            "id": c.id,
+            "name": c.name,
+            "email": c.email,
+            "portal_status": invites.portal_status(c),
+            "portal_invited_at": c.portal_invited_at,
+        }
 
     def validate_variable_symbol(self, value):
         if value and not value.isdigit():
@@ -622,6 +648,22 @@ class TenantViewSet(OrgModelViewSet):
             context["balances"] = balances_by_lease(ids)
         return context
 
+    @action(detail=True, methods=["post"], url_path="portal-invite")
+    def portal_invite(self, request, *args, **kwargs):
+        """Gives the tenant access to the tenant portal and e-mails how to log in."""
+        tenant = self.get_object()
+        if not tenant.contact_for.exists():
+            return Response(
+                {"detail": "Do portálu se zve kontaktní osoba smlouvy."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            invites.invite(tenant)
+        except invites.InviteError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        tenant.refresh_from_db()
+        return Response(self.get_serializer(tenant).data)
+
     def perform_destroy(self, instance):
         if instance.leases.exists():
             raise Conflict("Nájemníka se smlouvou nelze smazat, patří do historie nájmů.")
@@ -636,7 +678,7 @@ class LeaseViewSet(OrgModelViewSet):
         return (
             super()
             .get_queryset()
-            .select_related("property", "contact")
+            .select_related("property", "contact__user")
             .prefetch_related("charge_rules", "tenants")
         )
 
@@ -827,6 +869,9 @@ class LeaseDocumentViewSet(
             **serializer.validated_data,
         )
         signed = str(request.data.get("signed", "")).lower() in {"1", "true"}
+        # Upload and ask for the signature at once; if the request fails, nothing is saved.
+        ask = not signed and str(request.data.get("request_signature", "")).lower() in {"1", "true"}
+        sign_now = str(request.data.get("sign_now", "")).lower() in {"1", "true"}
         signed_on = None
         if signed and request.data.get("signed_on"):
             signed_on = serializers.DateField().run_validation(request.data["signed_on"])
@@ -837,6 +882,17 @@ class LeaseDocumentViewSet(
                 if signed:
                     # Uploading a document that was signed before (on paper or elsewhere).
                     signing.mark_signed(document, request.user, signed_on)
+                if ask:
+                    signing.request_signature(
+                        document,
+                        request.user,
+                        sign_now,
+                        client_ip(request),
+                        user_agent(request),
+                    )
+        except signing.SigningError as exc:
+            document.file.storage.delete(document.file.name)
+            return Response({"signature": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
             document.file.storage.delete(document.file.name)  # No orphaned file.
             raise
@@ -867,11 +923,14 @@ class LeaseDocumentViewSet(
 
     @action(detail=True, methods=["post"], url_path="signature")
     def request_signature(self, request, *args, **kwargs):
-        """Ask the lease contact (and with landlord_signs also the manager) to sign the PDF."""
+        """Ask the lease contact and the manager to sign the PDF; with sign_now the manager
+        signs right away."""
         document = self.get_object()
-        landlord = request.data.get("landlord_signs") is True
+        sign_now = request.data.get("sign_now") is True
         return self._signature_action(
-            lambda: signing.request_signature(document, request.user, landlord)
+            lambda: signing.request_signature(
+                document, request.user, sign_now, client_ip(request), user_agent(request)
+            )
         )
 
     @action(detail=True, methods=["post"], url_path="signature/external")
@@ -895,21 +954,25 @@ class LeaseDocumentViewSet(
     @action(detail=True, methods=["post"], url_path="signature/cancel")
     def cancel_signature(self, request, *args, **kwargs):
         """Cancels the pending request or removes the "signed outside the app" mark."""
-        open_request = self._open_request() or SignatureRequest.objects.filter(
-            document=self.get_object(),
-            method=SignatureRequest.Method.EXTERNAL,
-            status=SignatureRequest.Status.COMPLETED,
-        ).first()
+        open_request = (
+            self._open_request()
+            or SignatureRequest.objects.filter(
+                document=self.get_object(),
+                method=SignatureRequest.Method.EXTERNAL,
+                status=SignatureRequest.Status.COMPLETED,
+            ).first()
+        )
         if open_request is None:
             return Response({"detail": "Žádná žádost nečeká."}, status=status.HTTP_409_CONFLICT)
         return self._signature_action(lambda: signing.cancel(open_request))
 
-    @action(detail=True, methods=["post"], url_path="signature/resend")
-    def resend_signature(self, request, *args, **kwargs):
+    @action(detail=True, methods=["post"], url_path="signature/remind")
+    def remind_signature(self, request, *args, **kwargs):
+        """E-mails the tenant again (the portal invitation if they have not logged in yet)."""
         open_request = self._open_request()
         if open_request is None:
             return Response({"detail": "Žádná žádost nečeká."}, status=status.HTTP_409_CONFLICT)
-        return self._signature_action(lambda: signing.resend_link(open_request))
+        return self._signature_action(lambda: signing.remind(open_request))
 
     @action(detail=True, methods=["post"], url_path="signature/sign")
     def sign_signature(self, request, *args, **kwargs):
@@ -923,30 +986,17 @@ class LeaseDocumentViewSet(
             )
         )
 
-    @action(detail=True, methods=["get"], url_path="signed-file")
-    def signed_file(self, request, *args, **kwargs):
-        signature = signing.active_request(self.get_object())
-        if signature is None or not signature.signed_file:
-            return Response({"detail": "Podepsané PDF není."}, status=status.HTTP_404_NOT_FOUND)
-        response = FileResponse(
-            signature.signed_file.open("rb"),
-            as_attachment=True,
-            filename=f"{signature.document.title} - podepsáno.pdf",
-            content_type="application/pdf",
-        )
-        response["Cache-Control"] = "private, no-store"
-        response["Content-Security-Policy"] = "sandbox"
-        return response
-
     @action(detail=True, methods=["get"])
     def file(self, request, *args, **kwargs):
+        """Once signed in the app, only the signed PDF is available (with the signature pages)."""
         document = self.get_object()
+        signed = signing.signed_copy(document)
         response = FileResponse(
-            document.file.open("rb"),
+            (signed.signed_file if signed else document.file).open("rb"),
             as_attachment=request.query_params.get("inline") != "1"
             or document.content_type != "application/pdf",
-            filename=document.original_name,
-            content_type=document.content_type,
+            filename=f"{document.title} - podepsáno.pdf" if signed else document.original_name,
+            content_type="application/pdf" if signed else document.content_type,
         )
         response["Cache-Control"] = "private, no-store"
         response["Content-Security-Policy"] = "sandbox"

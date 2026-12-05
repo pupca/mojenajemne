@@ -6,7 +6,7 @@
 |---|---|---|
 | Evidence nájmu | Sloučeno PR #1–#9, Google přihlášení v revizi | Obrazovka pozvánek místo `add_member`, korekce u dodatků se zpětnou účinností. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
-| Portál | Plánováno, návrh na `/navrhy/portal` | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
+| Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
 
 ## Dokončené kroky
@@ -155,6 +155,43 @@
   - `uv run pytest` → 79 passed (test celého toku kontroluje 2 stránky PDF, text auditní stránky, otisk, e-mail s přílohou a veřejné stažení; nové testy nečitelného PDF a označení mimo aplikaci). Ruff je čistý a `makemigrations --check` hlásí No changes.
   - `npm run e2e` → 18 passed. `signing.spec.ts` prochází podpis přes dialog, stáhne podepsané PDF a ve druhém testu nahraje podepsaný dokument, zruší označení a označí ho znovu, obojí s axe. Auditní stránku a dialog jsem prohlédl.
   - Další krok: portál nájemníka (podpis bez odkazu z e-mailu), případně kvalifikované časové razítko k podepsanému PDF.
+
+- **5. prosince 2026 — Tabulka dokumentů a dialog nahrávání** (větev `claude/documents-table`).
+  - Panel Dokumenty v detailu smlouvy (`frontend/src/components/LeaseDocuments.tsx`) ukazuje dokumenty v tabulce se sloupci Dokument, Typ, Podpis, Nahráno a Nájemník. Na užších obrazovkách se Typ, Nahráno a Nájemník schovají a typ se přesune pod název. Každý řádek má menu akcí.
+  - Nahrávání je v dialogu „Nahrát dokumenty“: česká zóna pro výběr nebo přetažení souborů, typ, dodatek a volba „Dokumenty jsou už podepsané“ s datem. Soubory, které se nenahrají, zůstanou v dialogu i s chybou.
+- **Ověření (lokálně)**
+  - `npx tsc -b && npm run lint` → 0 chyb; `npm run e2e` → 18 passed (`documents.spec.ts` a `signing.spec.ts` nahrávají přes dialog, axe na dialogu). V prohlížeči jsem prohlédl tabulku a dialog v úzkém okně.
+
+- **5. prosince 2026 — Portál nájemníka a podpis v portálu** (stejná větev `claude/documents-table`, PR #18, na přání zadavatele v jednom PR).
+  - *Přístup*: `Tenant.user` a `portal_invited_at` (`backend/leasing/models.py`). Nová aplikace `backend/portal`: `invites.py` (pozvánka, odkaz na nastavení hesla přes `default_token_generator`, stav none/invited/active, znovupoužití účtu se stejným e-mailem) a API `/api/portal/leases/…` (detail se saldem, QR, měsíční platbou, historií a platbami; dokumenty zveřejněné nebo k podpisu; soubor, `sign/`, `decline/`). Rozsah je vždy `Lease.objects.filter(contact__user=user)`, jinak 404. Správce zve přes `POST tenants/{id}/portal-invite/`.
+  - *Heslo*: `/api/auth/password/check|set|reset/` (`backend/organizations/api.py`), platnost odkazu 7 dní (`PASSWORD_RESET_TIMEOUT`). Frontend `/heslo/:uid/:token` a `/zapomenute-heslo` (`frontend/src/pages/SetPassword.tsx`), odkaz „Zapomněli jste heslo?“ na přihlášení.
+  - *Podpis*: jednorázový odkaz a kód z e-mailu jsou zrušené (pole tokenu a kódu, veřejné `/api/sign/*` i stránka `SignDocument.tsx`). Nájemník podepisuje přihlášený v portálu, ověření je „přihlášení do portálu nájemníka (e-mail)“. `signature/resend/` nahradilo `signature/remind/`. Po dokončení vrací `documents/{id}/file/` i portálový soubor jen podepsané PDF, akce `signed-file` zmizela.
+  - *Podepsané PDF* (`backend/signing/pdf.py`): za originálem je stránka „Podpisy“ (role, jméno písmem podpisu DejaVu Serif Italic, čára, datum a razítko „Podepsáno elektronicky“) a pak záznam o podpisu.
+  - *Frontend*: `frontend/src/pages/portal/` (PortalApp, PortalLease: zbývá uhradit, QR, měsíční platba, záložky Dokumenty a Předpisy a platby, dialog podpisu s náhledem PDF). Uživatel bez organizace a s portálem dostane jen portál. V detailu smlouvy je u kontaktní osoby stav portálu a tlačítko „Pozvat do portálu“. Návrh portálu a skupina „Pohled nájemníka“ v menu zmizely.
+  - *Skeletony místo „Načítám“*: `frontend/src/components/skeletons.tsx` pro přihlášení, Přehled, detail smlouvy, nového nájemníka, portál a náhled dodatku.
+  - *Demo*: Jana Nováková (Byt 2B) má přístup `jana.novakova@example.test` / `demo-heslo-2026`.
+- **Ověření (lokálně)**
+  - `uv run pytest` → 83 passed (`tests/test_signing.py` 7 testů: celý tok v portálu se 3stránkovým PDF a stažením jen podepsané verze, podepisuje jen kontaktní osoba, změněný soubor, odmítnutí, připomenutí, zrušení; `tests/test_portal.py` 6 testů: pozvánka a heslo, pravidla pozvánky, znovupoužití účtu, jen vlastní smlouva a ztráta přístupu, zveřejněné dokumenty, obnova hesla). Ruff čistý, `makemigrations --check` → No changes.
+  - `npx tsc -b && npm run lint` → 0 chyb. Po `flush && seed_demo` `npx playwright test` → 20 passed: nájemnice nastaví heslo z pozvánky v e-mailu, podepíše v portálu, správce podepíše v aplikaci, oba stáhnou stejné podepsané PDF; Jana vidí platby a předpisy a `/prehled` ji vrátí do portálu; axe bez porušení.
+  - Stránku Podpisy a záznam o podpisu jsem prohlédl ve vygenerovaném PDF, portál na 1280 px i na iPhone 13.
+  - Zbývá: přístup nájemníka po skončení smlouvy (12 měsíců), vyúčtování v portálu, kvalifikované časové razítko.
+
+- **5. prosince 2026 — Vyžádání podpisu z tabulky a při nahrání** (PR #18).
+  - V tabulce dokumentů má nepodepsané PDF v řádku tlačítko „Vyžádat podpis“ (na úzké obrazovce pod názvem) a stejnou položku v menu. Dialog dokumentu se otevře rovnou na žádosti (`startWithRequest` v `DocumentDialog.tsx`).
+  - Dialog nahrávání má volbu Podpis: Bez podpisu, Vyžádat podpis od nájemníka (s „Podepíšu i já jako pronajímatel“), Dokumenty jsou už podepsané. Backend přijímá `request_signature` a `landlord_signs` při `POST documents/`; žádost běží ve stejné transakci, takže když selže (ne-PDF, kontakt bez e-mailu, nečitelné PDF), dokument se neuloží a soubor zůstane v dialogu s chybou.
+- **Ověření (lokálně)**
+  - `pytest` → 84 passed (nový `test_upload_and_request_signature_at_once`). Ruff čistý.
+  - `tsc -b`, lint 0 chyb; po `flush && seed_demo` Playwright → 22 passed (podpis z tlačítka v řádku, nový test nahrání s žádostí, axe). Řádek a dialogy jsem prohlédl na 1440 a 390 px.
+
+- **5. prosince 2026 — Dokumenty na Přehledu a oprava dialogu podpisu v portálu** (PR #18).
+  - *Přehled* (`backend/ledger/overview.py`, `_document_items`): v „K vyřízení“ jsou nové položky „Čeká na váš podpis“ (pronajímatel = přihlášený uživatel, hned po dluzích), „Nepodepsaný“ nebo „Podpis odmítnut“ (smlouva a dodatek bez podpisu) a „Čeká na nájemníka“ s počtem dní. Odkaz vede na `/smlouvy/{id}?dokument={id}` (u nepodepsaného PDF s `&podpis=1`) a detail smlouvy otevře dialog dokumentu (`LeaseDocuments.tsx`).
+  - *Portál*: náhled PDF v dialogu podpisu byl prázdný, protože Django posílá `X-Frame-Options: DENY`. Portálový soubor má teď `xframe_options_sameorigin`. Dialog se vejde do okna (náhled se zmenší, patička s „Podepsat dokument“ je přilepená dole).
+- **Ověření (lokálně)**
+  - `pytest` → 85 passed (`test_documents_to_sign` v `tests/test_overview.py`; `test_full_flow_in_portal` ověřuje `X-Frame-Options: SAMEORIGIN`, bez opravy padá s `DENY`). Ruff čistý.
+  - `tsc -b`, lint 0 chyb; po `flush && seed_demo` Playwright → 22 passed (správce podepisuje z odkazu na Přehledu, dokument čekající na nájemníka je na Přehledu, axe). Náhled PDF v dialogu jsem ověřil v prohlížeči v okně 800 × 600, Přehled na 1440 a 390 px.
+
+- **5. prosince 2026 — Podepisují vždy obě strany** (PR #18, rozhodnutí zadavatele). Volba „Podepíšu i já jako pronajímatel“ zmizela; pronajímatel je podepisující vždy. Místo ní je „Podepsat hned za pronajímatele“ v dialogu dokumentu i v nahrávání: správce podepíše při odeslání žádosti (`request_signature(..., sign_now, ip, user_agent)`, API `sign_now`), zbývá podpis nájemníka. V portálu se prázdný seznam předpisů nevykresluje (jen „Zatím žádné předpisy“); e2e test portálu už nezávisí na pořadí testů.
+- **Ověření** — `pytest` → 85 passed (nahrání s `sign_now` ověřuje podpis pronajímatele s ověřením a prohlížečem). Po `flush && seed_demo` samotný `signing.spec.ts` → 8 passed, celý Playwright → 22 passed.
 
 ## Zbývá v etapě 1
 

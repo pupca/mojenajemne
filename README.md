@@ -14,7 +14,7 @@ docker compose up --build
 docker compose exec backend python manage.py seed_demo
 ```
 
-- Aplikace: http://localhost:5173 (přihlášení `spravce@pilot.test` / `demo-heslo-2026`, druhá organizace `spravce@druha.test`)
+- Aplikace: http://localhost:5173 (přihlášení `spravce@pilot.test` / `demo-heslo-2026`, druhá organizace `spravce@druha.test`, portál nájemníka `jana.novakova@example.test` se stejným heslem)
 - Správa dat (Django admin): http://localhost:5173/admin/ — pro přístup založ `docker compose exec backend python manage.py createsuperuser`
 - Zachycené e-maily (Mailpit): http://localhost:8025
 - Celery worker a beat běží jako služby `worker` a `beat`. Předpisy za aktuální měsíc se generují denně, opakovaný běh je bezpečný.
@@ -40,7 +40,7 @@ npm run dev                              # http://localhost:5173, /api, /admin a
 
 Fotky nemovitostí a dokumenty ke smlouvám se ukládají do `MEDIA_ROOT` (`properties/`, `documents/`) (výchozí `backend/media/`, mimo git) a stahují se jen přes API. `flush` je nesmaže; staré demo soubory můžeš smazat ručně (`rm -rf backend/media/properties backend/media/documents`).
 
-E-maily (odkaz k podpisu, kód pro podpis) se bez Dockeru při `DJANGO_DEBUG=1` neodesílají, ale ukládají jako soubory do `backend/.mail/` (mimo git). V Dockeru jdou do Mailpitu. Odkazy v e-mailech začínají `APP_BASE_URL` (výchozí `http://localhost:5173`). V provozu nastav `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST`, `EMAIL_PORT`, `DEFAULT_FROM_EMAIL` a `APP_BASE_URL`.
+E-maily (pozvánka do portálu s odkazem na nastavení hesla `/heslo/…`, upozornění na dokument k podpisu, obnova hesla, podepsané PDF) se bez Dockeru při `DJANGO_DEBUG=1` neodesílají, ale ukládají jako soubory do `backend/.mail/` (mimo git). V Dockeru jdou do Mailpitu. Odkazy v e-mailech začínají `APP_BASE_URL` (výchozí `http://localhost:5173`). V provozu nastav `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST`, `EMAIL_PORT`, `DEFAULT_FROM_EMAIL` a `APP_BASE_URL`.
 
 ### Přihlášení přes Google
 

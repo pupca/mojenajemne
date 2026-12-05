@@ -5,6 +5,7 @@ import type { Amendment, AmendmentChange, AmendmentPreview, ChargeRule, Lease, P
 import { useSubmit } from '../lib/useSubmit'
 import { FormShell } from './forms'
 import { Amount, Button, Field, Notice, Panel, SelectField } from './app-ui'
+import { PanelSkeleton } from './skeletons'
 
 type Props = { orgId: number; lease: Lease; onChanged: (message: string) => Promise<void> | void }
 
@@ -418,7 +419,7 @@ function AmendmentReview({
     }
   }
 
-  if (!preview) return error ? <Notice tone="danger">{error}</Notice> : <p className="mt-2 text-muted-foreground">Načítám náhled…</p>
+  if (!preview) return error ? <Notice tone="danger">{error}</Notice> : <PanelSkeleton rows={2} />
 
   const diff = preview.monthly_total_after - preview.monthly_total_before
   const blocked = preview.affected_issued_charges.length > 0
@@ -499,8 +500,23 @@ function AmendmentReview({
 /** The one tenant the app talks to (e-mails, signatures, portal). Changeable with co-tenants. */
 function ContactPerson({ orgId, lease, onChanged }: Props) {
   const [error, setError] = useState('')
+  const [inviting, setInviting] = useState(false)
   const contact = lease.contact_detail
   if (!contact) return null
+
+  async function invite() {
+    if (!contact) return
+    setError('')
+    setInviting(true)
+    try {
+      await api(`/api/orgs/${orgId}/tenants/${contact.id}/portal-invite/`, { method: 'POST' })
+      await onChanged(`Pozvánka do portálu je odeslaná na ${contact.email}.`)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Pozvánku se nepodařilo odeslat.')
+    } finally {
+      setInviting(false)
+    }
+  }
 
   async function change(id: number) {
     setError('')
@@ -539,8 +555,25 @@ function ContactPerson({ orgId, lease, onChanged }: Props) {
       <p className="text-sm text-muted-foreground">
         {contact.email
           ? `E-maily a žádosti o podpis chodí na ${contact.email}.`
-          : 'Kontaktní osoba nemá e-mail. Doplňte ho u nájemníka, jinak nepůjde vyžádat podpis.'}
+          : 'Kontaktní osoba nemá e-mail. Doplňte ho u nájemníka, jinak ji nepůjde pozvat do portálu ani vyžádat podpis.'}
       </p>
+      {contact.email && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <span>
+            <span className="text-muted-foreground">Portál nájemníka: </span>
+            {contact.portal_status === 'active'
+              ? 'používá'
+              : contact.portal_status === 'invited'
+                ? `pozvánka odeslána ${contact.portal_invited_at ? formatDate(contact.portal_invited_at.slice(0, 10)) : ''}`
+                : 'zatím bez přístupu'}
+          </span>
+          {contact.portal_status !== 'active' && (
+            <Button variant="secondary" size="sm" className="min-h-8" disabled={inviting} onClick={() => void invite()}>
+              {contact.portal_status === 'invited' ? 'Poslat pozvánku znovu' : 'Pozvat do portálu'}
+            </Button>
+          )}
+        </div>
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
     </div>
   )

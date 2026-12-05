@@ -1,15 +1,12 @@
 """Electronic signatures of lease documents.
 
 A manager asks the lease's contact person (and optionally themself) to sign a PDF. The
-contact signs through a personal link confirmed by a one-time code sent by e-mail; the
-manager signs in the app. The document is locked from the request on and its SHA-256 is
+contact signs in the tenant portal, the manager in the app; both are confirmed by being
+logged in. The document is locked from the request on and its SHA-256 is
 checked again at every signature, so everybody signs exactly the same bytes.
-
-Only hashes of the link token and of the codes are stored.
 """
 
 import hashlib
-import secrets
 import uuid
 
 from django.conf import settings
@@ -23,12 +20,6 @@ from organizations.models import Organization
 def sha256(value: str | bytes) -> str:
     data = value.encode() if isinstance(value, str) else value
     return hashlib.sha256(data).hexdigest()
-
-
-def new_token() -> tuple[str, str]:
-    """(token for the link, its hash for the database)."""
-    token = secrets.token_urlsafe(32)
-    return token, sha256(token)
 
 
 def signed_document_path(request: "SignatureRequest", filename: str) -> str:
@@ -113,20 +104,12 @@ class Signer(models.Model):
     name = models.CharField(max_length=200)
     email = models.EmailField(blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
-    # Personal link (tenant signers only).
-    token_hash = models.CharField(max_length=64, blank=True, db_index=True)
-    link_sent_at = models.DateTimeField(null=True, blank=True)
-    # One-time code confirming the signature.
-    code_hash = models.CharField(max_length=64, blank=True)
-    code_expires_at = models.DateTimeField(null=True, blank=True)
-    code_attempts = models.PositiveSmallIntegerField(default=0)
-    codes_sent = models.PositiveSmallIntegerField(default=0)
-    code_sent_at = models.DateTimeField(null=True, blank=True)
+    notified_at = models.DateTimeField("upozornění odesláno", null=True, blank=True)
     # Audit of the decision.
     signed_at = models.DateTimeField(null=True, blank=True)
     declined_at = models.DateTimeField(null=True, blank=True)
     decline_reason = models.TextField(blank=True)
-    verified_by = models.CharField("ověření", max_length=50, blank=True)
+    verified_by = models.CharField("ověření", max_length=200, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.CharField(max_length=300, blank=True)
 

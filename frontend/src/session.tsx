@@ -10,6 +10,8 @@ type Session = {
   organization: Organization | null
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  /** Takes over a session the server just started (after setting a password). */
+  adopt: (me: Me) => void
 }
 
 const SessionContext = createContext<Session | null>(null)
@@ -43,7 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Organization switching comes with the overview screen; for now the first membership is active.
   const organization = me?.organizations[0] ?? null
   return (
-    <SessionContext.Provider value={{ me, loading, google, organization, login, logout }}>
+    <SessionContext.Provider value={{ me, loading, google, organization, login, logout, adopt: setMe }}>
       {children}
     </SessionContext.Provider>
   )

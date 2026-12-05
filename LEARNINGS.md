@@ -109,6 +109,27 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Backendové testy generují PDF přes fpdf2 (`synthetic_pdf()` v `tests/test_signing.py`), e2e skládá malé platné PDF s tabulkou xref (`syntheticPdf()` v `e2e/signing.spec.ts`). Žádost o podpis nečitelné PDF odmítne s 400.
 - **Důkaz** — `test_unreadable_pdf_cannot_be_requested`, `npm run e2e` → 18 passed.
 
+### 5. prosince 2026 — Úprava počáteční migrace, když na ni navazují jiné aplikace
+
+- **Příznak** — Po smazání `leasing/0001_initial.py` kvůli přegenerování hlásí `makemigrations` `NodeNotFoundError`, protože na ni odkazují migrace `ledger` a `signing`.
+- **Příčina** — Závislosti ostatních aplikací se načtou dřív, než vznikne nová migrace.
+- **Prevence** — Do produkce skládáme změny do 0001: obnovit 0001 z gitu, vygenerovat 0002, její operace přesunout na konec 0001 a 0002 smazat. Pak `dropdb/createdb`, `migrate`, `seed_demo` a `makemigrations --check`.
+- **Důkaz** — `makemigrations --check` → No changes po přidání `Tenant.user` (PR #18).
+
+### 5. prosince 2026 — Prettier na existujícím souboru přeformátuje celý soubor
+
+- **Příznak** — Po `prettier --write` na `LeaseTerms.tsx` byl diff přes celý soubor místo pár řádků.
+- **Příčina** — Starší soubory nejsou psané ve stylu prettieru a projekt ho nespouští v CI.
+- **Prevence** — Prettier spouštět jen na nových souborech; u existujících upravovat ručně a kontrolovat `npm run lint`.
+- **Důkaz** — `git diff --stat` u `LeaseTerms.tsx` v PR #18 obsahuje jen změny portálu.
+
+### 5. prosince 2026 — PDF v iframe je prázdné kvůli `X-Frame-Options`
+
+- **Příznak** — Dialog podpisu v portálu ukazoval místo náhledu PDF šedou plochu s ikonou chyby; e2e testy prošly.
+- **Příčina** — `XFrameOptionsMiddleware` posílá `X-Frame-Options: DENY` i pro soubory ze stejného webu. Headless Chromium v Playwrightu PDF nevykresluje, takže to test nezachytí.
+- **Prevence** — Pohled, který se zobrazuje v iframe, má `@xframe_options_sameorigin`; backendový test kontroluje hlavičku. Náhled PDF ověřit v prohlížeči s PDF prohlížečem (panel aplikace), ne headless screenshotem.
+- **Důkaz** — `test_full_flow_in_portal` (bez opravy `assert 'DENY' == 'SAMEORIGIN'`).
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

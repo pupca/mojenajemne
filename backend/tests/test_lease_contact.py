@@ -26,6 +26,8 @@ def test_first_tenant_becomes_contact_and_can_change(pilot):
         "id": petr.pk,
         "name": "Petr Novák",
         "email": "petr@example.test",
+        "portal_status": "none",
+        "portal_invited_at": None,
     }
 
     # Removing the contact from the lease hands the role to the remaining tenant.

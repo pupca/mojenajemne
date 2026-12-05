@@ -1,26 +1,21 @@
-"""Signature workflow. Every state change runs in a transaction with the request row locked."""
+"""Signature workflow. Every state change runs in a transaction with the request row locked.
 
-import datetime as dt
+The tenant signs in the portal and the manager in the app; being logged in is the
+confirmation. The contact person gets portal access automatically with the first request.
+"""
+
 import hashlib
-import secrets
 
-from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMessage, send_mail
 from django.db import transaction
-from django.db.models import F
 from django.utils import timezone
 
 from leasing.models import LeaseDocument
+from portal import invites
 
 from . import pdf
-from .models import SignatureRequest, Signer, new_token, sha256
-
-CODE_TTL = dt.timedelta(minutes=10)
-CODE_COOLDOWN = dt.timedelta(seconds=60)
-MAX_CODE_ATTEMPTS = 5
-MAX_CODES = 10
-LINK_TTL = dt.timedelta(days=30)
+from .models import SignatureRequest, Signer, sha256
 
 
 class SigningError(Exception):
@@ -37,25 +32,20 @@ def file_sha256(document: LeaseDocument) -> str:
     return digest.hexdigest()
 
 
-def signing_link(token: str) -> str:
-    return f"{settings.APP_BASE_URL.rstrip('/')}/podpis/{token}"
-
-
-def _code_hash(signer: Signer, code: str) -> str:
-    return sha256(f"{signer.pk}:{code}")
-
-
-def _send_link(signer: Signer, token: str) -> None:
+def _notify_tenant(signer: Signer) -> None:
+    """E-mail the contact: a portal invitation if they cannot log in yet, else a notice."""
     document = signer.request.document
-    organization = signer.request.organization.name
+    tenant = signer.tenant
+    if not invites.can_log_in(tenant):
+        invites.invite(tenant, document=document)
+        return
     body = (
-        f"Dobrý den,\n\n{organization} vás žádá o podpis dokumentu „{document.title}“ "
-        f"k nájmu {document.lease.property.name}.\n\n"
-        f"Dokument si přečtěte a podepište zde:\n{signing_link(token)}\n\n"
-        "Podpis potvrdíte jednorázovým kódem, který vám pošleme e-mailem. "
-        f"Odkaz platí {LINK_TTL.days} dní a je určený jen vám.\n"
+        f"Dobrý den,\n\n{signer.request.organization.name} vás žádá o podpis dokumentu "
+        f"„{document.title}“ k nájmu {document.lease.property.name}.\n\n"
+        f"Dokument si přečtěte a podepište v portálu nájemníka:\n"
+        f"{invites.portal_link(document.lease)}\n"
     )
-    send_mail(f"Žádost o podpis: {document.title}", body, None, [signer.email])
+    send_mail(f"Dokument k podpisu: {document.title}", body, None, [signer.email])
 
 
 def active_request(document: LeaseDocument) -> SignatureRequest | None:
@@ -73,8 +63,25 @@ def is_locked(document: LeaseDocument) -> bool:
     ).exists()
 
 
+def signed_copy(document: LeaseDocument) -> SignatureRequest | None:
+    """The completed in-app request whose signed PDF replaces the original for downloads."""
+    return (
+        document.signature_requests.filter(
+            status=SignatureRequest.Status.COMPLETED, method=SignatureRequest.Method.IN_APP
+        )
+        .exclude(signed_file="")
+        .first()
+    )
+
+
 @transaction.atomic
-def request_signature(document: LeaseDocument, user, landlord_signs: bool) -> SignatureRequest:
+def request_signature(
+    document: LeaseDocument, user, sign_now: bool = False, ip=None, user_agent: str = ""
+) -> SignatureRequest:
+    """Both parties always sign: the lease contact in the portal, the manager in the app.
+
+    With sign_now the manager signs right away, so only the tenant's signature remains.
+    """
     document = LeaseDocument.objects.select_for_update().get(pk=document.pk)
     if document.extension != "pdf":
         raise SigningError("Podepsat lze jen PDF. Nahrajte dokument jako PDF.", 400)
@@ -94,42 +101,39 @@ def request_signature(document: LeaseDocument, user, landlord_signs: bool) -> Si
         document_sha256=file_sha256(document),
         created_by=user,
     )
-    token, token_hash = new_token()
     tenant_signer = Signer.objects.create(
         request=request,
         role=Signer.Role.TENANT,
         tenant=contact,
         name=contact.name,
         email=contact.email,
-        token_hash=token_hash,
-        link_sent_at=timezone.now(),
+        notified_at=timezone.now(),
     )
-    if landlord_signs:
-        Signer.objects.create(
-            request=request,
-            role=Signer.Role.LANDLORD,
-            user=user,
-            name=user.get_full_name() or user.email or user.get_username(),
-            email=user.email,
-        )
-    transaction.on_commit(lambda: _send_link(tenant_signer, token))
+    landlord = Signer.objects.create(
+        request=request,
+        role=Signer.Role.LANDLORD,
+        user=user,
+        name=user.get_full_name() or user.email or user.get_username(),
+        email=user.email,
+    )
+    if sign_now:
+        _mark(request, landlord, user, _app_login(user), ip, user_agent)
+    transaction.on_commit(lambda: _notify_tenant(tenant_signer))
     return request
 
 
 @transaction.atomic
-def resend_link(request: SignatureRequest) -> None:
+def remind(request: SignatureRequest) -> None:
+    """Sends the tenant the notice (or the portal invitation) again."""
     request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
     if request.status != SignatureRequest.Status.PENDING:
         raise SigningError("Žádost už není otevřená.")
     signer = request.signers.filter(role=Signer.Role.TENANT, status=Signer.Status.PENDING).first()
     if signer is None:
         raise SigningError("Nájemník už podepsal.")
-    # Only the hash is stored, so a new link replaces the old one.
-    token, signer.token_hash = new_token()
-    signer.link_sent_at = timezone.now()
-    signer.code_hash = ""
-    signer.save(update_fields=["token_hash", "link_sent_at", "code_hash"])
-    transaction.on_commit(lambda: _send_link(signer, token))
+    signer.notified_at = timezone.now()
+    signer.save(update_fields=["notified_at"])
+    transaction.on_commit(lambda: _notify_tenant(signer))
 
 
 @transaction.atomic
@@ -138,7 +142,6 @@ def mark_signed(document: LeaseDocument, user, signed_on=None, note: str = "") -
     document = LeaseDocument.objects.select_for_update().get(pk=document.pk)
     if is_locked(document):
         raise SigningError("Dokument už čeká na podpis nebo je podepsaný.")
-    now = timezone.now()
     return SignatureRequest.objects.create(
         organization=document.organization,
         document=document,
@@ -146,7 +149,7 @@ def mark_signed(document: LeaseDocument, user, signed_on=None, note: str = "") -
         status=SignatureRequest.Status.COMPLETED,
         document_sha256=file_sha256(document),
         created_by=user,
-        completed_at=now,
+        completed_at=timezone.now(),
         signed_on=signed_on,
         note=note.strip()[:300],
     )
@@ -165,25 +168,6 @@ def cancel(request: SignatureRequest) -> None:
     request.status = SignatureRequest.Status.CANCELLED
     request.cancelled_at = timezone.now()
     request.save(update_fields=["status", "cancelled_at"])
-    request.signers.update(token_hash="", code_hash="")
-
-
-def signer_by_token(token: str) -> Signer | None:
-    if not token:
-        return None
-    signer = (
-        Signer.objects.select_related("request__organization", "request__document__lease__property")
-        .filter(token_hash=sha256(token))
-        .first()
-    )
-    if signer is None or timezone.now() - signer.link_sent_at > LINK_TTL:
-        return None
-    return signer
-
-
-def _locked(signer: Signer) -> tuple[SignatureRequest, Signer]:
-    request = SignatureRequest.objects.select_for_update().get(pk=signer.request_id)
-    return request, Signer.objects.select_for_update().get(pk=signer.pk)
 
 
 def _check_open(request: SignatureRequest, signer: Signer) -> None:
@@ -193,35 +177,6 @@ def _check_open(request: SignatureRequest, signer: Signer) -> None:
         raise SigningError("Dokument už jste podepsali.")
     if request.status != SignatureRequest.Status.PENDING or signer.status != Signer.Status.PENDING:
         raise SigningError("Žádost o podpis už není otevřená.")
-
-
-@transaction.atomic
-def send_code(signer: Signer) -> None:
-    request, signer = _locked(signer)
-    _check_open(request, signer)
-    now = timezone.now()
-    if signer.code_sent_at and now - signer.code_sent_at < CODE_COOLDOWN:
-        raise SigningError("Kód jsme právě poslali. Nový si můžete vyžádat za minutu.", 429)
-    if signer.codes_sent >= MAX_CODES:
-        raise SigningError("Poslali jsme už příliš mnoho kódů. Kontaktujte pronajímatele.", 429)
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    signer.code_hash = _code_hash(signer, code)
-    signer.code_expires_at = now + CODE_TTL
-    signer.code_attempts = 0
-    signer.codes_sent += 1
-    signer.code_sent_at = now
-    signer.save()
-    email = signer.email
-    title = request.document.title
-    transaction.on_commit(
-        lambda: send_mail(
-            f"Kód pro podpis: {code}",
-            f"Váš kód pro podpis dokumentu „{title}“ je {code}.\n"
-            f"Platí {int(CODE_TTL.total_seconds() // 60)} minut. Kód nikomu nesdělujte.\n",
-            None,
-            [email],
-        )
-    )
 
 
 def _verify_document(request: SignatureRequest) -> None:
@@ -256,56 +211,19 @@ def _send_signed(title: str, content: bytes, recipients: list[str]) -> None:
     message.send()
 
 
-@transaction.atomic
-def sign_with_code(signer: Signer, code: str, ip: str | None, user_agent: str) -> SignatureRequest:
-    request, signer = _locked(signer)
-    _check_open(request, signer)
-    if not signer.code_hash or not signer.code_expires_at:
-        raise SigningError("Nejdřív si nechte poslat kód.", 400)
-    if timezone.now() > signer.code_expires_at:
-        raise SigningError("Platnost kódu vypršela. Nechte si poslat nový.", 400)
-    if signer.code_attempts >= MAX_CODE_ATTEMPTS:
-        raise SigningError("Příliš mnoho pokusů. Nechte si poslat nový kód.", 429)
-    if not secrets.compare_digest(_code_hash(signer, code.strip()), signer.code_hash):
-        raise WrongCode()
-    _verify_document(request)
-    signer.status = Signer.Status.SIGNED
-    signer.signed_at = timezone.now()
-    signer.verified_by = "e-mailový kód"
-    signer.ip_address = ip
-    signer.user_agent = user_agent[:300]
-    signer.code_hash = ""
-    signer.save()
-    _complete_if_done(request)
-    return request
+def _tenant_signer(request: SignatureRequest, user) -> Signer:
+    signer = request.signers.select_for_update().filter(role=Signer.Role.TENANT).first()
+    if signer is None or signer.tenant is None or signer.tenant.user_id != user.pk:
+        raise SigningError("Tento dokument podepisuje jiná osoba.", 403)
+    return signer
 
 
-class WrongCode(SigningError):
-    def __init__(self):
-        super().__init__("Kód nesouhlasí.", 400)
-
-
-def sign(signer: Signer, code: str, ip: str | None, user_agent: str) -> SignatureRequest:
-    """Entry point for the API: a wrong code counts as an attempt even though the signing
-    transaction rolls back."""
-    try:
-        return sign_with_code(signer, code, ip, user_agent)
-    except WrongCode:
-        Signer.objects.filter(pk=signer.pk).update(code_attempts=F("code_attempts") + 1)
-        raise
-
-
-@transaction.atomic
-def sign_as_landlord(request: SignatureRequest, user, ip, user_agent: str) -> SignatureRequest:
-    request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
-    signer = request.signers.select_for_update().filter(role=Signer.Role.LANDLORD).first()
-    if signer is None:
-        raise SigningError("Tento dokument pronajímatel nepodepisuje.", 400)
+def _mark(request, signer, user, verified_by: str, ip, user_agent: str) -> SignatureRequest:
     _check_open(request, signer)
     _verify_document(request)
     signer.status = Signer.Status.SIGNED
     signer.signed_at = timezone.now()
-    signer.verified_by = f"přihlášení do aplikace ({user.get_username()})"
+    signer.verified_by = verified_by
     signer.user = user
     signer.ip_address = ip
     signer.user_agent = user_agent[:300]
@@ -314,16 +232,38 @@ def sign_as_landlord(request: SignatureRequest, user, ip, user_agent: str) -> Si
     return request
 
 
+def _app_login(user) -> str:
+    return f"přihlášení do aplikace ({user.get_username()})"
+
+
 @transaction.atomic
-def decline(signer: Signer, reason: str, ip, user_agent: str) -> None:
-    request, signer = _locked(signer)
+def sign_as_landlord(request: SignatureRequest, user, ip, user_agent: str) -> SignatureRequest:
+    request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
+    signer = request.signers.select_for_update().filter(role=Signer.Role.LANDLORD).first()
+    if signer is None:
+        raise SigningError("Tento dokument pronajímatel nepodepisuje.", 400)
+    return _mark(request, signer, user, _app_login(user), ip, user_agent)
+
+
+@transaction.atomic
+def sign_as_tenant(request: SignatureRequest, user, ip, user_agent: str) -> SignatureRequest:
+    request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
+    signer = _tenant_signer(request, user)
+    verified = f"přihlášení do portálu nájemníka ({user.email or user.get_username()})"
+    return _mark(request, signer, user, verified, ip, user_agent)
+
+
+@transaction.atomic
+def decline(request: SignatureRequest, user, reason: str, ip, user_agent: str) -> None:
+    request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
+    signer = _tenant_signer(request, user)
     _check_open(request, signer)
     signer.status = Signer.Status.DECLINED
     signer.declined_at = timezone.now()
     signer.decline_reason = reason.strip()[:2000]
+    signer.user = user
     signer.ip_address = ip
     signer.user_agent = user_agent[:300]
-    signer.code_hash = ""
     signer.save()
     request.status = SignatureRequest.Status.DECLINED
     request.save(update_fields=["status"])

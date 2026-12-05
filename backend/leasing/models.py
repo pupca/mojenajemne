@@ -2,6 +2,7 @@ import builtins
 import datetime as dt
 import uuid
 
+from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
@@ -94,6 +95,17 @@ class Tenant(models.Model):
     email = models.EmailField("e-mail", blank=True)
     phone = models.CharField("telefon", max_length=30, blank=True)
     note = models.TextField("interní poznámka", blank=True)
+    # Tenant portal: the account this person logs in with (the same user may rent from
+    # several organizations) and when the last invitation went out.
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="tenant_profiles",
+        verbose_name="účet v portálu",
+    )
+    portal_invited_at = models.DateTimeField("pozvánka do portálu", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

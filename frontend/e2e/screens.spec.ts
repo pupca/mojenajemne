@@ -17,7 +17,9 @@ async function check(page: Page, name: string, project: string) {
   // Sheets and dialogs slide in; axe would otherwise sample half-transparent text.
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze()
-  expect(results.violations.map((v) => `${v.id}: ${v.help} @ ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([])
+  expect(
+    results.violations.map((v) => `${v.id}: ${v.help} @ ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
+  ).toEqual([])
   await page.screenshot({ path: `test-results/screens/${project}-${name}.png`, fullPage: true })
 }
 
@@ -68,8 +70,4 @@ test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, test
     await expect(page.getByRole('dialog')).toContainText('Návrh: Byt 3A')
     await check(page, '5b-parovani-detail', project)
   }
-
-  await page.goto('/navrhy/portal')
-  await expect(page.getByRole('heading', { name: /Byt 2B/ })).toBeVisible()
-  await check(page, '6-portal-najemnika', project)
 })

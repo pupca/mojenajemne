@@ -17,6 +17,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { useBreadcrumbs } from '../components/Layout'
+import { PageSkeleton } from '../components/skeletons'
 import { FormShell } from '../components/forms'
 import { useSubmit } from '../lib/useSubmit'
 import { LeaseTerms } from '../components/LeaseTerms'
@@ -88,7 +89,7 @@ export function LeaseDetail() {
         </Button>
       </div>
     )
-  if (!lease || !balance) return <p className="text-muted-foreground">Načítám…</p>
+  if (!lease || !balance) return <PageSkeleton panels={3} />
 
   const current = balance.history.find((row) => row.remaining > 0) ?? balance.history[0]
   const status: MonthStatus | null =
