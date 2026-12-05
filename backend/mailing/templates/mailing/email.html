@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="cs" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{ email.subject }}</title>
+<style>
+  @media (max-width: 620px) {
+    .card { padding: 24px 20px !important; }
+    .outer { padding: 16px 8px !important; }
+  }
+  a { color: #165449; }
+</style>
+</head>
+{# Tables and inline styles: the layout most mail clients (Outlook included) render the same. Colours from DESIGN.md. #}
+<body style="margin:0; padding:0; background:#f7f9f6; color:#152824; -webkit-text-size-adjust:100%;">
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">{{ preheader }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7f9f6;">
+  <tr>
+    <td class="outer" align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+        <tr>
+          <td style="padding:0 4px 16px 4px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td width="28" height="28" align="center" valign="middle" style="width:28px; height:28px; background:#fbede5; border-radius:7px; color:#9a4229; font-size:15px; font-weight:800; line-height:28px;">M</td>
+                <td style="padding-left:10px; font-size:17px; font-weight:800; color:#152824; letter-spacing:-0.2px;">Moje nájemné</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td class="card" style="background:#ffffff; border:1px solid #d4ded8; border-radius:12px; padding:32px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:16px; line-height:1.6; color:#152824;">
+            <p style="margin:0 0 16px 0;">{{ email.greeting }}</p>
+            {% for p in paragraphs %}<p style="margin:0 0 16px 0;">{{ p }}</p>
+            {% endfor %}
+            {% if email.action %}
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px 0;">
+              <tr>
+                <td align="center" bgcolor="#165449" style="border-radius:8px; background:#165449;">
+                  <a href="{{ email.action.url }}" target="_blank" style="display:inline-block; padding:12px 22px; font-size:16px; font-weight:600; color:#ffffff; text-decoration:none; border-radius:8px;">{{ email.action.label }}</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:0 0 16px 0; font-size:13px; line-height:1.5; color:#435a53;">Když tlačítko nefunguje, zkopírujte do prohlížeče tento odkaz:<br><a href="{{ email.action.url }}" style="color:#165449; word-break:break-all;">{{ email.action.url }}</a></p>
+            {% endif %}
+            {% for n in notes %}<p style="margin:16px 0 0 0; font-size:14px; line-height:1.5; color:#435a53;">{{ n }}</p>
+            {% endfor %}
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:20px 4px 0 4px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:1.5; color:#435a53;">
+            Na tento e-mail neodpovídejte.{% if email.organization %} S dotazy se obraťte přímo na organizaci {{ email.organization }}.{% endif %}<br>
+            <a href="{{ site_url }}" style="color:#435a53;">{{ site_host }}</a> · <a href="{{ privacy_url }}" style="color:#435a53;">Ochrana osobních údajů</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

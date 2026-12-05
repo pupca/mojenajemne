@@ -8,12 +8,13 @@ the same e-mail. Only owners manage people, and an organization always keeps one
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+import mailing
+from mailing import Action, Email, b, password_days
 from portal.invites import password_link
 
 from .models import Membership, Organization
@@ -38,20 +39,31 @@ def send_invitation(membership: Membership, inviter) -> None:
     user = membership.user
     org = membership.organization
     who = inviter.get_full_name() or inviter.email
-    lines = [
-        f"Dobrý den,\n\n{who} vás zve do organizace {org.name} v aplikaci Moje nájemné "
-        f"jako {membership.get_role_display().lower()}."
+    role = membership.get_role_display().lower()
+    paragraphs = [
+        f"{b(who)} vás zve do organizace {b(org.name)} v aplikaci Moje nájemné jako {role}.",
+        "Budete v ní evidovat nemovitosti, nájemníky, smlouvy a platby.",
     ]
+    notes = []
     if user.has_usable_password() or user.last_login:
-        lines.append(f"Přihlaste se svým účtem:\n{_base()}/prehled")
+        action = Action("Otevřít Moje nájemné", f"{_base()}/prehled")
+        paragraphs.append("Přihlaste se svým účtem, organizaci najdete v menu organizace.")
     else:
-        lines.append(
-            f"Nastavte si heslo (odkaz platí {settings.PASSWORD_RESET_TIMEOUT // 86400} dní):\n"
-            f"{password_link(user)}"
-        )
+        action = Action("Nastavit heslo", password_link(user))
+        paragraphs.append(f"Nejdřív si nastavte heslo. Odkaz platí {password_days()} dní.")
         if settings.GOOGLE_CLIENT_ID:
-            lines.append(f"Můžete se také přihlásit přes Google s e-mailem {user.email}.")
-    send_mail(f"Pozvánka do organizace {org.name}", "\n\n".join(lines) + "\n", None, [user.email])
+            notes.append(f"Můžete se také přihlásit přes Google s e-mailem {b(user.email)}.")
+    mailing.send(
+        Email(
+            subject=f"Pozvánka do organizace {org.name}",
+            preheader=f"{who} vás zve do organizace {org.name}.",
+            paragraphs=paragraphs,
+            action=action,
+            notes=notes,
+            organization=org.name,
+        ),
+        [user.email],
+    )
     membership.invited_at = timezone.now()
     membership.invited_by = inviter
     membership.save(update_fields=["invited_at", "invited_by"])

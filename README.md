@@ -44,6 +44,8 @@ Fotky nemovitostí a dokumenty ke smlouvám se ukládají do `MEDIA_ROOT` (`prop
 
 E-maily (pozvánka do portálu s odkazem na nastavení hesla `/heslo/…`, upozornění na dokument k podpisu, obnova hesla, podepsané PDF) se bez Dockeru při `DJANGO_DEBUG=1` neodesílají, ale ukládají jako soubory do `backend/.mail/` (mimo git). V Dockeru jdou do Mailpitu. Odkazy v e-mailech začínají `APP_BASE_URL` (výchozí `http://localhost:5173`). V provozu nastav `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST`, `EMAIL_PORT`, `DEFAULT_FROM_EMAIL` a `APP_BASE_URL`.
 
+Všechny e-maily mají HTML verzi a textovou alternativu ze společné šablony (`backend/mailing/`). Modul, který e-mail posílá, popíše jen obsah (`Email`: odstavce, tlačítko, poznámky). Všechny e-maily s vymyšlenými daty vykreslí bez odeslání do souborů příkaz `DJANGO_DEBUG=1 uv run python manage.py email_preview --out /tmp/emaily` (otevři `index.html`). Odkazy v patičce vedou na `SITE_BASE_URL` (výchozí `https://mojenajemne.cz`).
+
 ### Přihlášení přes Google
 
 Přístup je jen na pozvánku: Google přihlásí jen existujícího aktivního uživatele se stejným e-mailem, který Google uvádí jako ověřený. Při prvním přihlášení se Google účet k uživateli připojí. Registrace přes Google není. Bez nastaveného klienta se tlačítko na přihlašovací stránce nezobrazí.

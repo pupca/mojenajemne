@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "signing",
     "portal",
     "banking",
+    "mailing",
 ]
 
 MIDDLEWARE = [
@@ -199,6 +200,8 @@ EMAIL_FILE_PATH = os.environ.get("EMAIL_FILE_PATH", str(BASE_DIR / ".mail"))
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Moje nájemné <noreply@mojenajemne.cz>")
 # Public address of the app, used in links sent by e-mail (signing links).
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:5173")
+# The public website (homepage, privacy policy), linked from the footer of every e-mail.
+SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://mojenajemne.cz")
 # Bank notices: each organization has <token>@INBOUND_EMAIL_DOMAIN (a catch-all mailbox).
 INBOUND_EMAIL_DOMAIN = os.environ.get("INBOUND_EMAIL_DOMAIN", "avize.localhost")
 # Notices delivered as files (Amazon SES → S3 → this directory on the server, infra/README.md).

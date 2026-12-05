@@ -1,0 +1,13 @@
+{% autoescape off %}{{ email.greeting }}
+{% for p in paragraphs %}
+{{ p }}
+{% endfor %}{% if email.action %}
+{{ email.action.label }}:
+{{ email.action.url }}
+{% endif %}{% for n in notes %}
+{{ n }}
+{% endfor %}
+--
+Moje nájemné · {{ site_url }}
+Na tento e-mail neodpovídejte.{% if email.organization %} S dotazy se obraťte přímo na organizaci {{ email.organization }}.{% endif %}
+{% endautoescape %}

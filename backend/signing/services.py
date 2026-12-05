@@ -7,11 +7,12 @@ confirmation. The contact person gets portal access automatically with the first
 import hashlib
 
 from django.core.files.base import ContentFile
-from django.core.mail import EmailMessage, send_mail
 from django.db import transaction
 from django.utils import timezone
 
+import mailing
 from leasing.models import LeaseDocument
+from mailing import Action, Email, b
 from portal import invites
 
 from . import pdf
@@ -39,13 +40,22 @@ def _notify_tenant(signer: Signer) -> None:
     if not invites.can_log_in(tenant):
         invites.invite(tenant, document=document)
         return
-    body = (
-        f"Dobrý den,\n\n{signer.request.organization.name} vás žádá o podpis dokumentu "
-        f"„{document.title}“ k nájmu {document.lease.property.name}.\n\n"
-        f"Dokument si přečtěte a podepište v portálu nájemníka:\n"
-        f"{invites.portal_link(document.lease)}\n"
+    organization = signer.request.organization.name
+    mailing.send(
+        Email(
+            subject=f"Dokument k podpisu: {document.title}",
+            preheader=f"{organization} vás žádá o podpis dokumentu {document.title}.",
+            paragraphs=[
+                f"{b(organization)} vás žádá o podpis dokumentu {b(document.title)} "
+                f"k nájmu {b(document.lease.property.name)}.",
+                "Dokument si v portálu nájemníka přečtěte a podepište, nebo podpis odmítněte "
+                "s uvedením důvodu.",
+            ],
+            action=Action("Otevřít dokument v portálu", invites.portal_link(document.lease)),
+            organization=organization,
+        ),
+        [signer.email],
     )
-    send_mail(f"Dokument k podpisu: {document.title}", body, None, [signer.email])
 
 
 def active_request(document: LeaseDocument) -> SignatureRequest | None:
@@ -195,20 +205,28 @@ def _complete_if_done(request: SignatureRequest) -> None:
     request.save(update_fields=["status", "completed_at", "signed_file", "signed_sha256"])
     recipients = sorted({s.email for s in request.signers.all() if s.email})
     title = request.document.title
-    transaction.on_commit(lambda: _send_signed(title, content, recipients))
+    organization = request.organization.name
+    transaction.on_commit(lambda: _send_signed(title, content, recipients, organization))
 
 
-def _send_signed(title: str, content: bytes, recipients: list[str]) -> None:
+def _send_signed(title: str, content: bytes, recipients: list[str], organization: str) -> None:
     if not recipients:
         return
-    message = EmailMessage(
-        f"Podepsáno: {title}",
-        f"Dobrý den,\n\ndokument „{title}“ podepsali všichni. Podepsané PDF se záznamem "
-        "o podpisu je v příloze.\n",
-        to=recipients,
+    mailing.send(
+        Email(
+            subject=f"Podepsáno: {title}",
+            preheader=f"Dokument {title} podepsaly všechny strany.",
+            paragraphs=[
+                f"dokument {b(title)} podepsaly všechny strany.",
+                "Podepsané PDF je v příloze. Za původními stránkami najdete stránku Podpisy "
+                "a záznam o podpisu s časem a způsobem ověření každé strany.",
+            ],
+            notes=["PDF si uložte. Najdete ho i v aplikaci u dokumentu ke smlouvě."],
+            organization=organization,
+        ),
+        recipients,
+        attachments=[(f"{title} - podepsáno.pdf", content, "application/pdf")],
     )
-    message.attach(f"{title} - podepsáno.pdf", content, "application/pdf")
-    message.send()
 
 
 def _tenant_signer(request: SignatureRequest, user) -> Signer:

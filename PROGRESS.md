@@ -12,6 +12,11 @@
 
 ## Dokončené kroky
 
+- **5. prosince 2026 — HTML šablony e-mailů** (větev `emaily-sablony`, nenasazeno).
+  - Nová aplikace `backend/mailing/`: `Email` (oslovení, odstavce, jedno tlačítko, poznámky, preheader, organizace) se vykreslí společnou HTML šablonou (tabulky a inline styly kvůli Outlooku, barvy z DESIGN.md, logo, tlačítko s odkazem i pod ním, patička s webem a zásadami) a textovou alternativou. `b()` zvýrazní hodnotu tučně; veškerý text se escapuje.
+  - Na šablonu převedeno všech pět e-mailů: pozvánka do organizace, pozvánka do portálu (i s dokumentem k podpisu), obnova hesla, upozornění na dokument k podpisu, podepsané PDF v příloze.
+  - `manage.py email_preview --out DIR` vykreslí všechny e-maily s vymyšlenými daty v transakci, která se vrátí, nic neodešle.
+  - *Ověření*: `uv run pytest` → 124 passed (nové `tests/test_mailing.py`: obě verze nesou text, tlačítko a patičku; `<script>` v názvu dokumentu se escapuje; HTML a příloha v testech pozvánky a podpisu). Ruff čistý. `npx playwright test` → 32 passed (první běh: 1 nestabilní axe v `bank.spec.ts`, samostatně i v opakovaném běhu prošel). Náhledy zkontrolované v prohlížeči na mobilu i desktopu.
 - **5. prosince 2026 — Přeposílání pošty pro admin@mojenajemne.cz** (větev `preposilani-posty`, navazuje na `ochrana-udaju`).
   - SES pravidlo `forward` pro `forward_addresses` (výchozí `admin`) uloží zprávu do `s3://…/mail/` (30 dní) a spustí Lambdu `infra/mail-forwarder/forward.py`. Ta zprávu pošle znovu z `preposlano@mojenajemne.cz` (DKIM domény, projde DMARC), jméno odesílatele dá do From a jeho adresu do Reply-To. Zprávu s virem zahodí, spam označí `[SPAM?]` v předmětu, zprávu nad 9 MB nahradí upozorněním s klíčem v S3. Cílová adresa je jen v SSM `/mojenajemne/mail/forward-to`.
   - `dns_records` obsahuje MX `mojenajemne.cz` → `inbound-smtp.eu-north-1.amazonaws.com`.
