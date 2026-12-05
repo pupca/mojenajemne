@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
@@ -49,6 +51,14 @@ class Unit(models.Model):
     status = models.CharField(
         "stav", max_length=20, choices=Status.choices, default=Status.AVAILABLE
     )
+    # Parameters for listings. Asking amounts are in haléře like everything else.
+    area = models.DecimalField("plocha (m²)", max_digits=7, decimal_places=1, null=True, blank=True)
+    layout = models.CharField("dispozice", max_length=20, blank=True)
+    floor = models.SmallIntegerField("podlaží", null=True, blank=True)
+    asking_rent = models.BigIntegerField("nabízené nájemné", null=True, blank=True)
+    asking_services = models.BigIntegerField("nabízené zálohy", null=True, blank=True)
+    available_from = models.DateField("volné od", null=True, blank=True)
+    description = models.TextField("popis", blank=True)
 
     class Meta:
         verbose_name = "jednotka"
@@ -57,6 +67,31 @@ class Unit(models.Model):
 
     def __str__(self) -> str:
         return f"{self.label} ({self.property})"
+
+
+def unit_photo_path(photo: "UnitPhoto", filename: str) -> str:
+    # Random names: a path alone never reveals or guesses another photo.
+    return f"units/{photo.organization_id}/{photo.unit_id}/{uuid.uuid4().hex}.jpg"
+
+
+class UnitPhoto(models.Model):
+    """A photo of a unit, stored privately and served only through the API."""
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="photos")
+    image = models.FileField("fotka", upload_to=unit_photo_path)
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    position = models.PositiveIntegerField("pořadí", default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "fotka jednotky"
+        verbose_name_plural = "fotky jednotek"
+        ordering = ["position", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.unit} #{self.position}"
 
 
 class Tenant(models.Model):

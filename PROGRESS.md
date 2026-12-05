@@ -1,10 +1,10 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) a rozhraní na shadcn/ui s návrhy obrazovek (PR #3). Oddělení nemovitostí a nájemníků čeká na revizi v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) rozhraní na shadcn/ui s návrhy obrazovek (PR #3) a oddělení nemovitostí a nájemníků (PR #4). Fotky, parametry jednotky a inzerát čekají na revizi v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Sloučeno PR #1–#3, nemovitosti a nájemníci v revizi | Fotky, parametry jednotky a inzerát. Dále korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
+| Evidence nájmu | Sloučeno PR #1–#4, fotky a inzerát v revizi | Korekce u dodatků se zpětnou účinností, přihlášení přes Google/Facebook a pozvánky. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
 | Portál | Plánováno, návrh na `/navrhy/portal` | Navázat na smlouvu, historii, QR platbu a oprávnění z etapy 1. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
@@ -61,9 +61,20 @@
   - `cd frontend && npx tsc -b && npm run lint && npm run build` → OK.
   - `npm run e2e` po `flush && seed_demo` → 8 passed. `lease-forms.spec.ts` prochází postup Nový nájemník se spolunájemníkem, detail nájemníka a historii jednotky. `screens.spec.ts` kontroluje axe na všech nových obrazovkách na 1440 i 390 px. Snímky jsou v `design/mojenajemne.fig` na stránce „Nemovitosti a nájemníci 2026-12-05“.
 
+- **5. prosince 2026 — Fotky, parametry jednotky a inzerát** (větev `claude/fotky-inzerat` z `main` po sloučení PR #4).
+  - *Model* (`backend/leasing/models.py`, migrace `0002_unit_listing`): jednotka má plochu, dispozici, podlaží, nabízené nájemné a zálohy (haléře), volné od a popis. Nový `UnitPhoto` s pořadím. První fotka je titulní.
+  - *Fotky* (`backend/leasing/photos.py`): upload je nedůvěryhodný vstup. Pillow ověří obrázek (JPEG, PNG, WebP, HEIF; nejvýše 15 MB a 60 Mpx), otočí podle EXIF, zmenší na 2560 px a uloží znovu jako JPEG. Tím odstraní GPS a údaje o fotoaparátu. Soubor má náhodné jméno pod `MEDIA_ROOT/units/<org>/<unit>/`. Nejvýše 30 fotek na jednotku (kontrola pod zámkem jednotky). `MEDIA_URL` není: soubory vrací jen API s kontrolou organizace (`…/photos/<id>/file/`, `Cache-Control: private`).
+  - *API*: `/units/<id>/photos/` (seznam, nahrání multipart `image`, smazání, `reorder/`), `/units/<id>/listing/` (titulek a text inzerátu generovaný na serveru, `backend/leasing/listing.py`) a `/units/<id>/photos-zip/` (fotky v pořadí jako ZIP).
+  - *Rozhraní* (`frontend/src/components/UnitListing.tsx` na `/jednotky/:id`): karta Inzerát (u volné jednotky zvýrazněná) s dialogem, kde jde text upravit, zkopírovat a stáhnout fotky jako ZIP. Dále panel Parametry a nabídka s dialogem úprav a panel Fotky s nahráním více souborů najednou (chyba u konkrétního souboru), posunem pořadí a smazáním po potvrzení.
+  - *Demo data*: volný Byt 3A s parametry a dvěma syntetickými fotkami nakreslenými v Pillow.
+- **Ověření (lokálně, macOS, PostgreSQL 14)**
+  - `cd backend && uv run pytest` → 44 passed (9 nových v `tests/test_photos.py`: odstranění EXIF a GPS, otočení a zmenšení, soukromé servírování, odmítnutí neobrázku a GIF, limit počtu, pořadí a titulní fotka, smazání souboru, izolace organizací a anonymní přístup, text inzerátu, ZIP, validace parametrů). Ruff je čistý.
+  - `cd frontend && npx tsc -b && npm run build` → OK, `npm run lint` → 0 chyb.
+  - `npm run e2e` po `flush && seed_demo` → 10 passed. Nový `e2e/unit-listing.spec.ts` na 1440 i 390 px: nová jednotka, parametry s chybou částky, nahrání dvou fotek a odmítnutí neobrázku, změna titulní fotky, text inzerátu, kopírování do schránky, stažení ZIP, smazání fotky, axe bez porušení. `screens.spec.ts` přidává snímky volné jednotky a dialogu inzerátu.
+  - Neověřeno: nahrání HEIC z iPhonu na skutečném zařízení (Pillow ho čte jen s pluginem, bez něj upload vrátí srozumitelnou chybu).
+
 ## Zbývá v etapě 1
 
-- **Fotky, parametry jednotky a inzerát** (nejbližší krok): plocha, dispozice, podlaží a nabízená cena, soukromé úložiště fotek a text inzerátu ke zkopírování.
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.
 
 - **Přihlášení přes Google/Facebook a pozvánky** (django-allauth, bez veřejné registrace). Teď funguje jen e-mail a heslo pro uživatele založené v adminu.

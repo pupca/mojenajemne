@@ -4,6 +4,20 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 5. prosince 2026 — Text inzerátu obsahuje nezlomitelné mezery
+
+- **Příznak** — E2E kontrola `toHaveValue(/12 900 Kč/)` selže, i když text v poli vypadá stejně.
+- **Příčina** — `leasing/listing.py` dává mezi číslice a jednotky nezlomitelnou mezeru (U+00A0), aby se „12 900 Kč“ v příspěvku nezalomilo. `toContainText` mezery normalizuje, `toHaveValue` ne.
+- **Prevence** — V regulárních výrazech nad hodnotou pole použij `\s`, který U+00A0 zahrnuje.
+- **Důkaz** — `frontend/e2e/unit-listing.spec.ts`.
+
+### 5. prosince 2026 — Vodorovně posuvný pruh bez klávesnice
+
+- **Příznak** — Axe na 390 px hlásí `scrollable-region-focusable` u náhledů fotek v dialogu inzerátu.
+- **Příčina** — `overflow-x-auto` na seznamu bez fokusovatelného obsahu vytvoří oblast, kterou nejde posunout klávesnicí.
+- **Prevence** — Krátké řady náhledů zalamuj (`flex-wrap`). Posuvnou oblast použij jen s fokusovatelným obsahem nebo `tabIndex={0}` a popiskem.
+- **Důkaz** — `frontend/e2e/screens.spec.ts` (snímek `1e-inzerat`).
+
 ### 5. prosince 2026 — E2E testy zapisují do sdílené databáze
 
 - **Příznak** — Druhé spuštění `npm run e2e` selže na mobilním projektu, zůstatek už není 8 000 Kč.

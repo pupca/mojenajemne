@@ -35,7 +35,7 @@ Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 - **Nemovitosti a nájemníci jsou oddělené.** Hlavní navigace správce má sekce **Přehled**, **Nemovitosti**, **Nájemníci**, **Platby a banka**, **Dokumenty** a **Vyúčtování**. Nájemní smlouva v hlavní navigaci není.
 - **Nemovitosti.** Nemovitost obsahuje jednotky. U jednotky je vidět, zda je volná nebo obsazená, aktuální nájemník a **historie nájemníků** podle smluv.
 - **Nájemník je samostatná osoba** s kontaktními údaji. Smlouva vzniká přidělením jednotky nájemníkovi. Jedna smlouva může mít více nájemníků a jeden nájemník může mít více smluv, současných i minulých. Detail nájemníka ukazuje jeho smlouvy, zůstatek a platby. Detail smlouvy je dostupný z nájemníka i z jednotky.
-- **Inzerát volné jednotky.** Jednotka má fotky, parametry (plocha, dispozice, podlaží) a nabízenou cenu. Z volné jednotky lze připravit text inzerátu a sadu fotek ke zkopírování, například pro Facebook. Aplikace sama na sociální sítě nepublikuje. Dodává se samostatně po oddělení nemovitostí a nájemníků.
+- **Inzerát volné jednotky.** Jednotka má fotky, parametry (plocha, dispozice, podlaží) a nabízenou cenu. Z volné jednotky lze připravit text inzerátu a sadu fotek ke zkopírování, například pro Facebook. Aplikace sama na sociální sítě nepublikuje. Fotky jsou soukromé, před uložením se z nich odstraní poloha a údaje o fotoaparátu a stahují se jen po kontrole oprávnění.
 - **Splátky bez jednotky (později).** Model osoby a smlouvy navrhni tak, aby šlo později evidovat dohodu o splátkách bez jednotky, například půjčku 10 000 Kč splácenou po 1 000 Kč měsíčně. Využije stejné předpisy, platby, saldo a párování. Obrazovky pro splátky nejsou součástí etapy 1.
 
 ## Role a přístup

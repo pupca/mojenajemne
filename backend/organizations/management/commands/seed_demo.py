@@ -1,13 +1,33 @@
 import datetime as dt
+from decimal import Decimal
+from io import BytesIO
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from PIL import Image, ImageDraw
 
-from leasing.models import ChargeRule, Lease, Property, Tenant, Unit
+from leasing.models import ChargeRule, Lease, Property, Tenant, Unit, UnitPhoto
 from organizations.models import Membership, Organization
 
 DEMO_PASSWORD = "demo-heslo-2026"
+
+
+DEMO_ROOMS = [((236, 228, 214), (176, 132, 92)), ((222, 232, 226), (150, 120, 90))]
+
+
+def demo_room(wall, floor) -> bytes:
+    """A plain drawn room as a stand-in photo: no real flat appears in demo data."""
+    image = Image.new("RGB", (1200, 800), wall)
+    draw = ImageDraw.Draw(image)
+    draw.polygon([(0, 560), (1200, 560), (1200, 800), (0, 800)], fill=floor)
+    draw.rectangle([760, 150, 1040, 470], fill=(206, 226, 240), outline=(255, 255, 255), width=18)
+    draw.rectangle([160, 420, 560, 560], fill=(110, 120, 116))
+    draw.text((40, 40), "Ukázková fotka", fill=(90, 90, 90))
+    out = BytesIO()
+    image.save(out, "JPEG", quality=85)
+    return out.getvalue()
 
 
 class Command(BaseCommand):
@@ -99,6 +119,31 @@ class Command(BaseCommand):
                 organization=pilot, name="Tomáš Beneš", defaults={"phone": "+420 600 000 002"}
             )
             former.tenants.add(tomas)
+
+        # A vacant flat with listing parameters and generated (synthetic) photos.
+        vacant, _ = Unit.objects.get_or_create(
+            organization=pilot,
+            property=house,
+            label="Byt 3A",
+            defaults={
+                "layout": "2+kk",
+                "area": Decimal("54"),
+                "floor": 3,
+                "asking_rent": 18_500_00,
+                "asking_services": 3_500_00,
+                "description": (
+                    "Světlý byt po rekonstrukci, kuchyňská linka se spotřebiči, sklep. "
+                    "Tramvaj 3 minuty pěšky. Nekuřáci, bez domácích zvířat."
+                ),
+            },
+        )
+        if not vacant.photos.exists():
+            for position, (wall, floor) in enumerate(DEMO_ROOMS):
+                photo = UnitPhoto(
+                    organization=pilot, unit=vacant, width=1200, height=800, position=position
+                )
+                photo.image.save("demo.jpg", ContentFile(demo_room(wall, floor)), save=False)
+                photo.save()
 
         other_house, _ = Property.objects.get_or_create(organization=other, name="Na Kopci 3")
         Unit.objects.get_or_create(organization=other, property=other_house, label="Byt 1A")

@@ -8,6 +8,7 @@ dependencies = [
     "dj-database-url>=2",
     "django>=5.2,<5.3",
     "djangorestframework>=3.16",
+    "pillow>=13.0.0",
     "psycopg[binary]>=3.2",
 ]
 

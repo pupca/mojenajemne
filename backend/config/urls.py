@@ -20,6 +20,9 @@ lease.register("amendments", leasing_api.AmendmentViewSet, basename="lease-amend
 lease.register("charges", ledger_api.ChargeViewSet, basename="lease-charge")
 lease.register("deposits", ledger_api.DepositViewSet, basename="lease-deposit")
 
+unit = SimpleRouter()
+unit.register("photos", leasing_api.UnitPhotoViewSet, basename="unit-photo")
+
 admin.site.site_header = "Moje nájemné · správa"
 admin.site.site_title = "Moje nájemné"
 
@@ -31,4 +34,5 @@ urlpatterns = [
     path("api/auth/me/", org_api.me),
     path("api/orgs/<int:org_id>/", include(org.urls)),
     path("api/orgs/<int:org_id>/leases/<int:lease_id>/", include(lease.urls)),
+    path("api/orgs/<int:org_id>/units/<int:unit_id>/", include(unit.urls)),
 ]

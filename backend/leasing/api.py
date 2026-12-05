@@ -1,19 +1,33 @@
 import datetime as dt
+import tempfile
+import zipfile
+from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Max, Prefetch
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from organizations.permissions import OrganizationScopedMixin
 
-from . import services
-from .models import Amendment, AmendmentChange, ChargeRule, Lease, Property, Tenant, Unit
+from . import listing, photos, services
+from .models import (
+    Amendment,
+    AmendmentChange,
+    ChargeRule,
+    Lease,
+    Property,
+    Tenant,
+    Unit,
+    UnitPhoto,
+)
 
 
 class OrgRelatedField(serializers.PrimaryKeyRelatedField):
@@ -90,6 +104,21 @@ class PropertySerializer(serializers.ModelSerializer):
         return self._states(obj).count("vacant")
 
 
+def photo_url(photo: UnitPhoto) -> str:
+    return f"/api/orgs/{photo.organization_id}/units/{photo.unit_id}/photos/{photo.pk}/file/"
+
+
+class UnitPhotoSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UnitPhoto
+        fields = ["id", "url", "width", "height", "position"]
+
+    def get_url(self, obj):
+        return photo_url(obj)
+
+
 class UnitSerializer(serializers.ModelSerializer):
     property = OrgRelatedField(queryset=Property.objects.all())
     property_name = serializers.CharField(source="property.name", read_only=True)
@@ -109,7 +138,32 @@ class UnitSerializer(serializers.ModelSerializer):
             "status",
             "occupancy",
             "current_lease",
+            "area",
+            "layout",
+            "floor",
+            "asking_rent",
+            "asking_services",
+            "available_from",
+            "description",
+            "photo_count",
+            "cover_photo",
         ]
+        extra_kwargs = {
+            "area": {"min_value": Decimal("0.1")},
+            "floor": {"min_value": -5, "max_value": 200},
+            "asking_rent": {"min_value": 0},
+            "asking_services": {"min_value": 0},
+        }
+
+    photo_count = serializers.SerializerMethodField()
+    cover_photo = serializers.SerializerMethodField()
+
+    def get_photo_count(self, obj):
+        return len(obj.photos.all())
+
+    def get_cover_photo(self, obj):
+        first = next(iter(obj.photos.all()), None)
+        return photo_url(first) if first else None
 
     def get_occupancy(self, obj):
         return occupancy(obj, timezone.localdate())
@@ -123,9 +177,10 @@ class UnitDetailSerializer(UnitSerializer):
     """A unit with its tenant history: every lease, newest first."""
 
     leases = serializers.SerializerMethodField()
+    photos = UnitPhotoSerializer(many=True, read_only=True)
 
     class Meta(UnitSerializer.Meta):
-        fields = [*UnitSerializer.Meta.fields, "leases"]
+        fields = [*UnitSerializer.Meta.fields, "leases", "photos"]
 
     def get_leases(self, obj):
         return [lease_summary(lease) for lease in obj.leases.all()]
@@ -445,10 +500,120 @@ class UnitViewSet(OrgModelViewSet):
         return UnitDetailSerializer if self.action == "retrieve" else UnitSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset().select_related("property").prefetch_related(LEASES_FOR_SUMMARY)
+        qs = (
+            super()
+            .get_queryset()
+            .select_related("property")
+            .prefetch_related(LEASES_FOR_SUMMARY, "photos")
+        )
         if prop := self.request.query_params.get("property"):
             qs = qs.filter(property_id=prop) if prop.isdigit() else qs.none()
         return qs
+
+    @action(detail=True, methods=["get"])
+    def listing(self, request, *args, **kwargs):
+        unit = self.get_object()
+        return Response(
+            {
+                "title": listing.listing_title(unit),
+                "text": listing.listing_text(unit),
+                "photo_count": len(unit.photos.all()),
+            }
+        )
+
+    @action(detail=True, methods=["get"], url_path="photos-zip")
+    def photos_zip(self, request, *args, **kwargs):
+        unit = self.get_object()
+        name = slugify(unit.label) or "jednotka"
+        buffer = tempfile.SpooledTemporaryFile(max_size=10 * 1024 * 1024)
+        # JPEGs do not compress further; store them as they are.
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+            for index, photo in enumerate(unit.photos.all(), start=1):
+                with photo.image.open("rb") as f:
+                    archive.writestr(f"{name}-{index:02d}.jpg", f.read())
+        buffer.seek(0)
+        response = FileResponse(
+            buffer, as_attachment=True, filename=f"{name}-fotky.zip", content_type="application/zip"
+        )
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class UnitPhotoViewSet(
+    OrganizationScopedMixin,
+    mixins.ListModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Photos under /units/<unit_id>/photos/. Upload one file per request in field "image"."""
+
+    serializer_class = UnitPhotoSerializer
+    parser_classes = [MultiPartParser, JSONParser]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        self.unit = get_object_or_404(
+            Unit, organization=self.organization, pk=self.kwargs["unit_id"]
+        )
+
+    def get_queryset(self):
+        return UnitPhoto.objects.filter(unit=self.unit)
+
+    def create(self, request, *args, **kwargs):
+        upload = request.FILES.get("image")
+        if upload is None:
+            return Response({"image": "Vyberte fotku."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            content, width, height = photos.process_photo(upload)
+        except photos.PhotoError as exc:
+            return Response({"image": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            # Lock the unit so concurrent uploads get distinct positions and respect the limit.
+            Unit.objects.select_for_update().get(pk=self.unit.pk)
+            existing = UnitPhoto.objects.filter(unit=self.unit)
+            if existing.count() >= photos.MAX_PHOTOS_PER_UNIT:
+                return Response(
+                    {"image": f"Jednotka může mít nejvýš {photos.MAX_PHOTOS_PER_UNIT} fotek."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            last = existing.aggregate(m=Max("position"))["m"]
+            photo = UnitPhoto(
+                organization=self.organization,
+                unit=self.unit,
+                width=width,
+                height=height,
+                position=0 if last is None else last + 1,
+            )
+            photo.image.save(content.name, content, save=False)
+            photo.save()
+        return Response(UnitPhotoSerializer(photo).data, status=status.HTTP_201_CREATED)
+
+    def perform_destroy(self, instance):
+        storage, name = instance.image.storage, instance.image.name
+        instance.delete()
+        transaction.on_commit(lambda: storage.delete(name))
+
+    @action(detail=True, methods=["get"])
+    def file(self, request, *args, **kwargs):
+        photo = self.get_object()
+        response = FileResponse(photo.image.open("rb"), content_type="image/jpeg")
+        response["Cache-Control"] = "private, max-age=3600"
+        return response
+
+    @action(detail=False, methods=["post"])
+    def reorder(self, request, *args, **kwargs):
+        """Body {"order": [photo ids]}: the first one becomes the cover photo."""
+        order = request.data.get("order")
+        current = set(self.get_queryset().values_list("id", flat=True))
+        if not isinstance(order, list) or set(order) != current or len(order) != len(current):
+            return Response(
+                {"order": "Pošlete pořadí všech fotek jednotky."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        with transaction.atomic():
+            for position, photo_id in enumerate(order):
+                UnitPhoto.objects.filter(pk=photo_id, unit=self.unit).update(position=position)
+        return Response(UnitPhotoSerializer(self.get_queryset(), many=True).data)
 
 
 class TenantViewSet(OrgModelViewSet):
