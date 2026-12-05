@@ -221,3 +221,10 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Klíče jsou UUIDv7 z `config.ids.uuid7` (čas + čítač v rámci milisekundy), takže pořadí vzniku platí dál. Kde na pořadí záleží napříč procesy, řaď podle explicitního pole (datum, `position`). ID od klienta mimo URL parsuj přes `config.ids.parse_id`, filtr UUID sloupce neplatnou hodnotou spadne.
 - **Ověření** — `backend/tests/test_ids.py`, `tests/test_signing.py` (pořadí podepisujících).
 
+### 6. prosince 2026 — Hláška o výsledku dřív, než stránka dokončí akci
+
+- **Příznak** — `bank.spec.ts` občas (asi 1× z 10) selhal na axe `color-contrast` u tlačítek „Nahrát avízo“ a „Nesouvisí s nájmem“ s kontrastem kolem poloviny běžného; po kontrole už žádná animace neběžela.
+- **Příčina** — `run()` v `Bank.tsx` nastavil hlášku hned po odpovědi API, ale `busy` (zakázaná tlačítka s `opacity-50`) zrušil až po novém načtení seznamů. Test čekal na hlášku, spustil axe a tlačítka se povolila uprostřed kontroly; `waitForFunction` na animace proběhl ještě před začátkem přechodu.
+- **Prevence** — Hlášku o dokončené akci zobrazuj až ve chvíli, kdy stránka dokončí i navazující načtení, tedy spolu s ukončením `busy`. Pro test je hláška jediný signál, že je stránka hotová. Při podezření na nestabilní axe vypiš `n.any[].data` (barvy, poměr) a opakuj spec s `--repeat-each`.
+- **Ověření** — `npx playwright test e2e/bank.spec.ts --project desktop --repeat-each 40` → 40 passed (před opravou 1 selhání z 10–15).
+

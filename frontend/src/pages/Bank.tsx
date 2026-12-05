@@ -31,8 +31,10 @@ export function Bank() {
     setMessage('')
     setError('')
     try {
-      setMessage(await request())
+      const done = await request()
       await Promise.all([open.reload(), handled.reload()])
+      // Announce the result once the lists show it and the buttons are enabled again.
+      setMessage(done)
     } catch (e) {
       setError(Object.values(fieldErrors(e))[0] ?? (e instanceof ApiError ? e.message : 'Akce se nepodařila.'))
     } finally {
