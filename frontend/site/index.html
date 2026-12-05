@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Moje nájemné — nájmy, platby a smlouvy na jednom místě</title>
+    <meta
+      name="description"
+      content="Aplikace pro pronajímatele a správce bytů: předpisy nájemného, příchozí platby z bankovních avíz, smlouvy, dodatky, podpisy a portál nájemníka."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="./site.css" />
+  </head>
+  <body class="min-h-screen">
+    <a href="#obsah" class="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded-lg focus:bg-card focus:p-2">Přeskočit na obsah</a>
+    <header class="border-b border-border bg-card">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <a href="/" class="flex items-center gap-2 font-display text-lg font-extrabold" aria-label="Moje nájemné, úvod">
+          <span class="flex size-8 items-center justify-center rounded-lg bg-brand text-brand-foreground">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+          </span>
+          Moje nájemné
+        </a>
+        <a href="%VITE_APP_URL%" class="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">Přihlásit se</a>
+      </div>
+    </header>
+
+    <main id="obsah">
+      <section class="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:py-20">
+        <div>
+          <p class="mb-3 inline-flex rounded-full bg-brand px-3 py-1 text-sm font-semibold text-brand-foreground">Pro pronajímatele a správce bytů</p>
+          <h1 class="font-display text-4xl leading-tight font-extrabold sm:text-5xl">Nájmy, platby a smlouvy na jednom místě.</h1>
+          <p class="mt-5 max-w-xl text-lg leading-8 text-muted-foreground">
+            Moje nájemné hlídá, kdo zaplatil, co je po splatnosti a kde je která smlouva. Platby načte z bankovních avíz a nájemník má vlastní portál s QR platbou a dokumenty.
+          </p>
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            <a href="%VITE_APP_URL%" class="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary-hover">Přihlásit se do aplikace</a>
+            <a href="#funkce" class="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-5 font-semibold hover:bg-accent">Co aplikace umí</a>
+          </div>
+          <p class="mt-4 text-sm text-muted-foreground">Aplikace je v pilotním provozu. Přístup je zatím jen na pozvánku.</p>
+        </div>
+
+        <!-- An illustration of the lease detail with made-up data. -->
+        <figure class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-label="Ukázka detailu nájemní smlouvy s vymyšlenými údaji">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p class="font-semibold">Byt 2+kk, Lipová 12</p>
+              <p class="text-sm text-muted-foreground">Jana Ukázková · splatnost 15. v měsíci</p>
+            </div>
+            <span class="rounded-full bg-warning-bg px-2.5 py-1 text-xs font-semibold text-warning-fg">Částečně uhrazeno</span>
+          </div>
+          <div class="mt-5 rounded-xl bg-muted p-4">
+            <p class="text-sm text-muted-foreground">Zbývá uhradit</p>
+            <p class="tabular font-display text-4xl font-extrabold">4 500 Kč</p>
+            <p class="mt-1 text-sm text-muted-foreground">Příští splatnost 15. 1. 2027</p>
+          </div>
+          <table class="mt-5 w-full text-sm">
+            <caption class="sr-only">Předpisy po měsících</caption>
+            <thead class="text-left text-muted-foreground">
+              <tr><th class="pb-2 font-medium">Měsíc</th><th class="pb-2 text-right font-medium">Předpis</th><th class="pb-2 text-right font-medium">Stav</th></tr>
+            </thead>
+            <tbody class="tabular">
+              <tr class="border-t border-border"><td class="py-2">Leden</td><td class="py-2 text-right">18 500 Kč</td><td class="py-2 text-right"><span class="rounded-full bg-warning-bg px-2 py-0.5 text-xs font-semibold text-warning-fg">Zbývá 4 500 Kč</span></td></tr>
+              <tr class="border-t border-border"><td class="py-2">Prosinec</td><td class="py-2 text-right">18 500 Kč</td><td class="py-2 text-right"><span class="rounded-full bg-success-bg px-2 py-0.5 text-xs font-semibold text-success-fg">Zaplaceno</span></td></tr>
+              <tr class="border-t border-border"><td class="py-2">Listopad</td><td class="py-2 text-right">18 500 Kč</td><td class="py-2 text-right"><span class="rounded-full bg-success-bg px-2 py-0.5 text-xs font-semibold text-success-fg">Zaplaceno</span></td></tr>
+            </tbody>
+          </table>
+        </figure>
+      </section>
+
+      <section id="funkce" class="border-y border-border bg-card">
+        <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <h2 class="font-display text-3xl font-bold">Co aplikace umí</h2>
+          <p class="mt-3 max-w-2xl text-muted-foreground">Vše, co pronajímatel jinak dohledává v tabulkách, výpisech z účtu a e-mailech.</p>
+          <ul class="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            <li>
+              <h3 class="font-semibold">Předpisy a zůstatek</h3>
+              <p class="mt-2 leading-7 text-muted-foreground">Nájemné a služby se předepisují samy každý měsíc. U každé smlouvy vidíte, kolik zbývá zaplatit, co je po splatnosti a jaký je přeplatek.</p>
+            </li>
+            <li>
+              <h3 class="font-semibold">Platby z bankovních avíz</h3>
+              <p class="mt-2 leading-7 text-muted-foreground">Přesměrujte avíza o příchozích platbách z banky na adresu své organizace. Aplikace je načte a podle variabilního symbolu navrhne, ke které smlouvě patří. Zatím umíme avíza Air Bank.</p>
+            </li>
+            <li>
+              <h3 class="font-semibold">Smlouvy a dodatky</h3>
+              <p class="mt-2 leading-7 text-muted-foreground">Změny nájemného zadáte dodatkem s datem účinnosti a předem uvidíte jeho dopad na měsíční platbu. Historie smlouvy zůstává pohromadě.</p>
+            </li>
+            <li>
+              <h3 class="font-semibold">Podpis dokumentů</h3>
+              <p class="mt-2 leading-7 text-muted-foreground">Smlouvu nebo dodatek pošlete nájemníkovi k podpisu. Po podpisu obou stran vznikne PDF se stránkou podpisů a záznamem o ověření.</p>
+            </li>
+            <li>
+              <h3 class="font-semibold">Portál nájemníka</h3>
+              <p class="mt-2 leading-7 text-muted-foreground">Nájemník vidí, kolik a kam platit, QR kód pro platbu, historii plateb a zveřejněné dokumenty. Funguje dobře i na telefonu.</p>
+            </li>
+            <li>
+              <h3 class="font-semibold">Nemovitosti a inzerát</h3>
+              <p class="mt-2 leading-7 text-muted-foreground">Byty, domy i garáže s fotkami a parametry. Pro volnou nemovitost připraví text inzerátu a fotky ke stažení.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <h2 class="font-display text-3xl font-bold">Jak začít</h2>
+        <ol class="mt-10 grid gap-8 md:grid-cols-3">
+          <li class="rounded-xl border border-border bg-card p-6">
+            <span class="flex size-9 items-center justify-center rounded-full bg-brand font-display font-bold text-brand-foreground" aria-hidden="true">1</span>
+            <h3 class="mt-4 font-semibold">Zadejte nemovitosti a nájemníky</h3>
+            <p class="mt-2 leading-7 text-muted-foreground">Ke každému nájmu smlouvu s nájemným, službami, splatností a variabilním symbolem.</p>
+          </li>
+          <li class="rounded-xl border border-border bg-card p-6">
+            <span class="flex size-9 items-center justify-center rounded-full bg-brand font-display font-bold text-brand-foreground" aria-hidden="true">2</span>
+            <h3 class="mt-4 font-semibold">Přesměrujte avíza z banky</h3>
+            <p class="mt-2 leading-7 text-muted-foreground">Platby se pak objeví samy. Kterou platbu aplikace nespáruje, potvrdíte jedním kliknutím.</p>
+          </li>
+          <li class="rounded-xl border border-border bg-card p-6">
+            <span class="flex size-9 items-center justify-center rounded-full bg-brand font-display font-bold text-brand-foreground" aria-hidden="true">3</span>
+            <h3 class="mt-4 font-semibold">Sledujte přehled</h3>
+            <p class="mt-2 leading-7 text-muted-foreground">Na jedné obrazovce vidíte, co se tento měsíc očekává, co přišlo a co je potřeba vyřídit.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="border-t border-border bg-card">
+        <div class="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-[1fr_2fr]">
+          <h2 class="font-display text-3xl font-bold">Vaše data</h2>
+          <ul class="space-y-3 leading-7 text-muted-foreground">
+            <li><strong class="text-foreground">Uložená v EU.</strong> Aplikace, databáze i soubory běží v datacentru ve Švédsku.</li>
+            <li><strong class="text-foreground">Soukromé soubory.</strong> Smlouvy a fotky nejsou veřejně dostupné. Stáhne je jen ten, kdo k nim má oprávnění.</li>
+            <li><strong class="text-foreground">Žádné sledování.</strong> Nepoužíváme analytické ani reklamní cookies.</li>
+            <li>Podrobnosti najdete v <a href="/ochrana-osobnich-udaju" class="text-primary underline">zásadách ochrany osobních údajů</a>.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-border">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm text-muted-foreground sm:px-6">
+        <p>© 2026 Moje nájemné</p>
+        <nav aria-label="Patička" class="flex gap-5">
+          <a href="/ochrana-osobnich-udaju" class="inline-flex min-h-6 items-center underline">Ochrana osobních údajů</a>
+          <a href="%VITE_APP_URL%" class="inline-flex min-h-6 items-center underline">Přihlásit se</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -18,6 +18,7 @@ locals {
     DJANGO_ALLOWED_HOSTS        = "${var.app_domain},localhost"
     DJANGO_CSRF_TRUSTED_ORIGINS = "https://${var.app_domain},http://localhost:8080"
     APP_DOMAIN                  = var.app_domain
+    SITE_DOMAIN                 = var.site_domain
     APP_BASE_URL                = "https://${var.app_domain}"
     DEFAULT_FROM_EMAIL          = "Moje nájemné <noreply@${var.mail_domain}>"
     DJANGO_EMAIL_BACKEND        = "django.core.mail.backends.smtp.EmailBackend"

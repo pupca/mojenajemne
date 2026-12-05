@@ -38,6 +38,8 @@ npm install
 npm run dev                              # http://localhost:5173, /api, /admin a /accounts jdou na Django
 ```
 
+Veřejný web na `mojenajemne.cz` (úvodní stránka a ochrana osobních údajů) je statické HTML v `frontend/site/` se stejným tématem jako aplikace. `npm run site` ho spustí na http://localhost:5175. `npm run build` ho sestaví do `frontend/dist-site/` a selže, dokud stránka obsahuje `[DOPLNIT: …]`. Aplikace v provozu běží na `app.mojenajemne.cz`.
+
 Fotky nemovitostí a dokumenty ke smlouvám se ukládají do `MEDIA_ROOT` (`properties/`, `documents/`) (výchozí `backend/media/`, mimo git) a stahují se jen přes API. `flush` je nesmaže; staré demo soubory můžeš smazat ručně (`rm -rf backend/media/properties backend/media/documents`).
 
 E-maily (pozvánka do portálu s odkazem na nastavení hesla `/heslo/…`, upozornění na dokument k podpisu, obnova hesla, podepsané PDF) se bez Dockeru při `DJANGO_DEBUG=1` neodesílají, ale ukládají jako soubory do `backend/.mail/` (mimo git). V Dockeru jdou do Mailpitu. Odkazy v e-mailech začínají `APP_BASE_URL` (výchozí `http://localhost:5173`). V provozu nastav `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST`, `EMAIL_PORT`, `DEFAULT_FROM_EMAIL` a `APP_BASE_URL`.
@@ -129,7 +131,7 @@ Produkce je jeden server v AWS s Docker Compose, Terraformem popsaná infrastruk
 | [PROGRESS.md](PROGRESS.md) | Dokončené kroky, výsledky ověření a nejbližší práce. |
 | [LEARNINGS.md](LEARNINGS.md) | Ověřená poučení a odkazy na opatření proti opakování chyb. |
 | `backend/` | Django projekt: `organizations` (organizace, členství, přístup), `leasing` (nemovitosti, nájemníci, smlouvy, dodatky, pravidla předpisů), `ledger` (předpisy, platby, jistoty, saldo). |
-| `frontend/` | React aplikace pro správce: přihlášení, seznam smluv, založení smlouvy, detail smlouvy s dodatky. |
+| `frontend/` | Veřejný web v `site/`. React aplikace pro správce: přihlášení, seznam smluv, založení smlouvy, detail smlouvy s dodatky. |
 
 ## První zadání pro Claude Code nebo Codex
 

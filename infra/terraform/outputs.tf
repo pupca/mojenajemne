@@ -1,5 +1,5 @@
 output "server_ip" {
-  description = "A record for app_domain."
+  description = "A record for site_domain and app_domain."
   value       = aws_eip.app.public_ip
 }
 
@@ -21,7 +21,7 @@ output "ops_bucket" {
 output "dns_records" {
   description = "Records to keep at the DNS provider of the domain (Forpsi, DNSSEC on)."
   value = concat(
-    [{ name = var.app_domain, type = "A", value = aws_eip.app.public_ip }],
+    [for d in [var.site_domain, var.app_domain] : { name = d, type = "A", value = aws_eip.app.public_ip }],
     [for t in aws_sesv2_email_identity.mail.dkim_signing_attributes[0].tokens : {
       name  = "${t}._domainkey.${var.mail_domain}"
       type  = "CNAME"

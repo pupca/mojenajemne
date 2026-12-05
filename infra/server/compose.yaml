@@ -60,6 +60,7 @@ services:
     image: ${REGISTRY}/mojenajemne-web:${IMAGE_TAG}
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
+      SITE_DOMAIN: ${SITE_DOMAIN}
     ports:
       - "80:80"
       - "443:443"

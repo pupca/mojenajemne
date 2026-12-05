@@ -14,10 +14,16 @@ variable "account_id" {
   default     = "993298895423"
 }
 
-variable "app_domain" {
-  description = "Public host name of the app (an A record pointing at the server's Elastic IP)."
+variable "site_domain" {
+  description = "Public website: homepage and privacy policy (an A record pointing at the server's Elastic IP)."
   type        = string
   default     = "mojenajemne.cz"
+}
+
+variable "app_domain" {
+  description = "Host name of the app itself (an A record pointing at the server's Elastic IP)."
+  type        = string
+  default     = "app.mojenajemne.cz"
 }
 
 variable "mail_domain" {

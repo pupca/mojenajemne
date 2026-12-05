@@ -4,14 +4,33 @@
     {
       "name": "backend",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd backend && set -a && { [ ! -f .env ] || . ./.env; } && set +a && DJANGO_DEBUG=1 uv run python manage.py migrate --noinput && DJANGO_DEBUG=1 uv run python manage.py runserver 127.0.0.1:8000"],
+      "runtimeArgs": [
+        "-c",
+        "cd backend && set -a && { [ ! -f .env ] || . ./.env; } && set +a && DJANGO_DEBUG=1 uv run python manage.py migrate --noinput && DJANGO_DEBUG=1 uv run python manage.py runserver 127.0.0.1:8000"
+      ],
       "port": 8000
     },
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "site"
+      ],
+      "port": 5175
     }
   ]
 }

@@ -11,6 +11,7 @@ internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicor
 
 | Co | Kde |
 |---|---|
+| Adresy | `mojenajemne.cz` je veřejný web (úvod a ochrana osobních údajů, `frontend/site/`), `app.mojenajemne.cz` aplikace. Obojí obsluhuje Caddy v obrazu `web`. |
 | Infrastruktura | `infra/terraform/` (stav v S3 `mojenajemne-tfstate-eu-north-1-993298895423`) |
 | První start serveru | `infra/terraform/cloud-init.sh`: Docker, swap, datový disk, časovače záloh a aktualizací |
 | Stack na serveru | `infra/server/compose.yaml`, `deploy.sh`, `backup.sh` v `/opt/mojenajemne` |
@@ -35,7 +36,7 @@ terraform output dns_records
 
 Pak:
 
-1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznam aplikace, tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC, CAA jen pro Let's Encrypt a MX pro `avize.` (příjem avíz přes SES). Zástupný záznam `*.mojenajemne.cz`, který Forpsi zakládá, je zbytečný a lze ho smazat. Po výměně serveru (nová Elastic IP) uprav A záznam. Caddy získá certifikát sám, jakmile doména ukazuje na server.
+1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznamy webu (`mojenajemne.cz`) a aplikace (`app.mojenajemne.cz`), tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC, CAA jen pro Let's Encrypt a MX pro `avize.` (příjem avíz přes SES). Zástupný záznam `*.mojenajemne.cz`, který Forpsi zakládá, je zbytečný a lze ho smazat; explicitní záznamy mají přednost před ním. Po výměně serveru (nová Elastic IP) uprav oba A záznamy. Caddy získá certifikát sám, jakmile doména ukazuje na server.
 2. V SES požádej o produkční přístup (Account dashboard → Request production access). Do té doby SES doručuje jen na ověřené adresy.
 3. V GitHubu nastav proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET` z `terraform output`.
 4. Doplň tajné údaje, které Terraform nezná, například:
@@ -45,7 +46,7 @@ Pak:
      --type SecureString --name /mojenajemne/prod/GOOGLE_CLIENT_SECRET --value '…'
    ```
 
-   - Google: `GOOGLE_CLIENT_ID` (String) a `GOOGLE_CLIENT_SECRET`. V Google Cloud přidej URI přesměrování `https://<doména>/accounts/google/login/callback/`.
+   - Google: `GOOGLE_CLIENT_ID` (String) a `GOOGLE_CLIENT_SECRET`. V Google Cloud přidej URI přesměrování `https://app.mojenajemne.cz/accounts/google/login/callback/`. Pro zveřejnění aplikace Google vyžaduje úvodní stránku `https://mojenajemne.cz` a odkaz na `https://mojenajemne.cz/ochrana-osobnich-udaju`.
    - Avíza chodí přes SES (výše), IMAP schránka (`BANK_IMAP_*`) je jen alternativa.
 
    Změna parametru se projeví při dalším nasazení.

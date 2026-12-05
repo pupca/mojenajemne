@@ -12,6 +12,12 @@
 
 ## Dokončené kroky
 
+- **5. prosince 2026 — Veřejný web a aplikace na app.mojenajemne.cz** (větev `ochrana-udaju`).
+  - *Web* (`frontend/site/`): statické stránky bez JavaScriptu se stejným tématem a fonty jako aplikace (`vite.site.config.ts`, výstup `dist-site/`). Úvodní stránka, `/ochrana-osobnich-udaju` a vlastní stránka 404. `npm run site` je náhled na :5175. Sestavení selže, dokud stránka obsahuje `[DOPLNIT: …]`; zásady zatím čekají na údaje o provozovateli od zadavatele.
+  - *Provoz*: Caddy obsluhuje `SITE_DOMAIN` (statický web, adresy aplikace přesměruje 302 na `APP_DOMAIN`) a `APP_DOMAIN` (aplikace beze změny). Terraform: nová proměnná `site_domain`, `app_domain` je `app.mojenajemne.cz`, `dns_records` obsahuje A záznamy pro obě.
+  - *Ověření*: obraz `web` sestavený z kopie s vyplněnými údaji a spuštěný lokálně: `/`, `/ochrana-osobnich-udaju` (s lomítkem i bez) → 200, neznámá adresa → 404 se stránkou „Stránka nenalezena“, `/prehled`, `/heslo/…` a `/accounts/google/login/callback/?code=x` → 302 na aplikaci, bezpečnostní hlavičky na webu, aplikace na svém hostu → 200. axe (WCAG 2.2 AA) na všech třech stránkách na 1440 px i iPhone 13 → bez porušení. Vzhled zkontrolovaný v prohlížeči na desktopu i mobilu. `terraform validate` OK.
+  - *Zbývá*: doplnit provozovatele a kontakt v zásadách, `terraform apply`, A záznam `app` u Forpsi, nasazení, v Google klientovi nové URI přesměrování a odkaz na zásady, pak zveřejnit aplikaci v Google. Zásady slibují ukončení přístupu do portálu 12 měsíců po konci smlouvy a anonymizaci po uplynutí lhůt; obojí ještě není implementované.
+
 - **5. prosince 2026 — Příprava projektu.** Doplněna značka Moje nájemné a doména mojenajemne.cz. Připraveny požadavky, etapy, pracovní instrukce a vizuální specifikace s ověřeným kontrastem navržených dvojic barev. Specifikace zahrnuje dodatky se sazbami podle data účinnosti a doplňkový pronájem jednotky, například garážového stání.
 - **5. prosince 2026 — Rozhodnutí zadavatele.** Zapsána do [requirements.md](requirements.md#rozhodnutí-zadavatele-5-prosince-2026): saldo jako součet předpisů minus plateb bez alokací na položky, jistota mimo saldo, plné měsíce, bez poplatků z prodlení, QR platba, Celery, přístup jen na pozvánku se sociálním přihlášením, výchozí pravidla pro osobní údaje.
 - **5. prosince 2026 — Etapa 1: evidence nájmu.**
