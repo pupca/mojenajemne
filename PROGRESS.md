@@ -183,6 +183,13 @@
   - `pytest` → 84 passed (nový `test_upload_and_request_signature_at_once`). Ruff čistý.
   - `tsc -b`, lint 0 chyb; po `flush && seed_demo` Playwright → 22 passed (podpis z tlačítka v řádku, nový test nahrání s žádostí, axe). Řádek a dialogy jsem prohlédl na 1440 a 390 px.
 
+- **5. prosince 2026 — Dokumenty na Přehledu a oprava dialogu podpisu v portálu** (PR #18).
+  - *Přehled* (`backend/ledger/overview.py`, `_document_items`): v „K vyřízení“ jsou nové položky „Čeká na váš podpis“ (pronajímatel = přihlášený uživatel, hned po dluzích), „Nepodepsaný“ nebo „Podpis odmítnut“ (smlouva a dodatek bez podpisu) a „Čeká na nájemníka“ s počtem dní. Odkaz vede na `/smlouvy/{id}?dokument={id}` (u nepodepsaného PDF s `&podpis=1`) a detail smlouvy otevře dialog dokumentu (`LeaseDocuments.tsx`).
+  - *Portál*: náhled PDF v dialogu podpisu byl prázdný, protože Django posílá `X-Frame-Options: DENY`. Portálový soubor má teď `xframe_options_sameorigin`. Dialog se vejde do okna (náhled se zmenší, patička s „Podepsat dokument“ je přilepená dole).
+- **Ověření (lokálně)**
+  - `pytest` → 85 passed (`test_documents_to_sign` v `tests/test_overview.py`; `test_full_flow_in_portal` ověřuje `X-Frame-Options: SAMEORIGIN`, bez opravy padá s `DENY`). Ruff čistý.
+  - `tsc -b`, lint 0 chyb; po `flush && seed_demo` Playwright → 22 passed (správce podepisuje z odkazu na Přehledu, dokument čekající na nájemníka je na Přehledu, axe). Náhled PDF v dialogu jsem ověřil v prohlížeči v okně 800 × 600, Přehled na 1440 a 390 px.
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.

@@ -77,6 +77,10 @@ def test_full_flow_in_portal(pilot, doc, django_capture_on_commit_callbacks):
     assert [(d["title"], d["signature"]["my_status"]) for d in listed] == [("smlouva", "pending")]
     original = tenant.get(portal_doc(p, doc, "file/"))
     assert b"".join(original.streaming_content) == PDF
+    # The signing dialog shows the PDF in an iframe on the same site; others may not frame it.
+    preview = tenant.get(portal_doc(p, doc, "file/") + "?inline=1")
+    assert preview["X-Frame-Options"] == "SAMEORIGIN"
+    assert preview["Content-Disposition"].startswith("inline")
 
     url = portal_doc(p, doc, "sign/")
     assert tenant.post(url, {}, content_type="application/json").status_code == 400

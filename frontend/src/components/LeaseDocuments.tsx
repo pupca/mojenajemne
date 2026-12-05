@@ -1,5 +1,6 @@
 /* Documents of a lease: contract, amendments, handover reports, settlements. Private files. */
 import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import {
   Download,
   Eye,
@@ -67,7 +68,13 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
   const [editing, setEditing] = useState<LeaseDocument | null>(null)
   const [deleting, setDeleting] = useState<LeaseDocument | null>(null)
   // `n` remounts the dialog on every opening, so it starts in the requested mode.
-  const [opened, setOpened] = useState({ id: null as number | null, request: false, n: 0 })
+  // A link from Přehled (?dokument=ID, with &podpis=1 for the request) opens the document right away.
+  const [params, setParams] = useSearchParams()
+  const [opened, setOpened] = useState(() => ({
+    id: params.get('dokument') ? Number(params.get('dokument')) : null,
+    request: params.get('podpis') === '1',
+    n: 0,
+  }))
   const detail = documents?.find((d) => d.id === opened.id) ?? null
   const openDetail = (id: number, request = false) => setOpened((o) => ({ id, request, n: o.n + 1 }))
 
@@ -266,7 +273,10 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
         startWithRequest={opened.request}
         url={url}
         contact={contact}
-        onClose={() => setOpened((o) => ({ ...o, id: null }))}
+        onClose={() => {
+          setOpened((o) => ({ ...o, id: null }))
+          if (params.has('dokument')) setParams({}, { replace: true })
+        }}
         onChanged={reload}
       />
       <DeleteDocumentDialog document={deleting} url={url} onClose={() => setDeleting(null)} onDone={done} />

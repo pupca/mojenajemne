@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -168,6 +169,7 @@ def _document(request, lease_id, document_id) -> LeaseDocument:
     return get_object_or_404(_documents(lease, request.user), pk=document_id)
 
 
+@xframe_options_sameorigin  # The signing dialog previews the PDF in an iframe.
 @api_view(["GET"])
 def document_file(request, lease_id, document_id):
     """Once signed in the app, only the signed PDF is available."""

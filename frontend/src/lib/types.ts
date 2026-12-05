@@ -194,7 +194,17 @@ export type Balance = {
   qr_payment: string | null
 }
 
-export type OverviewItemKind = 'overdue' | 'no_charges' | 'due' | 'ending' | 'starting' | 'amendment' | 'vacant'
+export type OverviewItemKind =
+  | 'overdue'
+  | 'sign_me'
+  | 'no_charges'
+  | 'due'
+  | 'unsigned'
+  | 'awaiting_tenant'
+  | 'ending'
+  | 'starting'
+  | 'amendment'
+  | 'vacant'
 
 /** One thing to handle on the home screen, computed by the server. */
 export type OverviewItem = {
@@ -209,6 +219,10 @@ export type OverviewItem = {
   days: number | null
   label: string
   photo_count?: number
+  /** Document items (sign_me, awaiting_tenant, unsigned): the document and its title in `label`. */
+  document?: number
+  pdf?: boolean
+  declined?: boolean
 }
 
 export type Overview = {

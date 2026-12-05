@@ -9,7 +9,8 @@ import datetime as dt
 from django.db.models import Sum
 
 from core.dates import add_months, month_end, month_start
-from leasing.models import Amendment, ChargeRule, Lease, Property
+from leasing.models import Amendment, ChargeRule, Lease, LeaseDocument, Property
+from signing.models import SignatureRequest, Signer
 
 from .models import Charge, Payment
 from .services import balances_by_lease, monthly_history
@@ -22,13 +23,19 @@ RECENT_PAYMENTS = 5
 # Lower sorts first.
 ORDER = {
     "overdue": 0,
-    "no_charges": 1,
-    "due": 2,
-    "ending": 3,
-    "starting": 4,
-    "amendment": 5,
-    "vacant": 6,
+    "sign_me": 1,
+    "no_charges": 2,
+    "due": 3,
+    "unsigned": 4,
+    "awaiting_tenant": 5,
+    "ending": 6,
+    "starting": 7,
+    "amendment": 8,
+    "vacant": 9,
 }
+
+# Documents that should end up signed by both parties.
+SIGNED_KINDS = (LeaseDocument.Kind.CONTRACT, LeaseDocument.Kind.AMENDMENT)
 
 
 def _is_current(lease: Lease, today: dt.date) -> bool:
@@ -119,7 +126,68 @@ def month_totals(organization_id: int, month: dt.date) -> dict:
     return {"expected": issued + planned, "planned": planned, "received": received}
 
 
-def overview(organization_id: int, month: dt.date, today: dt.date) -> dict:
+def _document_items(organization_id: int, user, today: dt.date) -> list[dict]:
+    """Documents waiting for the manager's signature, for the tenant's, or not signed at all."""
+    items = []
+    pending = (
+        SignatureRequest.objects.filter(
+            organization_id=organization_id, status=SignatureRequest.Status.PENDING
+        )
+        .select_related("document__lease__property")
+        .prefetch_related("signers", "document__lease__tenants")
+    )
+    for request in pending:
+        document = request.document
+        signers = [s for s in request.signers.all() if s.status == Signer.Status.PENDING]
+        mine = any(s.role == Signer.Role.LANDLORD and s.user_id == user.pk for s in signers)
+        tenant = next((s for s in signers if s.role == Signer.Role.TENANT), None)
+        extra = {"document": document.id, "label": document.title}
+        if mine:
+            items.append(_item("sign_me", document.lease.property, document.lease, **extra))
+        elif tenant:
+            sent = (tenant.notified_at or request.created_at).date()
+            items.append(
+                _item(
+                    "awaiting_tenant",
+                    document.lease.property,
+                    document.lease,
+                    date=sent,
+                    days=(today - sent).days,
+                    **extra,
+                )
+            )
+    unsigned = (
+        LeaseDocument.objects.filter(organization_id=organization_id, kind__in=SIGNED_KINDS)
+        .exclude(lease__status=Lease.Status.DRAFT)
+        .exclude(
+            signature_requests__status__in=[
+                SignatureRequest.Status.PENDING,
+                SignatureRequest.Status.COMPLETED,
+            ]
+        )
+        .select_related("lease__property")
+        .prefetch_related("lease__tenants")
+        .distinct()
+    )
+    for document in unsigned:
+        declined = document.signature_requests.filter(
+            status=SignatureRequest.Status.DECLINED
+        ).exists()
+        items.append(
+            _item(
+                "unsigned",
+                document.lease.property,
+                document.lease,
+                document=document.id,
+                label=document.title,
+                declined=declined,
+                pdf=document.extension == "pdf",
+            )
+        )
+    return items
+
+
+def overview(organization_id: int, month: dt.date, today: dt.date, user=None) -> dict:
     leases = list(
         Lease.objects.filter(organization_id=organization_id)
         .exclude(status=Lease.Status.DRAFT)
@@ -208,6 +276,9 @@ def overview(organization_id: int, month: dt.date, today: dt.date) -> dict:
                 label=amendment.label,
             )
         )
+
+    if user is not None:
+        items.extend(_document_items(organization_id, user, today))
 
     # A property with a signed future lease is already handled by its "starting" item.
     upcoming_starts = {

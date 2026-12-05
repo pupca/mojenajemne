@@ -299,7 +299,8 @@ function SignDialog({
 
   return (
     <Dialog open={doc !== null} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      {/* The preview shrinks to fit the window, so the sign button stays visible. */}
+      <DialogContent className="flex max-h-[92dvh] flex-col overflow-y-auto sm:max-w-3xl [&>*]:shrink-0">
         {doc && (
           <>
             <DialogHeader>
@@ -309,9 +310,9 @@ function SignDialog({
             <iframe
               title={`Náhled dokumentu ${doc.title}`}
               src={`${doc.url}?inline=1`}
-              className="hidden h-[55vh] w-full rounded-lg ring-1 ring-border sm:block"
+              className="hidden h-[60vh] min-h-48 w-full shrink! rounded-lg ring-1 ring-border sm:block"
             />
-            <Button asChild variant="secondary" className="justify-self-start">
+            <Button asChild variant="secondary" className="self-start">
               <a href={doc.url}>
                 <Download aria-hidden="true" />
                 Stáhnout PDF
@@ -345,7 +346,7 @@ function SignDialog({
                   Podpis potvrzujete přihlášením do portálu. Uložíme čas podpisu, IP adresu a otisk dokumentu. Po
                   podpisu všech stran vám podepsané PDF přijde e-mailem.
                 </p>
-                <DialogFooter className="sm:justify-between">
+                <DialogFooter className="sticky -bottom-4 sm:justify-between">
                   <Button variant="link" className="px-0" onClick={() => setDeclining(true)}>
                     Nesouhlasím, odmítnout podpis
                   </Button>
@@ -370,7 +371,7 @@ function SignDialog({
                     className="bg-card"
                   />
                 </div>
-                <DialogFooter>
+                <DialogFooter className="sticky -bottom-4">
                   <Button type="button" variant="secondary" onClick={() => setDeclining(false)}>
                     Zpět
                   </Button>

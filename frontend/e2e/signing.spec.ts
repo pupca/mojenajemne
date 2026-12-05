@@ -134,9 +134,12 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   const row = tenant.getByRole('list', { name: 'Dokumenty' }).getByRole('listitem').filter({ hasText: title })
   await expect(row).toContainText('Čeká na podpis pronajímatele')
 
-  await page.reload()
-  await expect(item).toContainText('Čeká na podpis · 1 z 2')
-  await item.getByRole('button', { name: title, exact: true }).click()
+  // Přehled lists the document waiting for the manager; the link opens its dialog.
+  await page.goto('/prehled')
+  const worklist = page.getByRole('table', { name: 'K vyřízení' })
+  await expect(worklist.getByRole('row').filter({ hasText: title })).toContainText('Čeká na váš podpis')
+  await expectAccessible(page)
+  await worklist.getByRole('link', { name: `Podepsat: ${title}` }).click()
   await expect(dialog).toContainText('přihlášení do portálu nájemníka')
   await dialog.getByRole('button', { name: 'Podepsat jako pronajímatel' }).click()
   await expect(dialog.getByText('Váš podpis je uložený.')).toBeVisible()
@@ -190,6 +193,10 @@ test('správce nahraje dokument a rovnou vyžádá podpis', async ({ page }, tes
   await expect(upload).toBeHidden()
   await expect(panel.getByText('Nahráno 1 dokument a odesláno k podpisu na tereza.mala@example.test.')).toBeVisible()
   await expect(panel.getByRole('row').filter({ hasText: title })).toContainText('Čeká na podpis · 0 z 1')
+  await page.goto('/prehled')
+  const waiting = page.getByRole('table', { name: 'K vyřízení' }).getByRole('row').filter({ hasText: title })
+  await expect(waiting).toContainText('Čeká na nájemníka')
+  await expect(waiting.getByRole('link', { name: `Otevřít dokument: ${title}` }).first()).toBeVisible()
 })
 
 test('už podepsaný dokument se nahraje jako podepsaný a jde označit i dodatečně', async ({ page }, testInfo) => {

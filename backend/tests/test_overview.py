@@ -2,10 +2,16 @@
 
 import datetime as dt
 
-from leasing.models import Amendment, Lease, Property
+from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+
+from leasing.models import Amendment, Lease, LeaseDocument, Property, Tenant
 from ledger.models import Payment
 from ledger.overview import overview
 from ledger.services import generate_charges
+from signing import services as signing
+
+from .portal_helpers import synthetic_pdf
 
 KC = 100
 TODAY = dt.date(2026, 12, 5)
@@ -126,3 +132,57 @@ def test_overview_api(pilot, outsider):
     assert outsider["client"].get(url).status_code == 404
     other = outsider["client"].get(f"/api/orgs/{outsider['org'].pk}/overview/").data
     assert other["worklist"] == [] and other["properties"] == 0
+
+
+def test_documents_to_sign(pilot, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    p = pilot
+    Tenant.objects.filter(pk=p["tenant"].pk).update(email="jana@example.test")
+
+    def document(title, kind="contract", name="smlouva.pdf"):
+        doc = LeaseDocument(
+            organization=p["org"],
+            lease=p["lease"],
+            kind=kind,
+            title=title,
+            original_name=name,
+            extension=name.rsplit(".", 1)[1],
+            content_type="application/pdf",
+            size=100,
+        )
+        doc.file.save(name, ContentFile(synthetic_pdf()), save=True)
+        return doc
+
+    mine = document("Smlouva")
+    signing.request_signature(mine, p["user"], landlord_signs=True)
+    tenants = document("Dodatek č. 1", kind="amendment")
+    signing.request_signature(tenants, p["user"], landlord_signs=False)
+    unsigned = document("Dodatek č. 2", kind="amendment")
+    document("Předávací protokol", kind="handover")  # Need not be signed.
+    scan = document("Starý sken", name="sken.jpg")
+    signing.mark_signed(scan, p["user"], None)
+
+    def docs(user):
+        data = overview(p["org"].pk, dt.date(2026, 12, 1), TODAY, user)
+        return [
+            (i["kind"], i["label"])
+            for i in data["worklist"]
+            if i["kind"] in ("sign_me", "awaiting_tenant", "unsigned")
+        ]
+
+    assert docs(p["user"]) == [
+        ("sign_me", "Smlouva"),
+        ("unsigned", "Dodatek č. 2"),
+        ("awaiting_tenant", "Dodatek č. 1"),
+    ]
+    # Another manager does not sign this one, but sees the tenant is still awaited.
+    other = get_user_model().objects.create_user("kolega@pilot.test")
+    assert ("sign_me", "Smlouva") not in docs(other)
+    assert ("awaiting_tenant", "Smlouva") in docs(other)
+    assert overview(p["org"].pk, dt.date(2026, 12, 1), TODAY)["worklist"][0]["kind"] != "sign_me"
+    item = next(
+        i
+        for i in overview(p["org"].pk, dt.date(2026, 12, 1), TODAY, p["user"])["worklist"]
+        if i["kind"] == "unsigned"
+    )
+    assert (item["document"], item["pdf"], item["declined"]) == (unsigned.pk, True, False)

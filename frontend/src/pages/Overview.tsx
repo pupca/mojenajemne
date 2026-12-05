@@ -110,6 +110,32 @@ function describe(item: OverviewItem): { reason: string; status: string; tone: T
         action: 'Otevřít smlouvu',
         to: lease,
       }
+    case 'sign_me':
+      return {
+        reason: item.label,
+        status: 'Čeká na váš podpis',
+        tone: 'warning',
+        action: 'Podepsat',
+        to: `${lease}?dokument=${item.document}`,
+      }
+    case 'awaiting_tenant':
+      return {
+        reason: `${item.label} · odesláno ${date}`,
+        status: item.days
+          ? `Čeká na nájemníka ${item.days} ${plural(item.days, 'den', 'dny', 'dní')}`
+          : 'Čeká na nájemníka',
+        tone: 'info',
+        action: 'Otevřít dokument',
+        to: `${lease}?dokument=${item.document}`,
+      }
+    case 'unsigned':
+      return {
+        reason: item.label,
+        status: item.declined ? 'Podpis odmítnut' : 'Nepodepsaný',
+        tone: item.declined ? 'danger' : 'warning',
+        action: item.pdf ? 'Vyžádat podpis' : 'Otevřít dokument',
+        to: `${lease}?dokument=${item.document}${item.pdf ? '&podpis=1' : ''}`,
+      }
     case 'vacant': {
       const photos = item.photo_count ?? 0
       return {
@@ -209,7 +235,7 @@ export function Overview() {
               <CardTitle className="font-display text-lg font-bold">
                 <h2>K vyřízení</h2>
               </CardTitle>
-              <CardDescription>Seřazeno podle naléhavosti, nejdřív dluhy po splatnosti.</CardDescription>
+              <CardDescription>Seřazeno podle naléhavosti, nejdřív dluhy po splatnosti a dokumenty k vašemu podpisu.</CardDescription>
             </CardHeader>
             {data.worklist.length === 0 ? (
               <p className="p-6 text-muted-foreground">Vše je vyřízené. Nic nečeká na vaši akci.</p>
@@ -233,9 +259,9 @@ export function Overview() {
                       <Button
                         asChild
                         size="sm"
-                        variant={item.kind === 'overdue' || item.kind === 'no_charges' ? 'default' : 'outline'}
+                        variant={['overdue', 'no_charges', 'sign_me'].includes(item.kind) ? 'default' : 'outline'}
                       >
-                        <Link to={d.to} aria-label={`${d.action}: ${item.property_name}`}>
+                        <Link to={d.to} aria-label={`${d.action}: ${item.document ? item.label : item.property_name}`}>
                           {d.action}
                         </Link>
                       </Button>

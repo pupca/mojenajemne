@@ -123,6 +123,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Prettier spouštět jen na nových souborech; u existujících upravovat ručně a kontrolovat `npm run lint`.
 - **Důkaz** — `git diff --stat` u `LeaseTerms.tsx` v PR #18 obsahuje jen změny portálu.
 
+### 5. prosince 2026 — PDF v iframe je prázdné kvůli `X-Frame-Options`
+
+- **Příznak** — Dialog podpisu v portálu ukazoval místo náhledu PDF šedou plochu s ikonou chyby; e2e testy prošly.
+- **Příčina** — `XFrameOptionsMiddleware` posílá `X-Frame-Options: DENY` i pro soubory ze stejného webu. Headless Chromium v Playwrightu PDF nevykresluje, takže to test nezachytí.
+- **Prevence** — Pohled, který se zobrazuje v iframe, má `@xframe_options_sameorigin`; backendový test kontroluje hlavičku. Náhled PDF ověřit v prohlížeči s PDF prohlížečem (panel aplikace), ne headless screenshotem.
+- **Důkaz** — `test_full_flow_in_portal` (bez opravy `assert 'DENY' == 'SAMEORIGIN'`).
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému
