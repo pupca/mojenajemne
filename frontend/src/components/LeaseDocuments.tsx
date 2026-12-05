@@ -306,7 +306,7 @@ function UploadDialog({
   const [amendment, setAmendment] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [signing, setSigning] = useState<UploadSigning>('none')
-  const [landlord, setLandlord] = useState(true)
+  const [signNow, setSignNow] = useState(false)
   const [signedOn, setSignedOn] = useState('')
   const [progress, setProgress] = useState('')
   const [failed, setFailed] = useState<string[]>([])
@@ -323,7 +323,7 @@ function UploadDialog({
     setFailed([])
     setMissing('')
     setSigning('none')
-    setLandlord(true)
+    setSignNow(false)
     setSignedOn('')
     setAmendment('')
   }
@@ -353,7 +353,7 @@ function UploadDialog({
       }
       if (signing === 'request') {
         body.append('request_signature', '1')
-        if (landlord) body.append('landlord_signs', '1')
+        if (signNow) body.append('sign_now', '1')
       }
       try {
         await api(url, { method: 'POST', body })
@@ -366,7 +366,9 @@ function UploadDialog({
     if (ok) {
       const count = `${ok} ${ok === 1 ? 'dokument' : ok < 5 ? 'dokumenty' : 'dokumentů'}`
       onUploaded(
-        signing === 'request' ? `Nahráno ${count} a odesláno k podpisu na ${contact?.email}.` : `Nahráno ${count}.`,
+        signing === 'request'
+          ? `Nahráno ${count}${signNow ? ', podepsáno' : ''} a odesláno k podpisu na ${contact?.email}.`
+          : `Nahráno ${count}.`,
       )
     }
     if (errors.length) {
@@ -496,21 +498,18 @@ function UploadDialog({
             <div className="space-y-2 rounded-lg p-3 ring-1 ring-border">
               {contact?.email ? (
                 <p className="text-sm">
-                  Jen PDF. {contact.name} podepíše v portálu nájemníka, upozornění dostane na {contact.email}
-                  {contact.portal_status === 'none' && ' i s pozvánkou do portálu'}. Dokument se zamkne a po podpisu
-                  půjde stáhnout jen podepsané PDF.
+                  Jen PDF. Podepisují obě strany: {contact.name} v portálu nájemníka (upozornění dostane na{' '}
+                  {contact.email}
+                  {contact.portal_status === 'none' && ' i s pozvánkou do portálu'}), vy v aplikaci. Dokument se zamkne
+                  a po podpisu půjde stáhnout jen podepsané PDF.
                 </p>
               ) : (
                 <Notice tone="danger">Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.</Notice>
               )}
               <div className="flex min-h-11 items-center gap-2">
-                <Checkbox
-                  id="upload-landlord-signs"
-                  checked={landlord}
-                  onCheckedChange={(v) => setLandlord(v === true)}
-                />
-                <Label htmlFor="upload-landlord-signs" className="text-base font-normal">
-                  Podepíšu i já jako pronajímatel
+                <Checkbox id="upload-sign-now" checked={signNow} onCheckedChange={(v) => setSignNow(v === true)} />
+                <Label htmlFor="upload-sign-now" className="text-base font-normal">
+                  Podepsat hned za pronajímatele
                 </Label>
               </div>
             </div>
@@ -531,7 +530,12 @@ function UploadDialog({
             </Button>
             <Button type="submit" disabled={Boolean(progress) || (signing === 'request' && !contact?.email)}>
               {signing === 'request' ? <Send aria-hidden="true" /> : <Upload aria-hidden="true" />}
-              {progress || (signing === 'request' ? 'Nahrát a odeslat k podpisu' : 'Nahrát')}
+              {progress ||
+                (signing !== 'request'
+                  ? 'Nahrát'
+                  : signNow
+                    ? 'Nahrát, podepsat a odeslat'
+                    : 'Nahrát a odeslat k podpisu')}
             </Button>
           </DialogFooter>
         </form>

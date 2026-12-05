@@ -154,9 +154,9 @@ def test_documents_to_sign(pilot, settings, tmp_path):
         return doc
 
     mine = document("Smlouva")
-    signing.request_signature(mine, p["user"], landlord_signs=True)
+    signing.request_signature(mine, p["user"])
     tenants = document("Dodatek č. 1", kind="amendment")
-    signing.request_signature(tenants, p["user"], landlord_signs=False)
+    signing.request_signature(tenants, p["user"], sign_now=True)  # Pre-signed.
     unsigned = document("Dodatek č. 2", kind="amendment")
     document("Předávací protokol", kind="handover")  # Need not be signed.
     scan = document("Starý sken", name="sken.jpg")

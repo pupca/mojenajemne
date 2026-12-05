@@ -75,7 +75,7 @@ export function DocumentDialog({
   startWithRequest?: boolean
 }) {
   const [mode, setMode] = useState<Mode>(startWithRequest ? 'request' : 'idle')
-  const [landlord, setLandlord] = useState(true)
+  const [signNow, setSignNow] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -198,7 +198,7 @@ export function DocumentDialog({
                 <div className="space-y-3 rounded-lg p-4 ring-1 ring-border">
                   <p>
                     {contact?.email
-                      ? `Kontaktní osoba ${contact.name} podepíše dokument v portálu nájemníka. Upozornění dostane na ${contact.email}${contact.portal_status === 'none' ? ' i s pozvánkou do portálu' : ''}.`
+                      ? `Podepisují obě strany: kontaktní osoba ${contact.name} v portálu nájemníka, vy tady v aplikaci. Upozornění dostane na ${contact.email}${contact.portal_status === 'none' ? ' i s pozvánkou do portálu' : ''}.`
                       : 'Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.'}
                   </p>
                   <p className="text-sm text-muted-foreground">
@@ -207,21 +207,25 @@ export function DocumentDialog({
                     původní verze už nepůjde stáhnout.
                   </p>
                   <div className="flex min-h-11 items-center gap-2">
-                    <Checkbox id="landlord-signs" checked={landlord} onCheckedChange={(v) => setLandlord(v === true)} />
-                    <Label htmlFor="landlord-signs" className="text-base font-normal">
-                      Podepíšu i já jako pronajímatel
+                    <Checkbox id="sign-now" checked={signNow} onCheckedChange={(v) => setSignNow(v === true)} />
+                    <Label htmlFor="sign-now" className="text-base font-normal">
+                      Podepsat hned za pronajímatele
                     </Label>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
                       disabled={busy || !contact?.email}
                       onClick={() =>
-                        void act('signature/', `Žádost o podpis je odeslaná na ${contact?.email}.`, {
-                          landlord_signs: landlord,
-                        })
+                        void act(
+                          'signature/',
+                          signNow
+                            ? `Dokument jste podepsali a žádost o podpis je odeslaná na ${contact?.email}.`
+                            : `Žádost o podpis je odeslaná na ${contact?.email}.`,
+                          { sign_now: signNow },
+                        )
                       }
                     >
-                      Odeslat k podpisu
+                      {signNow ? 'Podepsat a odeslat nájemníkovi' : 'Odeslat k podpisu'}
                     </Button>
                     <Button variant="secondary" onClick={() => setMode('idle')}>
                       Zpět

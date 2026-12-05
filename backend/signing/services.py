@@ -75,7 +75,13 @@ def signed_copy(document: LeaseDocument) -> SignatureRequest | None:
 
 
 @transaction.atomic
-def request_signature(document: LeaseDocument, user, landlord_signs: bool) -> SignatureRequest:
+def request_signature(
+    document: LeaseDocument, user, sign_now: bool = False, ip=None, user_agent: str = ""
+) -> SignatureRequest:
+    """Both parties always sign: the lease contact in the portal, the manager in the app.
+
+    With sign_now the manager signs right away, so only the tenant's signature remains.
+    """
     document = LeaseDocument.objects.select_for_update().get(pk=document.pk)
     if document.extension != "pdf":
         raise SigningError("Podepsat lze jen PDF. Nahrajte dokument jako PDF.", 400)
@@ -103,14 +109,15 @@ def request_signature(document: LeaseDocument, user, landlord_signs: bool) -> Si
         email=contact.email,
         notified_at=timezone.now(),
     )
-    if landlord_signs:
-        Signer.objects.create(
-            request=request,
-            role=Signer.Role.LANDLORD,
-            user=user,
-            name=user.get_full_name() or user.email or user.get_username(),
-            email=user.email,
-        )
+    landlord = Signer.objects.create(
+        request=request,
+        role=Signer.Role.LANDLORD,
+        user=user,
+        name=user.get_full_name() or user.email or user.get_username(),
+        email=user.email,
+    )
+    if sign_now:
+        _mark(request, landlord, user, _app_login(user), ip, user_agent)
     transaction.on_commit(lambda: _notify_tenant(tenant_signer))
     return request
 
@@ -225,14 +232,17 @@ def _mark(request, signer, user, verified_by: str, ip, user_agent: str) -> Signa
     return request
 
 
+def _app_login(user) -> str:
+    return f"přihlášení do aplikace ({user.get_username()})"
+
+
 @transaction.atomic
 def sign_as_landlord(request: SignatureRequest, user, ip, user_agent: str) -> SignatureRequest:
     request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
     signer = request.signers.select_for_update().filter(role=Signer.Role.LANDLORD).first()
     if signer is None:
         raise SigningError("Tento dokument pronajímatel nepodepisuje.", 400)
-    verified = f"přihlášení do aplikace ({user.get_username()})"
-    return _mark(request, signer, user, verified, ip, user_agent)
+    return _mark(request, signer, user, _app_login(user), ip, user_agent)
 
 
 @transaction.atomic

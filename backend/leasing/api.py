@@ -871,7 +871,7 @@ class LeaseDocumentViewSet(
         signed = str(request.data.get("signed", "")).lower() in {"1", "true"}
         # Upload and ask for the signature at once; if the request fails, nothing is saved.
         ask = not signed and str(request.data.get("request_signature", "")).lower() in {"1", "true"}
-        landlord = str(request.data.get("landlord_signs", "")).lower() in {"1", "true"}
+        sign_now = str(request.data.get("sign_now", "")).lower() in {"1", "true"}
         signed_on = None
         if signed and request.data.get("signed_on"):
             signed_on = serializers.DateField().run_validation(request.data["signed_on"])
@@ -883,7 +883,13 @@ class LeaseDocumentViewSet(
                     # Uploading a document that was signed before (on paper or elsewhere).
                     signing.mark_signed(document, request.user, signed_on)
                 if ask:
-                    signing.request_signature(document, request.user, landlord)
+                    signing.request_signature(
+                        document,
+                        request.user,
+                        sign_now,
+                        client_ip(request),
+                        user_agent(request),
+                    )
         except signing.SigningError as exc:
             document.file.storage.delete(document.file.name)
             return Response({"signature": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -917,11 +923,14 @@ class LeaseDocumentViewSet(
 
     @action(detail=True, methods=["post"], url_path="signature")
     def request_signature(self, request, *args, **kwargs):
-        """Ask the lease contact (and with landlord_signs also the manager) to sign the PDF."""
+        """Ask the lease contact and the manager to sign the PDF; with sign_now the manager
+        signs right away."""
         document = self.get_object()
-        landlord = request.data.get("landlord_signs") is True
+        sign_now = request.data.get("sign_now") is True
         return self._signature_action(
-            lambda: signing.request_signature(document, request.user, landlord)
+            lambda: signing.request_signature(
+                document, request.user, sign_now, client_ip(request), user_agent(request)
+            )
         )
 
     @action(detail=True, methods=["post"], url_path="signature/external")

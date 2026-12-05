@@ -35,8 +35,12 @@ def portal_doc(p, doc, suffix=""):
 
 
 def upload(p, name="smlouva.pdf", content=PDF, **data):
+    headers = {k: data.pop(k) for k in list(data) if k.startswith("HTTP_")}
     return p["client"].post(
-        docs_url(p), {"file": SimpleUploadedFile(name, content), **data}, format="multipart"
+        docs_url(p),
+        {"file": SimpleUploadedFile(name, content), **data},
+        format="multipart",
+        **headers,
     )
 
 
@@ -48,10 +52,10 @@ def doc(pilot):
     return response.data
 
 
-def request(p, doc, capture, landlord=True):
+def request(p, doc, capture, sign_now=False):
     with capture(execute=True):
         response = p["client"].post(
-            doc_url(p, doc, "signature/"), {"landlord_signs": landlord}, format="json"
+            doc_url(p, doc, "signature/"), {"sign_now": sign_now}, format="json"
         )
     assert response.status_code == 200, response.data
     return response.data
@@ -125,7 +129,7 @@ def test_full_flow_in_portal(pilot, doc, django_capture_on_commit_callbacks):
 
 def test_only_the_contact_signs(pilot, outsider, doc, django_capture_on_commit_callbacks):
     p = pilot
-    request(p, doc, django_capture_on_commit_callbacks, landlord=False)
+    request(p, doc, django_capture_on_commit_callbacks)
     # The manager has no portal access to the lease, the outsider neither.
     for client in (p["client"], outsider["client"]):
         assert client.get(portal_doc(p, doc)).status_code == 404
@@ -133,24 +137,24 @@ def test_only_the_contact_signs(pilot, outsider, doc, django_capture_on_commit_c
         assert response.status_code == 404
     assert outsider["client"].post(doc_url(p, doc, "signature/sign/")).status_code == 404
     assert outsider["client"].get(doc_url(p, doc, "file/")).status_code == 404
-    assert Signer.objects.get().status == "pending"
+    assert Signer.objects.get(role="tenant").status == "pending"
 
 
 def test_changed_file_cannot_be_signed(pilot, doc, django_capture_on_commit_callbacks):
     p = pilot
-    request(p, doc, django_capture_on_commit_callbacks, landlord=False)
+    request(p, doc, django_capture_on_commit_callbacks)
     tenant = tenant_client()
     stored = LeaseDocument.objects.get()
     with open(stored.file.path, "ab") as handle:  # Tampering on disk.
         handle.write(b"% changed\n")
     response = tenant.post(portal_doc(p, doc, "sign/"), {"agree": True}, "application/json")
     assert response.status_code == 409 and "změnil" in response.json()["detail"]
-    assert Signer.objects.get().status == "pending"
+    assert Signer.objects.get(role="tenant").status == "pending"
 
 
 def test_decline_remind_and_cancel(pilot, doc, django_capture_on_commit_callbacks):
     p = pilot
-    request(p, doc, django_capture_on_commit_callbacks, landlord=False)
+    request(p, doc, django_capture_on_commit_callbacks)
     tenant = tenant_client()
     # Once she can log in, a reminder is a plain notice with the portal link.
     with django_capture_on_commit_callbacks(execute=True):
@@ -167,7 +171,7 @@ def test_decline_remind_and_cancel(pilot, doc, django_capture_on_commit_callback
     assert data["signature"]["signers"][0]["decline_reason"] == "Chybí garáž."
 
     # A new request after the decline; cancelling it hides the unpublished document again.
-    request(p, doc, django_capture_on_commit_callbacks, landlord=False)
+    request(p, doc, django_capture_on_commit_callbacks)
     data = p["client"].post(doc_url(p, doc, "signature/cancel/")).data
     assert data["signature"]["status"] == "declined"  # The cancelled one is not shown.
     response = tenant.post(portal_doc(p, doc, "sign/"), {"agree": True}, "application/json")
@@ -235,7 +239,7 @@ def test_already_signed_upload_and_mark(pilot):
 def test_upload_and_request_signature_at_once(pilot, django_capture_on_commit_callbacks):
     p = pilot
     # Without the contact's e-mail the request fails and nothing is stored.
-    response = upload(p, request_signature="1", landlord_signs="1")
+    response = upload(p, request_signature="1", sign_now="1")
     assert response.status_code == 400 and "e-mail" in response.data["signature"]
     assert not LeaseDocument.objects.filter(lease=p["lease"]).exists()
     response = upload(
@@ -246,10 +250,19 @@ def test_upload_and_request_signature_at_once(pilot, django_capture_on_commit_ca
 
     Tenant.objects.filter(pk=p["tenant"].pk).update(email="jana@example.test")
     with django_capture_on_commit_callbacks(execute=True):
-        response = upload(p, request_signature="1", landlord_signs="1")
+        response = upload(
+            p, request_signature="1", sign_now="1", HTTP_USER_AGENT="Synthetic browser"
+        )
     assert response.status_code == 201, response.data
     data = response.data
     assert data["locked"] is True
     assert data["signature"]["status"] == "pending"
-    assert [s["role"] for s in data["signature"]["signers"]] == ["tenant", "landlord"]
+    # The manager signed right away; only the tenant remains.
+    assert [(s["role"], s["status"]) for s in data["signature"]["signers"]] == [
+        ("tenant", "pending"),
+        ("landlord", "signed"),
+    ]
+    landlord = data["signature"]["signers"][1]
+    assert landlord["verified_by"].startswith("přihlášení do aplikace")
+    assert landlord["user_agent"] == "Synthetic browser"
     assert any("jana@example.test" in m.to for m in mail.outbox)

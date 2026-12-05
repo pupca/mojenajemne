@@ -190,6 +190,9 @@
   - `pytest` → 85 passed (`test_documents_to_sign` v `tests/test_overview.py`; `test_full_flow_in_portal` ověřuje `X-Frame-Options: SAMEORIGIN`, bez opravy padá s `DENY`). Ruff čistý.
   - `tsc -b`, lint 0 chyb; po `flush && seed_demo` Playwright → 22 passed (správce podepisuje z odkazu na Přehledu, dokument čekající na nájemníka je na Přehledu, axe). Náhled PDF v dialogu jsem ověřil v prohlížeči v okně 800 × 600, Přehled na 1440 a 390 px.
 
+- **5. prosince 2026 — Podepisují vždy obě strany** (PR #18, rozhodnutí zadavatele). Volba „Podepíšu i já jako pronajímatel“ zmizela; pronajímatel je podepisující vždy. Místo ní je „Podepsat hned za pronajímatele“ v dialogu dokumentu i v nahrávání: správce podepíše při odeslání žádosti (`request_signature(..., sign_now, ip, user_agent)`, API `sign_now`), zbývá podpis nájemníka. V portálu se prázdný seznam předpisů nevykresluje (jen „Zatím žádné předpisy“); e2e test portálu už nezávisí na pořadí testů.
+- **Ověření** — `pytest` → 85 passed (nahrání s `sign_now` ověřuje podpis pronajímatele s ověřením a prohlížečem). Po `flush && seed_demo` samotný `signing.spec.ts` → 8 passed, celý Playwright → 22 passed.
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.

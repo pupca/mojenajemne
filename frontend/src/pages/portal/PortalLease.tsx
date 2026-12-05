@@ -191,20 +191,22 @@ export function PortalLease() {
         <TabsContent value="history">
           <Panel className="p-0 sm:p-0">
             {lease.history.length === 0 && <p className="p-4 text-muted-foreground">Zatím žádné předpisy.</p>}
-            <ul className="divide-y" aria-label="Předpisy">
-              {lease.history.map((h) => (
-                <li key={h.period} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                  <span>
-                    <span className="font-medium capitalize">{formatMonth(h.period)}</span>
-                    <span className="block text-sm text-muted-foreground tabular">
-                      Splatnost {formatDate(h.due_date)} · zaplaceno <Amount value={h.paid} /> z{' '}
-                      <Amount value={h.charged} />
+            {lease.history.length > 0 && (
+              <ul className="divide-y" aria-label="Předpisy">
+                {lease.history.map((h) => (
+                  <li key={h.period} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <span>
+                      <span className="font-medium capitalize">{formatMonth(h.period)}</span>
+                      <span className="block text-sm text-muted-foreground tabular">
+                        Splatnost {formatDate(h.due_date)} · zaplaceno <Amount value={h.paid} /> z{' '}
+                        <Amount value={h.charged} />
+                      </span>
                     </span>
-                  </span>
-                  <StatusBadge status={h.status} />
-                </li>
-              ))}
-            </ul>
+                    <StatusBadge status={h.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
             {lease.payments.length > 0 && (
               <div className="border-t px-4 py-3">
                 <h3 className="font-semibold">Přijaté platby</h3>
