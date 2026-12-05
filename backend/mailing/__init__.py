@@ -23,6 +23,11 @@ def b(value) -> str:
     return "\x02" + str(value).replace("\x02", "").replace("\x03", "") + "\x03"
 
 
+def app_url(path: str = "") -> str:
+    """An absolute link into the app, e.g. app_url("/prehled")."""
+    return settings.APP_BASE_URL.rstrip("/") + path
+
+
 def password_days() -> int:
     return settings.PASSWORD_RESET_TIMEOUT // 86400
 

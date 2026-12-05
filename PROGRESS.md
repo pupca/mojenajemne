@@ -12,6 +12,12 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Refaktoring: rozdělené `leasing/api.py` a `LeaseDetail.tsx`** (#53, část #49; větev `refactor-split-modules`, nenasazeno).
+  - `leasing/api.py` (1066 řádků) je balíček `leasing/api/`: `common.py` (org pole, obsazenost, `Conflict`, základní viewsety), `properties.py`, `tenants.py`, `leases.py` (smlouvy, předpisová pravidla, dodatky), `lease_documents.py` (dokumenty a podpisy). `leasing.api.X` zůstává přes `__init__.py`. Největší soubor má 390 řádků.
+  - `LeaseDetail.tsx` (632 řádků → 196) rozdělený do `components/LeaseHistory.tsx`, `LeasePayments.tsx`, `LeaseChargeForms.tsx`, `LeaseDraftPanel.tsx`.
+  - Dvojí `_base()` v `portal/invites.py` a `organizations/members.py` nahradilo `mailing.app_url(path)`.
+  - *Ověření*: seznam URL (resolver, 177 rout včetně tříd a akcí) je shodný s `main`. `uv run pytest` prošlo, `ruff` čistý, `npx tsc -b` a `npm run lint` bez chyb, `npx playwright test` → 34 passed.
+  - *Další krok*: příkaz pro založení účtu a organizací a runbook resetu produkce (#49).
 - **6. prosince 2026 — Úklid mrtvého kódu před resetem produkce** (#52, část #49; větev `cleanup-dead-code`, nenasazeno).
   - Smazané: `reset_to_uuid` (nahradí ho reset produkce), endpoint `GET /api/orgs/<org>/income/` a `ledger.services.income_by_month` (frontend je nevolal, jen `test_pilot`), nepoužité `ui/field.tsx` a `ui/select.tsx`, zbytečné exporty typů v `lib/types.ts` a `NewTenantButton`, nepoužitý import v `e2e/lease.spec.ts`.
   - Audit: vulture nad backendem bez mrtvých funkcí (zbytek jsou DRF akce, signály, adaptéry). `npx knip` hlásí už jen exporty generovaných `src/components/ui/*` a `site/site.css` (statický web), ty zůstávají.

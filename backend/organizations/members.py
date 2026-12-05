@@ -14,7 +14,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 import mailing
-from mailing import Action, Email, b, password_days
+from mailing import Action, Email, app_url, b, password_days
 from portal.invites import password_link
 
 from .models import Membership, Organization
@@ -24,10 +24,6 @@ class MemberError(Exception):
     def __init__(self, message: str, field: str = "detail"):
         super().__init__(message)
         self.field = field
-
-
-def _base() -> str:
-    return settings.APP_BASE_URL.rstrip("/")
 
 
 def status(membership: Membership) -> str:
@@ -46,7 +42,7 @@ def send_invitation(membership: Membership, inviter) -> None:
     ]
     notes = []
     if user.has_usable_password() or user.last_login:
-        action = Action("Otevřít Moje nájemné", f"{_base()}/prehled")
+        action = Action("Otevřít Moje nájemné", app_url("/prehled"))
         paragraphs.append("Přihlaste se svým účtem, organizaci najdete v menu organizace.")
     else:
         action = Action("Nastavit heslo", password_link(user))
