@@ -14,10 +14,11 @@ internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicor
 | Infrastruktura | `infra/terraform/` (stav v S3 `mojenajemne-tfstate-eu-north-1-993298895423`) |
 | První start serveru | `infra/terraform/cloud-init.sh`: Docker, swap, datový disk, časovače záloh a aktualizací |
 | Stack na serveru | `infra/server/compose.yaml`, `deploy.sh`, `backup.sh` v `/opt/mojenajemne` |
-| Data | Samostatný šifrovaný disk `/srv/data` (PostgreSQL, nahrané soubory, certifikáty). Přežije výměnu serveru. |
+| Data | Samostatný šifrovaný disk `/srv/data` (PostgreSQL, certifikáty, doručená avíza). Přežije výměnu serveru. |
+| Nahrané soubory | Fotky, dokumenty a podepsaná PDF v soukromém S3 `mojenajemne-files-eu-north-1-993298895423` (`files.tf`): verzování, šifrování, jen TLS, staré verze 90 dní. Aplikace má vlastního IAM uživatele jen pro tento bucket (`FILES_S3_*` v Parameter Store), soubory uživatelům posílá sama po kontrole oprávnění. |
 | Konfigurace a tajné údaje | Parameter Store `/mojenajemne/prod/*`. `deploy.sh` z nich skládá `.env`, které může číst jen root. |
 | Obrazy | ECR `mojenajemne-backend` a `mojenajemne-web` (arm64), tag = commit |
-| Zálohy | Každou noc `pg_dump` a nahrané soubory do S3 `mojenajemne-prod-eu-north-1-993298895423/backups/` (dumpy 35 dní, staré verze souborů 90 dní). Navíc denní snapshot datového disku (7 dní). |
+| Zálohy | Každou noc `pg_dump` do S3 `mojenajemne-prod-eu-north-1-993298895423/backups/db/` (35 dní) a denní snapshot datového disku (7 dní). Nahrané soubory chrání verzování jejich bucketu. |
 | E-mail ven | Amazon SES SMTP, doména `mojenajemne.cz` s DKIM |
 | Avíza z banky | SES přijímá poštu pro `avize.mojenajemne.cz` (MX u Forpsi) a ukládá ji do `s3://…/inbound/`. Časovač `mojenajemne-inbound` (`inbound-sync.sh`) ji každou minutu přesune do `/srv/data/inbound/new`, worker ji zpracuje (`banking/inbox.py`). Kontejnery tak nepotřebují přístup k AWS. |
 | DNS | Forpsi (registrátor, jejich jmenné servery, DNSSEC zapnutý). Záznamy podle `terraform output dns_records` se zadávají ručně v administraci Forpsi. |
@@ -83,9 +84,10 @@ aws s3 ls s3://$(sed -n 's/^BACKUP_BUCKET=//p' .env)/backups/db/
 aws s3 cp s3://…/backups/db/<čas>.dump /tmp/restore.dump
 docker compose stop backend worker beat
 docker compose exec -T db pg_restore -U mojenajemne -d mojenajemne --clean --if-exists < /tmp/restore.dump
-aws s3 sync s3://…/backups/media/ /srv/data/media/ && chown -R 10001:10001 /srv/data/media
 docker compose up -d
 ```
+
+Smazaný nebo přepsaný nahraný soubor vrátíš z předchozí verze v bucketu souborů (`aws s3api list-object-versions --bucket mojenajemne-files-… --prefix <cesta>` a `copy-object` se `--copy-source …?versionId=…`).
 
 Při ztrátě celého disku vytvoř svazek ze snapshotu a nahraď jím `aws_ebs_volume.data` (`terraform import`), nebo založ prázdný disk a obnov data z S3 podle postupu výše.
 
