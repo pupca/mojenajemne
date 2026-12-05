@@ -1,9 +1,15 @@
-name: CI
+name: Deploy
 
+# Checks run only when something is pushed to `deploy` (or started by hand), not on every PR.
+# Release: git push origin main:deploy. Production is pushed only when every check passes.
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [deploy]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
   backend:
@@ -97,3 +103,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cp .env.example .env && docker compose build
+
+  production:
+    needs: [backend, frontend, e2e, docker]
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: |
+          echo "Všechny kontroly prošly."
+          echo "Cíl produkčního nasazení zatím není nastavený. Sem patří push do produkce."

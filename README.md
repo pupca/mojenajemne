@@ -58,6 +58,16 @@ cd frontend && npx playwright install chromium && npm run e2e
 
 Snímky obrazovky se ukládají do `frontend/test-results/`. Kompletní sadu všech obrazovek pro revizi návrhu (1440 a 390 px) uloží `e2e/screens.spec.ts` do `frontend/test-results/screens/`. Komponenty UI jsou ze shadcn/ui (`frontend/components.json`). Další přidáš příkazem `cd frontend && npx shadcn@latest add <komponenta>`.
 
+### Nasazení
+
+Pull requesty se slučují do `main` po místním ověření, CI na nich neběží. Kontroly (backend, frontend, E2E, Docker) spouští až push do větve `deploy`:
+
+```sh
+git push origin main:deploy
+```
+
+Workflow `.github/workflows/deploy.yml` pustí job `production` jen po úspěchu všech kontrol. Samotný push do produkce do něj doplníme, až bude produkční prostředí.
+
 ## Obsah repozitáře
 
 | Soubor | K čemu slouží |
