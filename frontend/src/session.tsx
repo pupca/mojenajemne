@@ -8,6 +8,8 @@ type Session = {
   /** Google login is configured on the server. */
   google: boolean
   organization: Organization | null
+  /** Switches the active organization (remembered in this browser). */
+  selectOrganization: (id: number) => void
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
   /** Takes over a session the server just started (after setting a password). */
@@ -15,11 +17,13 @@ type Session = {
 }
 
 const SessionContext = createContext<Session | null>(null)
+const ORG_KEY = 'mojenajemne.organization'
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
   const [google, setGoogle] = useState(false)
+  const [selected, setSelected] = useState<number | null>(() => Number(localStorage.getItem(ORG_KEY)) || null)
 
   useEffect(() => {
     api<{ google: boolean }>('/api/auth/csrf/')
@@ -42,10 +46,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setMe(null)
   }, [])
 
-  // Organization switching comes with the overview screen; for now the first membership is active.
-  const organization = me?.organizations[0] ?? null
+  const selectOrganization = useCallback((id: number) => {
+    localStorage.setItem(ORG_KEY, String(id))
+    setSelected(id)
+  }, [])
+
+  // The organization chosen in this browser, else the first membership.
+  const organization = me?.organizations.find((o) => o.id === selected) ?? me?.organizations[0] ?? null
   return (
-    <SessionContext.Provider value={{ me, loading, google, organization, login, logout, adopt: setMe }}>
+    <SessionContext.Provider
+      value={{ me, loading, google, organization, selectOrganization, login, logout, adopt: setMe }}
+    >
       {children}
     </SessionContext.Provider>
   )

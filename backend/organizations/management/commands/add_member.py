@@ -1,4 +1,5 @@
-"""Invite a person into an organization (until the app has an invitation screen).
+"""Add a person to an organization from the command line: the first owner of a new
+organization. Everyone else is invited by an owner in the app (Lidé v organizaci).
 
 The user gets no usable password: they sign in with Google using the same e-mail, or an
 administrator sets a password in /admin. Running it again only updates the membership.

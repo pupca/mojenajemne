@@ -1,0 +1,108 @@
+"""People in an organization: invitations, roles and removal.
+
+The owner invites a person by e-mail. The invitation creates an account without a password
+(or reuses an existing one) and e-mails a link to set the password; Google login works for
+the same e-mail. Only owners manage people, and an organization always keeps one owner.
+"""
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from portal.invites import password_link
+
+from .models import Membership, Organization
+
+
+class MemberError(Exception):
+    def __init__(self, message: str, field: str = "detail"):
+        super().__init__(message)
+        self.field = field
+
+
+def _base() -> str:
+    return settings.APP_BASE_URL.rstrip("/")
+
+
+def status(membership: Membership) -> str:
+    """'active' once the person has logged in, else 'invited'."""
+    return "active" if membership.user.last_login else "invited"
+
+
+def send_invitation(membership: Membership, inviter) -> None:
+    user = membership.user
+    org = membership.organization
+    who = inviter.get_full_name() or inviter.email
+    lines = [
+        f"Dobrý den,\n\n{who} vás zve do organizace {org.name} v aplikaci Moje nájemné "
+        f"jako {membership.get_role_display().lower()}."
+    ]
+    if user.has_usable_password() or user.last_login:
+        lines.append(f"Přihlaste se svým účtem:\n{_base()}/prehled")
+    else:
+        lines.append(
+            f"Nastavte si heslo (odkaz platí {settings.PASSWORD_RESET_TIMEOUT // 86400} dní):\n"
+            f"{password_link(user)}"
+        )
+        if settings.GOOGLE_CLIENT_ID:
+            lines.append(f"Můžete se také přihlásit přes Google s e-mailem {user.email}.")
+    send_mail(f"Pozvánka do organizace {org.name}", "\n\n".join(lines) + "\n", None, [user.email])
+    membership.invited_at = timezone.now()
+    membership.invited_by = inviter
+    membership.save(update_fields=["invited_at", "invited_by"])
+
+
+def invite(organization: Organization, inviter, email: str, name: str, role: str) -> Membership:
+    email = email.strip().lower()
+    try:
+        validate_email(email)
+    except ValidationError as exc:
+        raise MemberError("Zadejte platný e-mail.", "email") from exc
+    User = get_user_model()
+    try:
+        with transaction.atomic():
+            user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+            if user is not None and not user.is_active:
+                raise MemberError("Účet s tímto e-mailem je zablokovaný.", "email")
+            if user is not None and not user.email:  # Older accounts had only a username.
+                user.email = email
+                user.save(update_fields=["email"])
+            if user is None:
+                first, _, last = name.strip().rpartition(" ")
+                user = User.objects.create_user(
+                    username=email,
+                    email=email,
+                    first_name=first or last,
+                    last_name=last if first else "",
+                )  # No password: the invitation link sets one.
+            membership = Membership.objects.create(user=user, organization=organization, role=role)
+    except IntegrityError as exc:  # Already a member (or the same invitation running twice).
+        raise MemberError("Tento člověk už v organizaci je.", "email") from exc
+    send_invitation(membership, inviter)  # After commit: no e-mail for a rolled-back invite.
+    return membership
+
+
+def _not_self(membership: Membership, actor) -> None:
+    if membership.user_id == actor.pk:
+        raise MemberError("Svoji roli ani členství měnit nemůžete, požádejte jiného vlastníka.")
+
+
+@transaction.atomic
+def change_role(membership: Membership, actor, role: str) -> Membership:
+    membership = Membership.objects.select_for_update().get(pk=membership.pk)
+    _not_self(membership, actor)
+    membership.role = role
+    membership.save(update_fields=["role"])
+    return membership
+
+
+@transaction.atomic
+def remove(membership: Membership, actor) -> None:
+    membership = Membership.objects.select_for_update().get(pk=membership.pk)
+    _not_self(membership, actor)  # The acting owner stays, so the organization keeps one.
+    membership.delete()

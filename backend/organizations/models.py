@@ -28,6 +28,15 @@ class Membership(models.Model):
     )
     role = models.CharField("role", max_length=20, choices=Role.choices, default=Role.MANAGER)
     created_at = models.DateTimeField(auto_now_add=True)
+    invited_at = models.DateTimeField("pozvánka odeslána", null=True, blank=True)
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="pozval",
+    )
 
     class Meta:
         verbose_name = "členství"

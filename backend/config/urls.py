@@ -5,6 +5,7 @@ from rest_framework.routers import SimpleRouter
 from leasing import api as leasing_api
 from ledger import api as ledger_api
 from organizations import api as org_api
+from organizations import members_api
 from organizations.auth_adapters import google_urlpatterns
 
 org = SimpleRouter()
@@ -14,6 +15,7 @@ org.register("leases", leasing_api.LeaseViewSet, basename="lease")
 org.register("payments", ledger_api.PaymentViewSet, basename="payment")
 org.register("income", ledger_api.IncomeView, basename="income")
 org.register("overview", ledger_api.OverviewView, basename="overview")
+org.register("members", members_api.MemberViewSet, basename="member")
 
 lease = SimpleRouter()
 lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")

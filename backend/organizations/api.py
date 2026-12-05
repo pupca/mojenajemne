@@ -16,7 +16,7 @@ from .models import Membership
 
 
 def _me(user) -> dict:
-    memberships = Membership.objects.filter(user=user).select_related("organization")
+    memberships = Membership.objects.filter(user=user).select_related("organization").order_by("pk")
     return {
         "id": user.pk,
         "email": user.email,
