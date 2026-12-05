@@ -8,7 +8,7 @@
 | Banka | Avíza Air Bank a fronta párování sloučené (PR #25) | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
-| Provoz | Web a aplikace na app.mojenajemne.cz nasazené jobem `production` (commit 0460f2b), HTTPS pro obě domény, Google klient zveřejněný (In production), avíza přes SES a přeposílání pošty ověřené doručením | Produkční přístup SES, první správce v produkci, smazat zbytečný zástupný záznam `*.mojenajemne.cz` u Forpsi. |
+| Provoz | Web a aplikace na app.mojenajemne.cz nasazené jobem `production` (commit 0460f2b), HTTPS pro obě domény, Google klient zveřejněný (In production), avíza přes SES a přeposílání pošty ověřené doručením. V produkci je organizace „Martin Popelák“ (ID 1) s vlastníkem zadavatelem (staff, bez hesla, přihlášení přes Google), založená přes SSM a `add_member`. | Produkční přístup SES, smazat zbytečný zástupný záznam `*.mojenajemne.cz` u Forpsi. |
 
 ## Dokončené kroky
 
