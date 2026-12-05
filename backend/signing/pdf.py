@@ -1,4 +1,4 @@
-"""The signed PDF: the original pages unchanged, followed by an audit page."""
+"""The signed PDF: the original pages unchanged, then a signatures page and an audit page."""
 
 import io
 from pathlib import Path
@@ -35,7 +35,6 @@ def _when(value) -> str:
 # In documents the legal term is "nájemce" (the app says "nájemník").
 ROLE = {"landlord": "Pronajímatel", "tenant": "Nájemce"}
 INK = (24, 52, 120)  # Signature ink.
-STAMP = (31, 107, 74)
 MUTED = (100, 108, 104)
 
 
@@ -49,48 +48,59 @@ def _new_pdf() -> FPDF:
     pdf.set_auto_page_break(True, 18)
     pdf.add_font("DejaVu", "", FONTS / "DejaVuSans.ttf")
     pdf.add_font("DejaVu", "B", FONTS / "DejaVuSans-Bold.ttf")
-    pdf.add_font("Signature", "", FONTS / "DejaVuSerif-Italic.ttf")
+    # Alex Brush (OFL): a handwriting font with Czech diacritics, for the signatures.
+    pdf.add_font("Signature", "", FONTS / "AlexBrush-Regular.ttf")
+    pdf.set_fallback_fonts(["DejaVu"])  # Names with letters the script font lacks.
     pdf.set_title("Podpisy")
     return pdf
 
 
+def _tilt(name: str) -> tuple[float, float]:
+    """A small, stable slant and shift per person, so signatures do not look typeset."""
+    seed = sum(ord(c) * (i + 1) for i, c in enumerate(name))
+    return 1.5 - (seed % 50) / 10, (seed // 50 % 9) - 2  # Degrees -3.5..1.5, offset -2..6 mm.
+
+
 def _signature_block(pdf: FPDF, signer, x: float, y: float, w: float) -> None:
-    pdf.set_xy(x, y)
-    pdf.set_text_color(*MUTED)
-    pdf.set_font("DejaVu", "B", 8)
-    pdf.cell(w, 5, ROLE.get(signer.role, signer.get_role_display()).upper())
-    # The "handwritten" name, fitted to the block width.
-    size = 26
+    """Like a signature on paper: the name handwritten over the line, printed name below."""
+    line_y = y + 24
+    size = 34
     pdf.set_font("Signature", "", size)
-    while pdf.get_string_width(signer.name) > w - 4 and size > 12:
+    while pdf.get_string_width(signer.name) > w - 16 and size > 16:
         size -= 1
         pdf.set_font("Signature", "", size)
+    angle, shift = _tilt(signer.name)
+    text_w = pdf.get_string_width(signer.name)
+    left = x + 4 + max(0.0, min(shift, w - 8 - text_w))
     pdf.set_text_color(*INK)
-    pdf.set_xy(x + 2, y + 10)
-    pdf.cell(w - 4, 14, signer.name)
+    # The baseline sits just above the line, so descenders cross it as with a pen.
+    with pdf.rotation(angle, left, line_y):
+        pdf.text(left, line_y - 1.5, signer.name)
     pdf.set_draw_color(*MUTED)
-    pdf.set_line_width(0.3)
-    pdf.line(x, y + 27, x + w, y + 27)
+    pdf.set_line_width(0.25)
+    pdf.set_dash_pattern(dash=0.6, gap=0.8)
+    pdf.line(x, line_y, x + w, line_y)
+    pdf.set_dash_pattern()
     pdf.set_text_color(20, 24, 22)
-    pdf.set_xy(x, y + 29)
+    pdf.set_xy(x, line_y + 2)
     pdf.set_font("DejaVu", "B", 10)
-    pdf.cell(w, 5.5, signer.name)
-    pdf.set_xy(x, y + 35)
-    pdf.set_font("DejaVu", "", 8.5)
+    pdf.cell(w, 5.5, signer.name, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(x)
+    pdf.set_font("DejaVu", "", 9)
+    pdf.cell(
+        w,
+        5,
+        ROLE.get(signer.role, signer.get_role_display()).lower(),
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.set_x(x)
+    pdf.set_font("DejaVu", "", 7.5)
     pdf.set_text_color(*MUTED)
-    pdf.cell(w, 4.5, f"Podepsáno elektronicky {_date(signer.signed_at)}")
-    # Stamp.
-    pdf.set_draw_color(*STAMP)
-    pdf.set_text_color(*STAMP)
-    pdf.set_line_width(0.6)
-    pdf.rect(x, y + 43, 62, 13, style="D", round_corners=True, corner_radius=2)
-    pdf.set_xy(x + 3, y + 45)
-    pdf.set_font("DejaVu", "B", 9)
-    pdf.cell(56, 4.5, "✓ PODEPSÁNO ELEKTRONICKY")
-    pdf.set_xy(x + 3, y + 50)
-    pdf.set_font("DejaVu", "", 7)
-    method = "přihlášení do portálu" if signer.role == "tenant" else "přihlášení do aplikace"
-    pdf.cell(56, 4, f"Ověřeno: {method}")
+    method = "přihlášením do portálu" if signer.role == "tenant" else "přihlášením do aplikace"
+    pdf.multi_cell(
+        w, 4, f"podepsáno elektronicky {_date(signer.signed_at)}, ověřeno {method}", align="L"
+    )
     pdf.set_text_color(20, 24, 22)
 
 
@@ -122,11 +132,11 @@ def _signatures_page(pdf: FPDF, request) -> None:
     order = {"landlord": 0, "tenant": 1}
     signers = sorted(request.signers.all(), key=lambda s: (order.get(s.role, 9), s.pk))
     gap, column = 12, (width - 12) / 2
-    top = pdf.get_y() + 12
+    top = pdf.get_y() + 4
     for index, signer in enumerate(signers):
         row, col = divmod(index, 2)
-        _signature_block(pdf, signer, pdf.l_margin + col * (column + gap), top + row * 70, column)
-    pdf.set_y(top + 70 * ((len(signers) + 1) // 2))
+        _signature_block(pdf, signer, pdf.l_margin + col * (column + gap), top + row * 55, column)
+    pdf.set_y(top + 55 * ((len(signers) + 1) // 2))
 
 
 def _audit_page(pdf: FPDF, request) -> None:

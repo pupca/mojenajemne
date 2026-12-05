@@ -225,6 +225,8 @@ def _mark(request, signer, user, verified_by: str, ip, user_agent: str) -> Signa
     signer.signed_at = timezone.now()
     signer.verified_by = verified_by
     signer.user = user
+    if signer.role == Signer.Role.LANDLORD and user.get_full_name():
+        signer.name = user.get_full_name()  # The name as it is when signing, not when requested.
     signer.ip_address = ip
     signer.user_agent = user_agent[:300]
     signer.save()
@@ -262,6 +264,8 @@ def decline(request: SignatureRequest, user, reason: str, ip, user_agent: str) -
     signer.declined_at = timezone.now()
     signer.decline_reason = reason.strip()[:2000]
     signer.user = user
+    if signer.role == Signer.Role.LANDLORD and user.get_full_name():
+        signer.name = user.get_full_name()  # The name as it is when signing, not when requested.
     signer.ip_address = ip
     signer.user_agent = user_agent[:300]
     signer.save()
