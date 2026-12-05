@@ -6,6 +6,7 @@ import { useSubmit } from '../lib/useSubmit'
 import { FormShell } from './forms'
 import { Amount, Button, Field, Notice, Panel, SelectField } from './app-ui'
 import { PanelSkeleton } from './skeletons'
+import { LeaseEditDialog } from './LeaseEditDialog'
 
 type Props = { orgId: number; lease: Lease; onChanged: (message: string) => Promise<void> | void }
 
@@ -20,6 +21,7 @@ export function LeaseTerms({ orgId, lease, onChanged }: Props) {
   const [loadError, setLoadError] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [previewId, setPreviewId] = useState<number | null>(null)
+  const [editing, setEditing] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -56,10 +58,22 @@ export function LeaseTerms({ orgId, lease, onChanged }: Props) {
         <h2 id="lease-terms-heading" className="font-display text-2xl font-bold">
           Smlouva a dodatky
         </h2>
-        <Button variant="secondary" onClick={() => setFormOpen(!formOpen)} aria-expanded={formOpen}>
-          Nový dodatek
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setEditing(true)}>
+            Upravit smlouvu
+          </Button>
+          <Button variant="secondary" onClick={() => setFormOpen(!formOpen)} aria-expanded={formOpen}>
+            Nový dodatek
+          </Button>
+        </div>
       </div>
+      <LeaseEditDialog
+        orgId={orgId}
+        lease={lease}
+        open={editing}
+        onClose={() => setEditing(false)}
+        onSaved={onChanged}
+      />
       <p className="mt-1 text-muted-foreground">
         Nájem {period(lease.start_date, lease.end_date)} · platí se předem, do {lease.due_day}. dne předchozího měsíce
       </p>

@@ -4,7 +4,7 @@ import zipfile
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Max, Prefetch
+from django.db.models import Max, Prefetch, ProtectedError
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -301,6 +301,7 @@ class LeaseSerializer(serializers.ModelSerializer):
     property_name = serializers.CharField(source="property.name", read_only=True)
     address = serializers.CharField(source="property.address", read_only=True)
     charge_rules = ChargeRuleSerializer(many=True, read_only=True)
+    locks = serializers.SerializerMethodField()
 
     class Meta:
         model = Lease
@@ -323,9 +324,17 @@ class LeaseSerializer(serializers.ModelSerializer):
             "bank_account",
             "payment_reference",
             "charge_rules",
+            "locks",
             "new_property",
             "initial_rules",
         ]
+
+    def get_locks(self, obj):
+        """Only the detail needs them (the edit dialog); the list skips the queries."""
+        view = self.context.get("view")
+        if view is not None and getattr(view, "action", None) == "list":
+            return None
+        return services.lease_locks(obj)
 
     def get_tenant_list(self, obj):
         return [{"id": t.id, "name": t.name} for t in sorted(obj.tenants.all(), key=lambda t: t.id)]
@@ -423,6 +432,17 @@ class LeaseSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        Lease.objects.select_for_update().filter(pk=instance.pk).first()
+        try:
+            services.change_term(
+                instance,
+                validated_data.get("start_date", instance.start_date),
+                validated_data.get("end_date", instance.end_date),
+                property_changed="property" in validated_data
+                and validated_data["property"].pk != instance.property_id,
+            )
+        except services.LeaseChangeError as exc:
+            raise serializers.ValidationError({exc.field: [str(exc)]}) from exc
         lease = super().update(instance, validated_data)
         lease.ensure_contact()
         return lease
@@ -681,6 +701,21 @@ class LeaseViewSet(OrgModelViewSet):
             .select_related("property", "contact__user")
             .prefetch_related("charge_rules", "tenants")
         )
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        lease = Lease.objects.select_for_update().get(pk=instance.pk)
+        reason = services.lease_locks(lease)["delete"]
+        if reason:
+            raise Conflict(reason)
+        # Only drafts are left: amendments without effect and the initial monthly items.
+        lease.charge_rules.all().delete()
+        lease.amendments.all().delete()
+        lease.tenants.clear()
+        try:
+            lease.delete()
+        except ProtectedError as exc:  # A charge or payment created meanwhile.
+            raise Conflict("Smlouva má mezitím předpisy nebo platby, nelze ji smazat.") from exc
 
 
 class LeaseChildViewSet(OrganizationScopedMixin, viewsets.GenericViewSet):
