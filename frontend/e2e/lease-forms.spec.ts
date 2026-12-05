@@ -1,23 +1,17 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, signIn, test, unique } from './fixtures'
 
-async function login(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('E-mail').fill('spravce@pilot.test')
-  await page.getByLabel('Heslo').fill('demo-heslo-2026')
-  await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
-}
 
 async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze()
   expect(results.violations.map((v) => `${v.id}: ${v.help} @ ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([])
 }
 
-test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ page }, testInfo) => {
+test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ page, demo }, testInfo) => {
   // Both projects share one database, so each creates its own property.
-  const unit = `Byt 5E ${testInfo.project.name}`
-  await login(page)
+  const unit = `Byt 5E ${unique(testInfo)}`
+  await signIn(page, demo.manager)
 
   // New tenant (with a co-tenant) in a new property.
   await page.goto('/najemnici')

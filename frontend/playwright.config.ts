@@ -1,10 +1,17 @@
 import { defineConfig, devices } from '@playwright/test'
+import { BACKEND_DIR, BACKEND_URL, BASE_URL, PYTHON, backendEnv } from './e2e/env'
 
-// Expects the dev stack running with fresh demo data (see README, "E2E testy").
+// Playwright starts its own stack (backend :8001 on the mojenajemne_e2e database, frontend :5174),
+// so the dev servers and dev data stay untouched. Every worker seeds its own namespace of demo data
+// (e2e/fixtures.ts), which lets tests run in parallel. See README, "E2E testy".
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
-  use: { baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5173', trace: 'off',
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
+  use: {
+    baseURL: BASE_URL,
+    trace: 'off',
     // Optional: reuse a preinstalled Chromium instead of `npx playwright install`.
     launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH || undefined },
   },
@@ -12,5 +19,21 @@ export default defineConfig({
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
     { name: 'mobile', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
   ],
-  workers: 1,
+  webServer: [
+    {
+      // A fresh copy of the migrated template database for every run (manage.py e2e_db).
+      command: `"${PYTHON}" manage.py e2e_db && exec "${PYTHON}" manage.py runserver 127.0.0.1:8001 --noreload --skip-checks`,
+      cwd: BACKEND_DIR,
+      env: backendEnv as Record<string, string>,
+      url: `${BACKEND_URL}/api/auth/csrf/`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: 'npx vite --port 5174 --strictPort',
+      env: { ...(process.env as Record<string, string>), BACKEND_URL, VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
+      url: BASE_URL,
+      reuseExistingServer: false,
+    },
+  ],
 })

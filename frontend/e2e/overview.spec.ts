@@ -1,11 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 // Seed: Byt 1C has November partly paid (12 000 of 19 000 Kč), Garáž G4's lease ends 31. 1. 2027,
-// Byt 3A and Stání G12 are vacant. Other specs add leases and payments, so this one only reads.
-test('přehled je úvodní obrazovka a ukazuje, co je potřeba vyřídit', async ({ page }) => {
+// Byt 3A and Stání G12 are vacant. Other specs in the worker's namespace may add leases and payments,
+// so this one only reads. It also covers the login form; other specs sign in through the API.
+test('přehled je úvodní obrazovka a ukazuje, co je potřeba vyřídit', async ({ page, demo }) => {
   await page.goto('/')
-  await page.getByLabel('E-mail').fill('spravce@pilot.test')
+  await page.getByLabel('E-mail').fill(demo.manager)
   await page.getByLabel('Heslo').fill('demo-heslo-2026')
   await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()

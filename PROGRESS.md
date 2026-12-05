@@ -193,6 +193,16 @@
 - **5. prosince 2026 — Podepisují vždy obě strany** (PR #18, rozhodnutí zadavatele). Volba „Podepíšu i já jako pronajímatel“ zmizela; pronajímatel je podepisující vždy. Místo ní je „Podepsat hned za pronajímatele“ v dialogu dokumentu i v nahrávání: správce podepíše při odeslání žádosti (`request_signature(..., sign_now, ip, user_agent)`, API `sign_now`), zbývá podpis nájemníka. V portálu se prázdný seznam předpisů nevykresluje (jen „Zatím žádné předpisy“); e2e test portálu už nezávisí na pořadí testů.
 - **Ověření** — `pytest` → 85 passed (nahrání s `sign_now` ověřuje podpis pronajímatele s ověřením a prohlížečem). Po `flush && seed_demo` samotný `signing.spec.ts` → 8 passed, celý Playwright → 22 passed.
 
+- **5. prosince 2026 — Rychlejší a nezávislé e2e testy** (větev `claude/faster-e2e`).
+  - Playwright spouští vlastní stack (`frontend/playwright.config.ts`, `webServer`): backend na 8001 s databází `mojenajemne_e2e` a Vite na 5174. Vývojová databáze a servery zůstávají netknuté, odpadá ruční `flush && seed_demo` i obnova účtu po testech.
+  - `manage.py e2e_db` vytvoří čistou databázi kopií šablony `mojenajemne_e2e_tpl` (asi 2 s). Šablonu přestaví jen po změně migrací a odmítne databázi, jejíž název nekončí na `_e2e`.
+  - `seed_demo --namespace NS` založí samostatnou sadu demo dat (organizace „Pilot NS“, e-maily `spravce+NS@pilot.test`) a vypíše JSON s ID. Fixture `demo` v `frontend/e2e/fixtures.ts` ji zakládá pro každého workera, `freshDemo` pro test, který mění zaseté záznamy. `signIn()` přihlašuje přes API.
+  - `fullyParallel`, 4 workery lokálně, 2 v CI. `DJANGO_CONN_MAX_AGE=0` pro e2e backend. CI job e2e už servery nespouští sám.
+- **Ověření (lokálně)**
+  - Dřív: `workers: 1`, 22 testů za 1,6 min plus ruční reset DB. Teď `npx playwright test` → 22 passed za 44–46 s (celkový čas testů 116 s, režie startu asi 12 s; jeden test i se startem 14 s).
+  - `--repeat-each 2 --workers 6` → 44 passed; `--workers 8` → 22 passed.
+  - Neověřeno: CI job e2e (běží jen na větvi `deploy`).
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.

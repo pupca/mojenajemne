@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 from decimal import Decimal
 from io import BytesIO
 
@@ -35,11 +36,31 @@ def demo_room(wall, floor) -> bytes:
 class Command(BaseCommand):
     help = "Založí demo data pro dvě organizace (pouze pro vývoj). Opakované spuštění je bezpečné."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--namespace",
+            default="",
+            help="Samostatná sada dat pro jeden běh e2e testů: organizace a e-maily s příponou "
+            "(spravce+NS@pilot.test). Vypíše JSON s ID.",
+        )
+
     @transaction.atomic
-    def handle(self, *args, **options):
+    def handle(self, *args, namespace="", **options):
         User = get_user_model()
+        ns = namespace
+
+        def mail(address: str) -> str:
+            """spravce@pilot.test → spravce+NS@pilot.test: own accounts per namespace."""
+            if not ns or not address:
+                return address
+            local, domain = address.split("@")
+            return f"{local}+{ns}@{domain}"
+
+        def org_name(name: str) -> str:
+            return f"{name} {ns}" if ns else name
 
         def user(email: str, first: str, last: str):
+            email = mail(email)
             obj, created = User.objects.get_or_create(
                 username=email, defaults={"email": email, "first_name": first, "last_name": last}
             )
@@ -48,8 +69,8 @@ class Command(BaseCommand):
                 obj.save()
             return obj
 
-        pilot, _ = Organization.objects.get_or_create(name="Pilot")
-        other, _ = Organization.objects.get_or_create(name="Druhá správa")
+        pilot, _ = Organization.objects.get_or_create(name=org_name("Pilot"))
+        other, _ = Organization.objects.get_or_create(name=org_name("Druhá správa"))
         Membership.objects.get_or_create(
             user=user("spravce@pilot.test", "Petra", "Správcová"),
             organization=pilot,
@@ -87,7 +108,7 @@ class Command(BaseCommand):
             jana, _ = Tenant.objects.get_or_create(
                 organization=pilot,
                 name="Jana Nováková",
-                defaults={"email": "jana.novakova@example.test", "phone": "+420 600 000 001"},
+                defaults={"email": mail("jana.novakova@example.test"), "phone": "+420 600 000 001"},
             )
             lease.tenants.add(jana)
             # Demo tenant portal account for the contact person of Byt 2B.
@@ -161,7 +182,7 @@ class Command(BaseCommand):
                 "area": Decimal("34"),
             },
             name="Byt 1C",
-            tenant=("Tereza Malá", "tereza.mala@example.test"),
+            tenant=("Tereza Malá", mail("tereza.mala@example.test")),
             start=dt.date(2026, 9, 1),
             end=None,
             vs="2026009",
@@ -193,6 +214,18 @@ class Command(BaseCommand):
             organization=other, name="Byt 1A", defaults={"address": "Na Kopci 3, Brno"}
         )
 
+        if ns:
+            # For the e2e fixtures: where the namespace's data is.
+            ids = {
+                "pilot": pilot.pk,
+                "other": other.pk,
+                "lease_2b": lease.pk,
+                "property_2b": flat.pk,
+                "property_3a": vacant.pk,
+                "tenant_jana": Tenant.objects.get(organization=pilot, name="Jana Nováková").pk,
+            }
+            self.stdout.write(json.dumps(ids))
+            return
         self.stdout.write(
             self.style.SUCCESS(
                 f"Demo data připravena. Přihlášení: spravce@pilot.test / {DEMO_PASSWORD} "

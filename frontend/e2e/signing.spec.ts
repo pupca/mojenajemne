@@ -1,18 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, signIn, test, unique } from './fixtures'
 
-// The dev backend writes e-mails as files here (EMAIL_BACKEND filebased, see README).
-const MAIL_DIR = path.resolve(import.meta.dirname, '../../backend/.mail')
+import { MAIL_DIR } from './env'
 
-async function login(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('E-mail').fill('spravce@pilot.test')
-  await page.getByLabel('Heslo').fill('demo-heslo-2026')
-  await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
-}
 
 async function expectAccessible(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
@@ -71,7 +64,7 @@ const PDF = syntheticPdf('Synthetic contract for signing')
 const TENANT_PASSWORD = 'Pevne-heslo-2026'
 
 /** Logs the tenant into the portal: from the invitation link the first time, else with the password. */
-async function tenantLogin(tenant: Page, page: Page, title: string, since: number) {
+async function tenantLogin(tenant: Page, page: Page, title: string, since: number, email: string) {
   const mail = await mailMatch(title, /(\/heslo\/[\w-]+\/[\w-]+|\/portal\/\d+)/, since)
   if (mail.startsWith('/heslo/')) {
     await tenant.goto(new URL(mail, page.url()).href)
@@ -80,17 +73,17 @@ async function tenantLogin(tenant: Page, page: Page, title: string, since: numbe
     await tenant.getByRole('button', { name: 'Nastavit heslo a přihlásit se' }).click()
   } else {
     await tenant.goto(new URL('/', page.url()).href)
-    await tenant.getByLabel('E-mail').fill('tereza.mala@example.test')
+    await tenant.getByLabel('E-mail').fill(email)
     await tenant.getByLabel('Heslo').fill(TENANT_PASSWORD)
     await tenant.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
   }
   await expect(tenant.getByRole('heading', { name: 'Byt 1C', level: 1 })).toBeVisible()
 }
 
-test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', async ({ page, browser }, testInfo) => {
-  const title = `Smlouva k podpisu ${testInfo.project.name}`
+test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', async ({ page, browser, demo }, testInfo) => {
+  const title = `Smlouva k podpisu ${unique(testInfo)}`
   const since = Date.now() - 1000
-  await login(page)
+  await signIn(page, demo.manager)
   await page.getByRole('link', { name: 'Otevřít smlouvu: Byt 1C' }).first().click()
   const panel = page.getByRole('region', { name: 'Dokumenty' })
   await panel.getByRole('button', { name: 'Nahrát dokumenty' }).click()
@@ -108,7 +101,7 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   await expect(dialog.getByLabel('Podepsat hned za pronajímatele')).not.toBeChecked()
   await expectAccessible(page)
   await dialog.getByRole('button', { name: 'Odeslat k podpisu' }).click()
-  await expect(dialog.getByText('Žádost o podpis je odeslaná na tereza.mala@example.test.')).toBeVisible()
+  await expect(dialog.getByText(`Žádost o podpis je odeslaná na ${demo.email('tereza.mala@example.test')}.`)).toBeVisible()
   await dialog.getByRole('button', { name: 'Zavřít' }).first().click()
   await expect(item).toContainText('Čeká na podpis · 0 z 2')
   await expect(item.getByRole('button', { name: `Vyžádat podpis: ${title}` })).toHaveCount(0)
@@ -116,7 +109,7 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   // The tenant logs into the portal (a fresh context, not the manager's session).
   const tenantContext = await browser.newContext({ viewport: page.viewportSize() })
   const tenant = await tenantContext.newPage()
-  await tenantLogin(tenant, page, title, since)
+  await tenantLogin(tenant, page, title, since, demo.email('tereza.mala@example.test'))
   const toSign = tenant.getByRole('region', { name: 'Čeká na váš podpis' })
   await expect(toSign).toContainText(title)
   await expectAccessible(tenant)
@@ -161,11 +154,8 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   await tenantContext.close()
 })
 
-test('nájemnice vidí v portálu platby a předpisy', async ({ page }) => {
-  await page.goto('/')
-  await page.getByLabel('E-mail').fill('jana.novakova@example.test')
-  await page.getByLabel('Heslo').fill('demo-heslo-2026')
-  await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
+test('nájemnice vidí v portálu platby a předpisy', async ({ page, demo }) => {
+  await signIn(page, demo.email('jana.novakova@example.test'), '/')
   await expect(page.getByRole('heading', { name: 'Byt 2B', level: 1 })).toBeVisible()
   await expect(page.getByText('Měsíční platba')).toBeVisible()
   await expectAccessible(page)
@@ -178,9 +168,9 @@ test('nájemnice vidí v portálu platby a předpisy', async ({ page }) => {
   await expect(page).toHaveURL(/\/portal\/\d+/)
 })
 
-test('správce nahraje dokument a rovnou vyžádá podpis', async ({ page }, testInfo) => {
-  const title = `Dodatek k podpisu ${testInfo.project.name}`
-  await login(page)
+test('správce nahraje dokument a rovnou vyžádá podpis', async ({ page, demo }, testInfo) => {
+  const title = `Dodatek k podpisu ${unique(testInfo)}`
+  await signIn(page, demo.manager)
   await page.getByRole('link', { name: 'Otevřít smlouvu: Byt 1C' }).first().click()
   const panel = page.getByRole('region', { name: 'Dokumenty' })
   await panel.getByRole('button', { name: 'Nahrát dokumenty' }).click()
@@ -194,7 +184,7 @@ test('správce nahraje dokument a rovnou vyžádá podpis', async ({ page }, tes
   await upload.getByRole('button', { name: 'Nahrát, podepsat a odeslat' }).click()
   await expect(upload).toBeHidden()
   await expect(
-    panel.getByText('Nahráno 1 dokument, podepsáno a odesláno k podpisu na tereza.mala@example.test.'),
+    panel.getByText(`Nahráno 1 dokument, podepsáno a odesláno k podpisu na ${demo.email('tereza.mala@example.test')}.`),
   ).toBeVisible()
   await expect(panel.getByRole('row').filter({ hasText: title })).toContainText('Čeká na podpis · 1 z 2')
   await page.goto('/prehled')
@@ -203,9 +193,9 @@ test('správce nahraje dokument a rovnou vyžádá podpis', async ({ page }, tes
   await expect(waiting.getByRole('link', { name: `Otevřít dokument: ${title}` }).first()).toBeVisible()
 })
 
-test('už podepsaný dokument se nahraje jako podepsaný a jde označit i dodatečně', async ({ page }, testInfo) => {
-  const title = `Podepsaný sken ${testInfo.project.name}`
-  await login(page)
+test('už podepsaný dokument se nahraje jako podepsaný a jde označit i dodatečně', async ({ page, demo }, testInfo) => {
+  const title = `Podepsaný sken ${unique(testInfo)}`
+  await signIn(page, demo.manager)
   await page.getByRole('link', { name: 'Otevřít smlouvu: Byt 1C' }).first().click()
   const panel = page.getByRole('region', { name: 'Dokumenty' })
   await panel.getByRole('button', { name: 'Nahrát dokumenty' }).click()

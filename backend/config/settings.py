@@ -85,7 +85,9 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": dj_database_url.config(
         default="postgres://mojenajemne:mojenajemne@localhost:5432/mojenajemne",
-        conn_max_age=60,
+        # runserver opens a thread (and so a connection) per request; the e2e stack sets 0 so
+        # parallel tests do not use up PostgreSQL's connection slots.
+        conn_max_age=int(os.environ.get("DJANGO_CONN_MAX_AGE", "60")),
     )
 }
 

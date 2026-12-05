@@ -1,13 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, signIn, test, unique } from './fixtures'
 
-async function login(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('E-mail').fill('spravce@pilot.test')
-  await page.getByLabel('Heslo').fill('demo-heslo-2026')
-  await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Přehled', level: 1 })).toBeVisible()
-}
 
 async function expectAccessible(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
@@ -17,10 +11,10 @@ async function expectAccessible(page: Page) {
 
 const PDF = Buffer.from('%PDF-1.7\n% synthetic test document\n%%EOF\n')
 
-test('správce nahraje dokument ke smlouvě, zveřejní ho, stáhne a smaže', async ({ page }, testInfo) => {
+test('správce nahraje dokument ke smlouvě, zveřejní ho, stáhne a smaže', async ({ page, demo }, testInfo) => {
   // Both projects share one database, so each uses its own file name.
-  const title = `Předávací protokol ${testInfo.project.name}`
-  await login(page)
+  const title = `Předávací protokol ${unique(testInfo)}`
+  await signIn(page, demo.manager)
   await expect(page.getByRole('link', { name: 'Dokumenty' })).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Otevřít smlouvu: Byt 1C' }).first().click()
