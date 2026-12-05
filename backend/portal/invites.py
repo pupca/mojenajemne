@@ -14,24 +14,20 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 import mailing
-from mailing import Action, Email, b, password_days
+from mailing import Action, Email, app_url, b, password_days
 
 
 class InviteError(Exception):
     pass
 
 
-def _base() -> str:
-    return settings.APP_BASE_URL.rstrip("/")
-
-
 def portal_link(lease=None) -> str:
-    return f"{_base()}/portal/{lease.pk}" if lease else f"{_base()}/portal"
+    return app_url(f"/portal/{lease.pk}") if lease else app_url("/portal")
 
 
 def password_link(user) -> str:
     uid = urlsafe_base64_encode(force_bytes(user.pk))
-    return f"{_base()}/heslo/{uid}/{default_token_generator.make_token(user)}"
+    return app_url(f"/heslo/{uid}/{default_token_generator.make_token(user)}")
 
 
 def can_log_in(tenant) -> bool:
