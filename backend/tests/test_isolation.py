@@ -27,7 +27,12 @@ def test_cannot_attach_foreign_objects(pilot, outsider):
     assert response.status_code == 400
     response = c.post(
         f"/api/orgs/{outsider['org'].pk}/leases/",
-        {"unit": pilot["lease"].unit_id, "tenant_names": "X", "start_date": "2026-01-01"},
+        {
+            "unit": pilot["lease"].unit_id,
+            "new_tenants": [{"name": "X"}],
+            "start_date": "2026-01-01",
+        },
+        format="json",
     )
     assert response.status_code == 400
 

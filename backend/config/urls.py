@@ -9,6 +9,7 @@ from organizations import api as org_api
 org = SimpleRouter()
 org.register("properties", leasing_api.PropertyViewSet, basename="property")
 org.register("units", leasing_api.UnitViewSet, basename="unit")
+org.register("tenants", leasing_api.TenantViewSet, basename="tenant")
 org.register("leases", leasing_api.LeaseViewSet, basename="lease")
 org.register("payments", ledger_api.PaymentViewSet, basename="payment")
 org.register("income", ledger_api.IncomeView, basename="income")

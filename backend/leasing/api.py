@@ -1,5 +1,9 @@
+import datetime as dt
+
 from django.db import transaction
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -9,7 +13,7 @@ from rest_framework.response import Response
 from organizations.permissions import OrganizationScopedMixin
 
 from . import services
-from .models import Amendment, AmendmentChange, ChargeRule, Lease, Property, Unit
+from .models import Amendment, AmendmentChange, ChargeRule, Lease, Property, Tenant, Unit
 
 
 class OrgRelatedField(serializers.PrimaryKeyRelatedField):
@@ -19,19 +23,165 @@ class OrgRelatedField(serializers.PrimaryKeyRelatedField):
         return super().get_queryset().filter(organization=self.context["organization"])
 
 
+def is_current(lease: Lease, today: dt.date) -> bool:
+    """An active lease that covers today."""
+    return (
+        lease.status == Lease.Status.ACTIVE
+        and lease.start_date <= today
+        and (lease.end_date is None or lease.end_date >= today)
+    )
+
+
+def current_lease(unit: Unit, today: dt.date) -> Lease | None:
+    return next((lease for lease in unit.leases.all() if is_current(lease, today)), None)
+
+
+def occupancy(unit: Unit, today: dt.date) -> str:
+    if unit.status == Unit.Status.INACTIVE:
+        return "inactive"
+    return "occupied" if current_lease(unit, today) else "vacant"
+
+
+def lease_summary(lease: Lease) -> dict:
+    return {
+        "id": lease.id,
+        "unit": lease.unit_id,
+        "unit_label": lease.unit.label,
+        "property_name": lease.unit.property.name,
+        "tenants": [
+            {"id": t.id, "name": t.name} for t in sorted(lease.tenants.all(), key=lambda t: t.id)
+        ],
+        "tenant_names": lease.tenant_names,
+        "start_date": lease.start_date,
+        "end_date": lease.end_date,
+        "status": lease.status,
+    }
+
+
+# Leases with everything lease_summary needs, newest first.
+LEASES_FOR_SUMMARY = Prefetch(
+    "leases",
+    queryset=Lease.objects.select_related("unit__property")
+    .prefetch_related("tenants")
+    .order_by("-start_date", "-id"),
+)
+
+
 class PropertySerializer(serializers.ModelSerializer):
+    unit_count = serializers.SerializerMethodField()
+    occupied_count = serializers.SerializerMethodField()
+    vacant_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Property
-        fields = ["id", "name", "address"]
+        fields = ["id", "name", "address", "unit_count", "occupied_count", "vacant_count"]
+
+    def _states(self, obj):
+        today = timezone.localdate()
+        return [occupancy(u, today) for u in obj.units.all()]
+
+    def get_unit_count(self, obj):
+        return len(obj.units.all())
+
+    def get_occupied_count(self, obj):
+        return self._states(obj).count("occupied")
+
+    def get_vacant_count(self, obj):
+        return self._states(obj).count("vacant")
 
 
 class UnitSerializer(serializers.ModelSerializer):
     property = OrgRelatedField(queryset=Property.objects.all())
     property_name = serializers.CharField(source="property.name", read_only=True)
+    address = serializers.CharField(source="property.address", read_only=True)
+    occupancy = serializers.SerializerMethodField()
+    current_lease = serializers.SerializerMethodField()
 
     class Meta:
         model = Unit
-        fields = ["id", "property", "property_name", "label", "kind", "status"]
+        fields = [
+            "id",
+            "property",
+            "property_name",
+            "address",
+            "label",
+            "kind",
+            "status",
+            "occupancy",
+            "current_lease",
+        ]
+
+    def get_occupancy(self, obj):
+        return occupancy(obj, timezone.localdate())
+
+    def get_current_lease(self, obj):
+        lease = current_lease(obj, timezone.localdate())
+        return lease_summary(lease) if lease else None
+
+
+class UnitDetailSerializer(UnitSerializer):
+    """A unit with its tenant history: every lease, newest first."""
+
+    leases = serializers.SerializerMethodField()
+
+    class Meta(UnitSerializer.Meta):
+        fields = [*UnitSerializer.Meta.fields, "leases"]
+
+    def get_leases(self, obj):
+        return [lease_summary(lease) for lease in obj.leases.all()]
+
+
+class TenantSerializer(serializers.ModelSerializer):
+    leases = serializers.SerializerMethodField()
+    outstanding = serializers.SerializerMethodField()
+    overdue = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Tenant
+        fields = ["id", "name", "email", "phone", "note", "leases", "outstanding", "overdue"]
+
+    def validate_name(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Zadejte jméno a příjmení.")
+        return value.strip()
+
+    def _balances(self):
+        # Filled by the viewset for lists; a single object computes its own.
+        return self.context.get("balances") or {}
+
+    def _totals(self, obj, key):
+        balances = self._balances()
+        if not balances:
+            from ledger.services import balances_by_lease
+
+            balances = balances_by_lease([lease.id for lease in obj.leases.all()])
+        return sum(balances.get(lease.id, {}).get(key, 0) for lease in obj.leases.all())
+
+    def get_leases(self, obj):
+        today = timezone.localdate()
+        return [
+            {**lease_summary(lease), "current": is_current(lease, today)}
+            for lease in obj.leases.all()
+        ]
+
+    def get_outstanding(self, obj):
+        return self._totals(obj, "outstanding")
+
+    def get_overdue(self, obj):
+        return self._totals(obj, "overdue")
+
+
+class NewTenantSerializer(serializers.Serializer):
+    """A tenant created together with a lease."""
+
+    name = serializers.CharField(max_length=200)
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+
+    def validate_name(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Zadejte jméno a příjmení.")
+        return value.strip()
 
 
 class NewUnitSerializer(serializers.Serializer):
@@ -92,7 +242,12 @@ class LeaseSerializer(serializers.ModelSerializer):
     unit = OrgRelatedField(queryset=Unit.objects.all(), required=False)
     new_unit = NewUnitSerializer(write_only=True, required=False)
     initial_rules = InitialRuleSerializer(many=True, write_only=True, required=False)
+    tenants = OrgRelatedField(queryset=Tenant.objects.all(), many=True, required=False)
+    new_tenants = NewTenantSerializer(many=True, write_only=True, required=False)
+    tenant_names = serializers.CharField(read_only=True)
+    tenant_list = serializers.SerializerMethodField()
     unit_label = serializers.CharField(source="unit.label", read_only=True)
+    property_name = serializers.CharField(source="unit.property.name", read_only=True)
     address = serializers.CharField(source="unit.property.address", read_only=True)
     charge_rules = ChargeRuleSerializer(many=True, read_only=True)
 
@@ -102,8 +257,12 @@ class LeaseSerializer(serializers.ModelSerializer):
             "id",
             "unit",
             "unit_label",
+            "property_name",
             "address",
+            "tenants",
+            "new_tenants",
             "tenant_names",
+            "tenant_list",
             "start_date",
             "end_date",
             "status",
@@ -115,6 +274,9 @@ class LeaseSerializer(serializers.ModelSerializer):
             "new_unit",
             "initial_rules",
         ]
+
+    def get_tenant_list(self, obj):
+        return [{"id": t.id, "name": t.name} for t in sorted(obj.tenants.all(), key=lambda t: t.id)]
 
     def validate_variable_symbol(self, value):
         if value and not value.isdigit():
@@ -129,6 +291,12 @@ class LeaseSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if self.instance is None and not attrs.get("unit") and not attrs.get("new_unit"):
             raise serializers.ValidationError({"unit": "Vyberte jednotku nebo založte novou."})
+        if self.instance is None and not attrs.get("tenants") and not attrs.get("new_tenants"):
+            raise serializers.ValidationError({"tenants": "Vyberte nájemníka nebo zadejte nového."})
+        if self.instance is not None and "new_tenants" in attrs:
+            raise serializers.ValidationError(
+                {"new_tenants": "Nového nájemníka lze zadat jen při založení smlouvy."}
+            )
         if attrs.get("unit") and attrs.get("new_unit"):
             raise serializers.ValidationError(
                 {"unit": "Zadejte buď existující, nebo novou jednotku."}
@@ -147,7 +315,10 @@ class LeaseSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         new_unit = validated_data.pop("new_unit", None)
         rules = validated_data.pop("initial_rules", [])
+        tenants = list(validated_data.pop("tenants", []))
         organization = validated_data["organization"]
+        for person in validated_data.pop("new_tenants", []):
+            tenants.append(Tenant.objects.create(organization=organization, **person))
         if new_unit:
             prop = new_unit.get("property") or Property.objects.create(
                 organization=organization,
@@ -161,6 +332,7 @@ class LeaseSerializer(serializers.ModelSerializer):
                 kind=new_unit["kind"],
             )
         lease = Lease.objects.create(**validated_data)
+        lease.tenants.set(tenants)
         taken: set[str] = set()
         for rule in rules:
             key = rule.get("item_key")
@@ -257,10 +429,48 @@ class PropertyViewSet(OrgModelViewSet):
     model = Property
     serializer_class = PropertySerializer
 
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .prefetch_related(Prefetch("units", queryset=Unit.objects.prefetch_related("leases")))
+        )
+
 
 class UnitViewSet(OrgModelViewSet):
     model = Unit
     serializer_class = UnitSerializer
+
+    def get_serializer_class(self):
+        return UnitDetailSerializer if self.action == "retrieve" else UnitSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset().select_related("property").prefetch_related(LEASES_FOR_SUMMARY)
+        if prop := self.request.query_params.get("property"):
+            qs = qs.filter(property_id=prop) if prop.isdigit() else qs.none()
+        return qs
+
+
+class TenantViewSet(OrgModelViewSet):
+    model = Tenant
+    serializer_class = TenantSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().prefetch_related(LEASES_FOR_SUMMARY)
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        if getattr(self, "action", None) == "list":
+            from ledger.services import balances_by_lease
+
+            ids = Lease.objects.filter(organization=self.organization).values_list("id", flat=True)
+            context["balances"] = balances_by_lease(ids)
+        return context
+
+    def perform_destroy(self, instance):
+        if instance.leases.exists():
+            raise Conflict("Nájemníka se smlouvou nelze smazat, patří do historie jednotky.")
+        instance.delete()
 
 
 class LeaseViewSet(OrgModelViewSet):
@@ -269,7 +479,10 @@ class LeaseViewSet(OrgModelViewSet):
 
     def get_queryset(self):
         return (
-            super().get_queryset().select_related("unit__property").prefetch_related("charge_rules")
+            super()
+            .get_queryset()
+            .select_related("unit__property")
+            .prefetch_related("charge_rules", "tenants")
         )
 
 

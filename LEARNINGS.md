@@ -22,7 +22,7 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 - **Příznak** — `getByLabel('Nemovitost')` zachytí i pole „Název nemovitosti“ a test selže na nejednoznačném lokátoru.
 - **Příčina** — Playwright ve výchozím stavu porovnává popisek jako podřetězec bez ohledu na velikost písmen.
-- **Prevence** — U krátkých popisků, které jsou součástí jiných, použij `{ exact: true }`.
+- **Prevence** — U krátkých popisků, které jsou součástí jiných, použij `{ exact: true }`. Totéž platí pro `getByRole(…, { name })`. Do přístupného názvu se počítá i `aria-label` tlačítek, například „Odebrat spolunájemníka“ obsahuje „Spolunájemník“ a „Smlouva Kristýna…“ obsahuje jméno nájemníka.
 - **Důkaz** — `frontend/e2e/lease-forms.spec.ts`.
 
 ### 5. prosince 2026 — shadcn: tmavé varianty podle systému a test přístupnosti během animace

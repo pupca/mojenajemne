@@ -59,6 +59,25 @@ class Unit(models.Model):
         return f"{self.label} ({self.property})"
 
 
+class Tenant(models.Model):
+    """A person renting from the organization. Linked to leases, not directly to units."""
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="tenants")
+    name = models.CharField("jméno a příjmení", max_length=200)
+    email = models.EmailField("e-mail", blank=True)
+    phone = models.CharField("telefon", max_length=30, blank=True)
+    note = models.TextField("interní poznámka", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "nájemník"
+        verbose_name_plural = "nájemníci"
+        ordering = ["name", "id"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Lease(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", "Koncept"
@@ -67,7 +86,7 @@ class Lease(models.Model):
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="leases")
     unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="leases")
-    tenant_names = models.CharField("nájemníci", max_length=300)
+    tenants = models.ManyToManyField(Tenant, related_name="leases", verbose_name="nájemníci")
     start_date = models.DateField("začátek")
     end_date = models.DateField("konec", null=True, blank=True)
     status = models.CharField("stav", max_length=20, choices=Status.choices, default=Status.DRAFT)
@@ -93,6 +112,11 @@ class Lease(models.Model):
 
     def __str__(self) -> str:
         return f"{self.unit.label} · {self.tenant_names}"
+
+    @property
+    def tenant_names(self) -> str:
+        # Ordered by id so co-tenants keep the order they were entered in.
+        return ", ".join(t.name for t in sorted(self.tenants.all(), key=lambda t: t.id))
 
 
 class Amendment(models.Model):

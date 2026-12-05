@@ -15,17 +15,60 @@ export type ChargeRule = {
   amendment: number | null
 }
 
-export type Property = { id: number; name: string; address: string }
+export type Property = {
+  id: number
+  name: string
+  address: string
+  unit_count: number
+  occupied_count: number
+  vacant_count: number
+}
 
 export type UnitKind = 'flat' | 'garage' | 'parking' | 'commercial' | 'other'
+
+export type LeaseStatus = 'draft' | 'active' | 'ended'
+
+export type TenantRef = { id: number; name: string }
+
+/** A lease as listed under a unit or a tenant. */
+export type LeaseSummary = {
+  id: number
+  unit: number
+  unit_label: string
+  property_name: string
+  tenants: TenantRef[]
+  tenant_names: string
+  start_date: string
+  end_date: string | null
+  status: LeaseStatus
+  current?: boolean
+}
+
+export type Occupancy = 'occupied' | 'vacant' | 'inactive'
 
 export type Unit = {
   id: number
   property: number
   property_name: string
+  address: string
   label: string
   kind: UnitKind
   status: 'available' | 'rented' | 'inactive'
+  occupancy: Occupancy
+  current_lease: LeaseSummary | null
+}
+
+export type UnitDetail = Unit & { leases: LeaseSummary[] }
+
+export type Tenant = {
+  id: number
+  name: string
+  email: string
+  phone: string
+  note: string
+  leases: LeaseSummary[]
+  outstanding: number
+  overdue: number
 }
 
 export type AmendmentChange = {
@@ -69,11 +112,14 @@ export type Lease = {
   id: number
   unit: number
   unit_label: string
+  property_name: string
   address: string
+  tenants: number[]
   tenant_names: string
+  tenant_list: TenantRef[]
   start_date: string
   end_date: string | null
-  status: 'draft' | 'active' | 'ended'
+  status: LeaseStatus
   due_day: number
   variable_symbol: string
   bank_account: string

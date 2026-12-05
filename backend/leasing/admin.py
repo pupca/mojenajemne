@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Amendment, AmendmentChange, ChargeRule, Lease, Property, Unit
+from .models import Amendment, AmendmentChange, ChargeRule, Lease, Property, Tenant, Unit
 
 
 @admin.register(Property)
@@ -8,6 +8,13 @@ class PropertyAdmin(admin.ModelAdmin):
     list_display = ["name", "address", "organization"]
     list_filter = ["organization"]
     search_fields = ["name", "address"]
+
+
+@admin.register(Tenant)
+class TenantAdmin(admin.ModelAdmin):
+    list_display = ["name", "email", "phone", "organization"]
+    list_filter = ["organization"]
+    search_fields = ["name", "email", "phone"]
 
 
 @admin.register(Unit)
@@ -28,7 +35,8 @@ class ChargeRuleInline(admin.TabularInline):
 class LeaseAdmin(admin.ModelAdmin):
     list_display = ["__str__", "start_date", "end_date", "status", "organization"]
     list_filter = ["organization", "status"]
-    search_fields = ["tenant_names", "unit__label", "variable_symbol"]
+    search_fields = ["tenants__name", "unit__label", "variable_symbol"]
+    filter_horizontal = ["tenants"]
     inlines = [ChargeRuleInline]
 
 

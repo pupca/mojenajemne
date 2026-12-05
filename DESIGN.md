@@ -44,6 +44,8 @@ Kontrast spočítaný pro navržené dvojice je 8,76:1 u hlavního tlačítka, 7
 | Obrazovka | Hlavní obsah a akce |
 |---|---|
 | Přehled správce | Přepínač organizace, filtr období, očekávané platby, přijaté platby a dluh po splatnosti. Pod přehledem je pracovní seznam smluv a položek k vyřízení. |
+| Nemovitosti | Seznam nemovitostí s počtem obsazených a volných jednotek. Detail nemovitosti zobrazuje jednotky se stavem a aktuálním nájemníkem. Detail jednotky ukazuje aktuální smlouvu, historii nájemníků a u volné jednotky akci pro novou smlouvu, později i inzerát. |
+| Nájemníci | Seznam osob s aktuální jednotkou a stavem úhrad. Detail nájemníka zobrazuje kontakty, jeho smlouvy a zůstatek. Hlavní akcí je **Nový nájemník**: osoba, potom jednotka a podmínky smlouvy. |
 | Detail nájemní smlouvy | Byt a nájemníci v hlavičce, částka k úhradě a příští splatnost, historie po měsících, rozpad na nájemné a služby. V etapě 1 jsou odsud dostupné předpisy i ruční úhrada. Sekce **Smlouva a dodatky** ukazuje aktuální podmínky, budoucí změny s datem účinnosti a historii. Správce vidí dopad dodatku na jednotlivé položky i celkovou částku před potvrzením. |
 | Fronta párování | Výpis transakcí vedle detailu vybrané platby, důvod návrhu, otevřené položky a náhled zůstatku po uložení. Na mobilu se detail otevírá jako samostatná plocha. |
 | Portál nájemníka | Aktuální zůstatek, kdy a kam platit, rozpis měsíční platby, historie a zveřejněné dokumenty včetně dodatků. Budoucí změnu částky ukaž s datem účinnosti odděleně od aktuální platby. Upřednostni zobrazení na telefonu a snadné stažení smlouvy nebo vyúčtování. |

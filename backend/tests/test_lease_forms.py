@@ -33,7 +33,7 @@ def new_lease(**overrides):
             "label": "Byt 3C",
             "kind": "flat",
         },
-        "tenant_names": "Petr Svoboda",
+        "new_tenants": [{"name": "Petr Svoboda", "email": "petr@example.test"}],
         "start_date": "2027-01-01",
         "status": "active",
         "due_day": 10,
@@ -77,7 +77,7 @@ def test_create_lease_for_existing_unit_and_property(pilot):
 
     response = p["client"].post(
         leases_url(p),
-        {"unit": p["parking"].pk, "tenant_names": "Jana Nováková", "start_date": "2027-02-01"},
+        {"unit": p["parking"].pk, "tenants": [p["tenant"].pk], "start_date": "2027-02-01"},
         format="json",
     )
     assert response.status_code == 201, response.data

@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from leasing.models import ChargeRule, Lease, Property, Unit
+from leasing.models import ChargeRule, Lease, Property, Tenant, Unit
 from organizations.models import Membership, Organization
 
 
@@ -22,13 +22,14 @@ def pilot(db):
     lease = Lease.objects.create(
         organization=org,
         unit=flat,
-        tenant_names="Jana Nováková",
         start_date=dt.date(2026, 6, 1),
         status=Lease.Status.ACTIVE,
         due_day=15,
         variable_symbol="2026002",
         bank_account="19-2000145399/0800",
     )
+    tenant = Tenant.objects.create(organization=org, name="Jana Nováková")
+    lease.tenants.add(tenant)
     for key, kind, label, amount in [
         ("rent", "rent", "Nájemné", 25_000_00),
         ("advance-services", "advance", "Zálohy na služby", 3_000_00),
@@ -44,7 +45,14 @@ def pilot(db):
         )
     client = APIClient()
     client.force_authenticate(user)
-    return {"org": org, "user": user, "lease": lease, "parking": parking, "client": client}
+    return {
+        "org": org,
+        "user": user,
+        "lease": lease,
+        "tenant": tenant,
+        "parking": parking,
+        "client": client,
+    }
 
 
 @pytest.fixture

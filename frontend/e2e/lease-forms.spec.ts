@@ -6,7 +6,7 @@ async function login(page: Page) {
   await page.getByLabel('E-mail').fill('spravce@pilot.test')
   await page.getByLabel('Heslo').fill('demo-heslo-2026')
   await page.getByRole('button', { name: 'Přihlásit se' }).click()
-  await expect(page.getByRole('heading', { name: 'Nájemní smlouvy' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nemovitosti', level: 1 })).toBeVisible()
 }
 
 async function expectAccessible(page: Page) {
@@ -14,20 +14,23 @@ async function expectAccessible(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 }
 
-test('správce založí smlouvu a potvrdí dodatek', async ({ page }, testInfo) => {
+test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ page }, testInfo) => {
   // Both projects share one database, so each creates its own unit.
   const unit = `Byt 5E ${testInfo.project.name}`
   await login(page)
 
-  // New lease with a new unit in a new property.
-  await page.getByRole('link', { name: 'Nová smlouva' }).click()
-  await expect(page.getByRole('heading', { name: 'Nová nájemní smlouva' })).toBeVisible()
+  // New tenant (with a co-tenant) on a new unit in a new property.
+  await page.goto('/najemnici')
+  await page.getByRole('link', { name: 'Nový nájemník' }).click()
+  await expect(page.getByRole('heading', { name: 'Nový nájemník' })).toBeVisible()
+  await page.getByLabel('Jméno a příjmení').fill('Kristýna Dvořáková-Procházková')
+  await page.getByRole('button', { name: 'Přidat spolunájemníka' }).click()
+  await page.getByLabel('Spolunájemník', { exact: true }).fill('Václav Dvořák')
   await page.getByLabel('Nová jednotka').check()
   await page.getByLabel('Nemovitost', { exact: true }).selectOption({ label: 'Nová nemovitost…' })
   await page.getByLabel('Název nemovitosti').fill(`Dlouhá 1 ${testInfo.project.name}`)
   await page.getByLabel('Adresa').fill('Dlouhá 1, 110 00 Praha 1')
   await page.getByLabel('Označení jednotky').fill(unit)
-  await page.getByLabel('Nájemníci').fill('Kristýna Dvořáková-Procházková, Václav Dvořák')
   await page.getByLabel('Začátek nájmu').fill('2027-01-01')
   await page.getByLabel('Den splatnosti v měsíci').fill('10')
   await page.getByLabel('Cílový účet').fill('19-2000145399/0800')
@@ -39,10 +42,10 @@ test('správce založí smlouvu a potvrdí dodatek', async ({ page }, testInfo) 
   await expectAccessible(page)
 
   // A server-side field error is shown next to the field and nothing is created.
-  await page.getByRole('button', { name: 'Založit smlouvu' }).click()
+  await page.getByRole('button', { name: 'Uložit nájemníka a smlouvu' }).click()
   await expect(page.getByText('Variabilní symbol může obsahovat jen číslice.')).toBeVisible()
   await page.getByLabel('Variabilní symbol').fill('2027005')
-  await page.getByRole('button', { name: 'Založit smlouvu' }).click()
+  await page.getByRole('button', { name: 'Uložit nájemníka a smlouvu' }).click()
 
   await expect(page.getByRole('heading', { name: unit })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('je založená')
@@ -106,4 +109,14 @@ test('správce založí smlouvu a potvrdí dodatek', async ({ page }, testInfo) 
   await expect(page.getByRole('status')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Smlouva a dodatky' }).getByText('Dodatek č. 1')).toBeVisible()
   await page.screenshot({ path: `test-results/lease-forms-${testInfo.project.name}.png`, fullPage: true })
+
+  // The tenant is a person with this lease, and the unit lists her in its history.
+  await page.getByRole('link', { name: 'Kristýna Dvořáková-Procházková' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Kristýna Dvořáková-Procházková' })).toBeVisible()
+  await expect(page.getByText('spolu s Václav Dvořák')).toBeVisible()
+  await page.getByRole('link', { name: `${unit} · ` }).click()
+  await expect(page.getByRole('heading', { name: unit })).toBeVisible()
+  const history = page.getByRole('region', { name: 'Historie nájemníků' })
+  await expect(history.getByRole('link', { name: 'Kristýna Dvořáková-Procházková', exact: true })).toBeVisible()
+  await expectAccessible(page)
 })
