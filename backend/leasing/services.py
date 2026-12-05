@@ -151,3 +151,82 @@ def confirm(amendment: Amendment) -> Amendment:
     amendment.confirmed_at = timezone.now()
     amendment.save(update_fields=["status", "confirmed_at"])
     return amendment
+
+
+# Lease edits -------------------------------------------------------------------------------
+
+
+class LeaseChangeError(Exception):
+    def __init__(self, field: str, message: str):
+        super().__init__(message)
+        self.field = field
+
+
+def lease_locks(lease) -> dict[str, str]:
+    """Why the start (and property) cannot change or the lease cannot be deleted; "" = allowed.
+    Once money was charged or paid, the lease is history: it can only be ended."""
+    from ledger.models import Charge, Deposit, Payment
+
+    money = (
+        Charge.objects.filter(lease=lease).exists() or Payment.objects.filter(lease=lease).exists()
+    )
+    confirmed = lease.amendments.filter(status=Amendment.Status.CONFIRMED).exists()
+    start = ""
+    if money:
+        start = (
+            "Začátek ani nemovitost už nejde změnit, "
+            "ke smlouvě jsou vystavené předpisy nebo platby."
+        )
+    elif confirmed:
+        start = "Začátek ani nemovitost už nejde změnit, smlouva má potvrzený dodatek."
+    delete = ""
+    if money or Deposit.objects.filter(lease=lease).exists():
+        delete = (
+            "Smlouvu s předpisy nebo platbami nelze smazat, patří k ní historie plateb. "
+            "Pokud nájem skončil, nastavte konec smlouvy."
+        )
+    elif lease.documents.exists():
+        delete = "Smlouvu s nahranými dokumenty nelze smazat. Nejdřív smažte dokumenty."
+    elif confirmed:
+        delete = "Smlouvu s potvrzeným dodatkem nelze smazat."
+    return {"start": start, "delete": delete}
+
+
+def change_term(lease, start: dt.date, end: dt.date | None, property_changed: bool) -> None:
+    """Check a new start or end of the lease against its history and move the monthly items
+    with it. Call inside a transaction with the lease row locked, before saving the lease."""
+    from django.db.models import Max
+
+    from ledger.models import Charge
+
+    old_start, old_end = lease.start_date, lease.end_date
+    if start != old_start or property_changed:
+        reason = lease_locks(lease)["start"]
+        if reason:
+            raise LeaseChangeError("start_date" if start != old_start else "property", reason)
+    if end is not None and end != old_end:
+        last = Charge.objects.filter(lease=lease).aggregate(last=Max("period"))["last"]
+        if last and last > month_start(end):
+            raise LeaseChangeError(
+                "end_date",
+                f"Předpisy jsou vystavené až za {last.month}/{last.year}, "
+                f"konec smlouvy může být nejdříve {last.day}. {last.month}. {last.year}.",
+            )
+        if ChargeRule.objects.filter(lease=lease, valid_from__gt=end).exists():
+            raise LeaseChangeError(
+                "end_date", "Po tomto datu začínají položky z dodatku, konec dejte až po nich."
+            )
+
+    rules = ChargeRule.objects.filter(lease=lease)
+    if start != old_start:
+        rules.filter(valid_from=old_start).update(valid_from=start)
+    if end != old_end:
+        # Items that ran until the end of the lease follow it; none may outlast it.
+        reaching = (
+            rules.filter(valid_to__isnull=True)
+            if old_end is None
+            else rules.filter(valid_to=old_end)
+        )
+        reaching.update(valid_to=end)
+        if end is not None:
+            rules.filter(valid_to__gt=end).update(valid_to=end)

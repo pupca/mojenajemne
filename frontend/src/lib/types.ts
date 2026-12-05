@@ -148,6 +148,8 @@ export type Lease = {
   bank_account: string
   payment_reference: string
   charge_rules: ChargeRule[]
+  /** Why the start cannot change or the lease cannot be deleted ("" = allowed); null in lists. */
+  locks: { start: string; delete: string } | null
 }
 
 export type MonthStatus = 'paid' | 'partially_paid' | 'partially_paid_overdue' | 'overdue' | 'due'

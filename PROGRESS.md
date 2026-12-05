@@ -1,10 +1,10 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené: základ etapy 1 (PR #1), formuláře smlouvy a dodatku (PR #2) rozhraní na shadcn/ui s návrhy obrazovek (PR #3), oddělení nemovitostí a nájemníků (PR #4), fotky a inzerát (PR #5), oprava hlavičky (PR #6) a CI jen na větvi `deploy` (PR #7), nemovitost bez jednotek (PR #8) a Přehled jako úvodní obrazovka (PR #9). Přihlášení přes Google je v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#22: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, rychlejší e2e testy a stránka Podpisy. Úprava a mazání smlouvy je v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Sloučeno PR #1–#9, Google přihlášení v revizi | Obrazovka pozvánek místo `add_member`, korekce u dodatků se zpětnou účinností. |
+| Evidence nájmu | Sloučeno, úprava smlouvy v PR | Pozvánky správců do organizace místo `add_member`, korekce u dodatků se zpětnou účinností. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
@@ -209,14 +209,21 @@
   - Jméno pronajímatele se bere z účtu v okamžiku podpisu (dřív při vyžádání), takže změna jména v účtu se projeví i u rozeslaných žádostí.
 - **Ověření** — `pytest` → 86 passed (nový `test_landlord_signs_with_the_current_name`), `npx playwright test e2e/signing.spec.ts` → 8 passed (26 s). Stránku jsem prohlédl na náhledu se syntetickými jmény včetně „Řehoř Šťastný-Ďurďová“.
 
+- **5. prosince 2026 — Úprava a mazání smlouvy** (větev `uprava-smlouvy`).
+  - `PATCH` smlouvy kontroluje dobu nájmu ve `leasing/services.py` (`change_term`, `lease_locks`). Konec nesmí uříznout vystavené předpisy (chyba uvede nejdřívější možné datum) ani položky dodatku, které začínají později. Měsíční položky, které běžely do konce smlouvy, se s koncem posunou (prodloužení i zkrácení), žádná ho nepřesáhne. Začátek a nemovitost jdou změnit jen bez předpisů, plateb a potvrzeného dodatku; položky od začátku se posunou s ním.
+  - `DELETE` smlouvy: 409 se srozumitelným důvodem, pokud má předpisy, platby, jistotu, dokumenty nebo potvrzený dodatek. Jinak smaže i počáteční položky a koncepty dodatků (dřív 500 kvůli `PROTECT`).
+  - API vrací v detailu `locks` (důvod zámku začátku a mazání, v seznamu `null`).
+  - Frontend: tlačítko „Upravit smlouvu“ v panelu Smlouva a dodatky otevře dialog `components/LeaseEditDialog.tsx` (začátek, konec, den splatnosti, VS, účet, interní reference) s krokem „Smazat smlouvu?“. Po smazání vede na Nemovitosti se zprávou. Den splatnosti platí pro předpisy vystavené od změny.
+- **Ověření** — `pytest` → 93 passed (nový `tests/test_lease_edit.py`), `npx playwright test` → 26 passed (nový `e2e/lease-edit.spec.ts` včetně kontroly přístupnosti dialogu), `npm run lint` bez chyb, `npm run build` OK. Dialog prohlédnut na desktopu i mobilu.
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.
 
-- **Pozvánky v aplikaci** (obrazovka a e-mail s odkazem) místo `manage.py add_member`; další poskytovatelé (Facebook) přes stejný adaptér.
-- **Korekce u dodatku se zpětnou účinností** (nejbližší krok). Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.
+- **Pozvánky v aplikaci** (nejbližší krok, obrazovka a e-mail s odkazem pro přidání lidí do organizace) místo `manage.py add_member`; další poskytovatelé (Facebook) přes stejný adaptér.
+- **Korekce u dodatku se zpětnou účinností**. Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.
 - **Přepínač organizace** pro správce ve více organizacích: API ho podporuje a menu v postranním panelu členství zobrazuje, aktivní je ale zatím vždy první.
-- **Úprava smlouvy** (konec, platební údaje) zatím jen přes `/admin/` nebo `PATCH`. `DELETE` smlouvy s předpisy vrací 500 kvůli `PROTECT`, je potřeba ho omezit nebo zakázat.
+- **Nájemníci smlouvy** v dialogu úpravy (přidání a odebrání spolubydlícího) zatím jen přes API (`PATCH tenants`).
 
 ## Formát dalšího záznamu
 
