@@ -277,3 +277,13 @@ def test_landlord_signs_with_the_current_name(pilot, doc, django_capture_on_comm
     data = p["client"].post(doc_url(p, doc, "signature/sign/")).data
     landlord = next(s for s in data["signature"]["signers"] if s["role"] == "landlord")
     assert (landlord["name"], landlord["status"]) == ("Petra Správcová", "signed")
+
+
+def test_signature_font_has_all_czech_letters():
+    from fontTools.ttLib import TTFont
+
+    from signing.pdf import FONTS
+
+    letters = "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ"
+    cmap = TTFont(FONTS / "MsMadi-Regular.ttf").getBestCmap()
+    assert [c for c in letters if ord(c) not in cmap] == []

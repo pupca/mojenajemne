@@ -1,6 +1,7 @@
 """The signed PDF: the original pages unchanged, then a signatures page and an audit page."""
 
 import io
+import random
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -34,7 +35,7 @@ def _when(value) -> str:
 
 # In documents the legal term is "nájemce" (the app says "nájemník").
 ROLE = {"landlord": "Pronajímatel", "tenant": "Nájemce"}
-INK = (24, 52, 120)  # Signature ink.
+INK = (22, 44, 140)  # Ballpoint blue.
 MUTED = (100, 108, 104)
 
 
@@ -48,34 +49,65 @@ def _new_pdf() -> FPDF:
     pdf.set_auto_page_break(True, 18)
     pdf.add_font("DejaVu", "", FONTS / "DejaVuSans.ttf")
     pdf.add_font("DejaVu", "B", FONTS / "DejaVuSans-Bold.ttf")
-    # Alex Brush (OFL): a handwriting font with Czech diacritics, for the signatures.
-    pdf.add_font("Signature", "", FONTS / "AlexBrush-Regular.ttf")
+    # Ms Madi (OFL): a quick monoline hand like a ballpoint pen, with Czech diacritics.
+    pdf.add_font("Signature", "", FONTS / "MsMadi-Regular.ttf")
     pdf.set_fallback_fonts(["DejaVu"])  # Names with letters the script font lacks.
     pdf.set_title("Podpisy")
     return pdf
 
 
-def _tilt(name: str) -> tuple[float, float]:
-    """A small, stable slant and shift per person, so signatures do not look typeset."""
-    seed = sum(ord(c) * (i + 1) for i, c in enumerate(name))
-    return 1.5 - (seed % 50) / 10, (seed // 50 % 9) - 2  # Degrees -3.5..1.5, offset -2..6 mm.
+def _hand(name: str) -> random.Random:
+    """The same name is always written the same way, two people differently."""
+    return random.Random(sum(ord(c) * (i + 1) for i, c in enumerate(name)))
+
+
+def _handwrite(pdf: FPDF, name: str, x: float, line_y: float, w: float) -> None:
+    """The name as signed with a pen: a slanted hand going slightly uphill, words a bit
+    uneven, the first name smaller, and usually a quick stroke underneath."""
+    hand = _hand(name)
+    words = name.split() or [name]
+    scales = [0.85 if i == 0 and len(words) > 1 else 1.0 for i in range(len(words))]
+    scales = [s * hand.uniform(0.95, 1.05) for s in scales]
+    size = 30.0
+
+    def width(size: float) -> float:
+        total = 0.0
+        for word, scale in zip(words, scales, strict=True):
+            pdf.set_font("Signature", "", size * scale)
+            total += pdf.get_string_width(word) + size * scale * 0.12
+        return total
+
+    while width(size) > w - 14 and size > 12:
+        size -= 1
+    left = x + 3 + hand.uniform(0, min(6.0, max(0.0, w - 14 - width(size))))
+    baseline = line_y - 0.5
+    pdf.set_text_color(*INK)
+    with pdf.rotation(hand.uniform(0.6, 2.2), left, baseline):
+        cursor = left
+        for word, scale in zip(words, scales, strict=True):
+            pdf.set_font("Signature", "", size * scale)
+            word_y = baseline + hand.uniform(-0.8, 0.8)
+            with pdf.skew(ax=hand.uniform(-12, -6), ay=0, x=cursor, y=word_y):
+                pdf.text(cursor, word_y, word)
+            cursor += pdf.get_string_width(word) + size * scale * 0.12
+        if hand.random() < 0.75:
+            span = cursor - left
+            pdf.set_draw_color(*INK)
+            pdf.set_line_width(0.35)
+            pdf.bezier(
+                [
+                    (cursor - 2, baseline - 2),
+                    (cursor + 4, baseline + 5),
+                    (left + span * 0.6, baseline + 3.5),
+                    (left + span * hand.uniform(0.1, 0.3), baseline + hand.uniform(1.5, 3)),
+                ]
+            )
 
 
 def _signature_block(pdf: FPDF, signer, x: float, y: float, w: float) -> None:
     """Like a signature on paper: the name handwritten over the line, printed name below."""
     line_y = y + 24
-    size = 34
-    pdf.set_font("Signature", "", size)
-    while pdf.get_string_width(signer.name) > w - 16 and size > 16:
-        size -= 1
-        pdf.set_font("Signature", "", size)
-    angle, shift = _tilt(signer.name)
-    text_w = pdf.get_string_width(signer.name)
-    left = x + 4 + max(0.0, min(shift, w - 8 - text_w))
-    pdf.set_text_color(*INK)
-    # The baseline sits just above the line, so descenders cross it as with a pen.
-    with pdf.rotation(angle, left, line_y):
-        pdf.text(left, line_y - 1.5, signer.name)
+    _handwrite(pdf, signer.name, x, line_y, w)
     pdf.set_draw_color(*MUTED)
     pdf.set_line_width(0.25)
     pdf.set_dash_pattern(dash=0.6, gap=0.8)
