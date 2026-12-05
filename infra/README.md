@@ -37,7 +37,7 @@ terraform output dns_records
 
 Pak:
 
-1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznamy webu (`mojenajemne.cz`) a aplikace (`app.mojenajemne.cz`), tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC, CAA jen pro Let's Encrypt a MX pro `avize.` (příjem avíz přes SES). Zástupný záznam `*.mojenajemne.cz`, který Forpsi zakládá, je zbytečný a lze ho smazat; explicitní záznamy mají přednost před ním. Po výměně serveru (nová Elastic IP) uprav oba A záznamy. Caddy získá certifikát sám, jakmile doména ukazuje na server.
+1. DNS zůstává u Forpsi, protože doména tam má zapnutý DNSSEC a přesun na jiné jmenné servery by ho vyžadoval vypnout. V administraci Forpsi (Domény → mojenajemne.cz → DNS) zadej záznamy z `dns_records`: A záznamy webu (`mojenajemne.cz`) a aplikace (`app.mojenajemne.cz`), CNAME `www` na web (Caddy ho přesměruje na `mojenajemne.cz`), tři DKIM CNAME pro SES, MX a SPF pro `bounce.`, SPF `-all` pro doménu, DMARC, CAA jen pro Let's Encrypt a MX pro `avize.` (příjem avíz přes SES). Zástupný záznam `*.mojenajemne.cz`, který Forpsi zakládá, je smazaný (5. 12. 2026); neznámé subdomény se nepřekládají. Po výměně serveru (nová Elastic IP) uprav oba A záznamy. Caddy získá certifikát sám, jakmile doména ukazuje na server.
 2. V SES požádej o produkční přístup (Account dashboard → Request production access). Do té doby SES doručuje jen na ověřené adresy.
 3. V GitHubu nastav proměnné repozitáře `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID` a `OPS_BUCKET` z `terraform output`.
 4. Doplň tajné údaje, které Terraform nezná, například:

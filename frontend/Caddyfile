@@ -33,6 +33,12 @@
 	}
 }
 
+# www is only an alias of the website.
+www.{$SITE_DOMAIN} {
+	import security_headers
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
 {$APP_DOMAIN} {
 	encode zstd gzip
 	request_body {
