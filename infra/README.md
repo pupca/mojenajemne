@@ -22,6 +22,7 @@ internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicor
 | Zálohy | Každou noc `pg_dump` do S3 `mojenajemne-prod-eu-north-1-993298895423/backups/db/` (35 dní) a denní snapshot datového disku (7 dní). Nahrané soubory chrání verzování jejich bucketu. |
 | E-mail ven | Amazon SES SMTP, doména `mojenajemne.cz` s DKIM |
 | Avíza z banky | SES přijímá poštu pro `avize.mojenajemne.cz` (MX u Forpsi) a ukládá ji do `s3://…/inbound/`. Časovač `mojenajemne-inbound` (`inbound-sync.sh`) ji každou minutu přesune do `/srv/data/inbound/new`, worker ji zpracuje (`banking/inbox.py`). Kontejnery tak nepotřebují přístup k AWS. |
+| Pošta pro admin@ | SES přijímá `admin@mojenajemne.cz` (MX domény u Forpsi), uloží zprávu do `s3://…/mail/` (30 dní) a Lambda `mojenajemne-mail-forwarder` (`infra/mail-forwarder/`) ji přepošle z `preposlano@mojenajemne.cz` s Reply-To na odesílatele do soukromé schránky z parametru `/mojenajemne/mail/forward-to`. Další adresy přidá proměnná `forward_addresses`. Logy v CloudWatch `/aws/lambda/mojenajemne-mail-forwarder`. |
 | DNS | Forpsi (registrátor, jejich jmenné servery, DNSSEC zapnutý). Záznamy podle `terraform output dns_records` se zadávají ručně v administraci Forpsi. |
 
 ## Založení (jednou)
@@ -50,6 +51,15 @@ Pak:
    - Avíza chodí přes SES (výše), IMAP schránka (`BANK_IMAP_*`) je jen alternativa.
 
    Změna parametru se projeví při dalším nasazení.
+
+5. Soukromá schránka pro přeposílání pošty (adresa nepatří do repozitáře):
+
+   ```sh
+   aws ssm put-parameter --overwrite --name /mojenajemne/mail/forward-to --value 'schranka@example.test'
+   aws sesv2 create-email-identity --email-identity 'schranka@example.test'   # jen v sandboxu SES, potvrď odkaz v e-mailu
+   ```
+
+   Test forwarderu: `uv run --with pytest pytest infra/mail-forwarder`.
 
 ## Nasazení
 
