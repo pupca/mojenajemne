@@ -268,7 +268,7 @@ export function Layout({ children }: { children?: ReactNode }) {
         <SidebarInset>
           <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
             <SidebarTrigger className="-ml-1" aria-label="Zobrazit nebo skrýt navigaci" />
-            <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+            <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-center" />
             <Crumbs crumbs={crumbs} />
           </header>
           <div className="mx-auto w-full max-w-6xl p-4 sm:p-8">{children ?? <Outlet />}</div>
