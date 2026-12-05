@@ -1,0 +1,6 @@
+[Unit]
+Description=Moje najemne: move bank notices received by SES from S3 to the inbox directory
+ConditionPathExists=/opt/mojenajemne/inbound-sync.sh
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/mojenajemne/inbound-sync.sh

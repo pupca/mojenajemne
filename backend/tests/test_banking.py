@@ -240,3 +240,73 @@ def test_fetch_does_nothing_without_a_mailbox(settings):
 
     settings.BANK_IMAP_HOST = ""
     assert imap.fetch() == {"new": 0, "known": 0, "failed": 0}
+
+
+# Inbox directory (Amazon SES → S3 → server) ---------------------------------------------------
+
+
+def test_fetch_from_inbox_directory(pilot, tmp_path):
+    from banking import inbox
+
+    p = pilot
+    new = tmp_path / "new"
+    new.mkdir()
+    (new / "a").write_bytes(notice(address(p)))
+    (new / "b").write_bytes(notice(address(p)))  # The same notice delivered twice.
+    (new / "c").write_bytes(b"Subject: newsletter\r\nFrom: shop@example.test\r\n\r\nSleva!")
+    # SES writes a setup notification when the rule is created; it is not a notice.
+    (new / "AMAZON_SES_SETUP_NOTIFICATION").write_bytes(b"Subject: setup\r\n\r\nOK")
+
+    assert inbox.fetch(tmp_path) == {"new": 1, "known": 1, "failed": 2}
+    assert sorted(f.name for f in (tmp_path / "done").iterdir()) == ["a", "b"]
+    assert sorted(f.name for f in (tmp_path / "failed").iterdir()) == [
+        "AMAZON_SES_SETUP_NOTIFICATION",
+        "c",
+    ]
+    assert not list(new.iterdir()) and not list((tmp_path / "processing").iterdir())
+    assert BankTransaction.objects.get().status == "proposed"
+    # Running again finds nothing new.
+    assert inbox.fetch(tmp_path) == {"new": 0, "known": 0, "failed": 0}
+
+
+def test_inbox_retries_files_left_by_a_crash_and_prunes_old_ones(pilot, tmp_path):
+    import os
+    import time
+
+    from banking import inbox
+
+    p = pilot
+    for name in ("new", "processing", "done", "failed"):
+        (tmp_path / name).mkdir()
+    stuck = tmp_path / "processing" / "stuck"
+    stuck.write_bytes(notice(address(p)))
+    old_done = tmp_path / "done" / "old"
+    old_done.write_bytes(b"x")
+    recent_failed = tmp_path / "failed" / "recent"
+    recent_failed.write_bytes(b"x")
+    two_hours_ago = time.time() - 2 * 3600
+    os.utime(stuck, (two_hours_ago, two_hours_ago))
+    long_ago = time.time() - 31 * 86400
+    os.utime(old_done, (long_ago, long_ago))
+    os.utime(recent_failed, (long_ago, long_ago))  # Failed files are kept 90 days.
+
+    assert inbox.fetch(tmp_path) == {"new": 1, "known": 0, "failed": 0}
+    assert (tmp_path / "done" / "stuck").exists()
+    assert not old_done.exists() and recent_failed.exists()
+
+
+def test_inbox_does_nothing_until_configured(settings):
+    from banking import inbox
+
+    settings.BANK_INBOX_DIR = ""
+    assert inbox.fetch() == {"new": 0, "known": 0, "failed": 0}
+
+
+def test_task_combines_inbox_and_mailbox(pilot, tmp_path, settings):
+    from banking.tasks import fetch_notices
+
+    (tmp_path / "new").mkdir()
+    (tmp_path / "new" / "a").write_bytes(notice(address(pilot)))
+    settings.BANK_INBOX_DIR = str(tmp_path)
+    settings.BANK_IMAP_HOST = ""
+    assert fetch_notices() == {"new": 1, "known": 0, "failed": 0}
