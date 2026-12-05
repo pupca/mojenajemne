@@ -7,8 +7,8 @@ import { TenantDetail } from './pages/TenantDetail'
 import { TenantNew } from './pages/TenantNew'
 import { Tenants } from './pages/Tenants'
 import { Login } from './pages/Login'
+import { Overview } from './pages/Overview'
 import { MatchingDraft } from './pages/drafts/MatchingDraft'
-import { OverviewDraft } from './pages/drafts/OverviewDraft'
 import { TenantPortalDraft } from './pages/drafts/TenantPortalDraft'
 import { useSession } from './session'
 
@@ -21,6 +21,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        <Route path="/prehled" element={<Overview />} />
         <Route path="/nemovitosti" element={<Properties />} />
         <Route path="/nemovitosti/:propertyId" element={<PropertyDetail />} />
         <Route path="/najemnici" element={<Tenants />} />
@@ -30,9 +31,9 @@ export default function App() {
         {/* The lease list moved under Nájemníci. */}
         <Route path="/smlouvy" element={<Navigate to="/najemnici" replace />} />
         {/* Design drafts with demo data, not wired to the API yet. */}
-        <Route path="/navrhy/prehled" element={<OverviewDraft />} />
+        <Route path="/navrhy/prehled" element={<Navigate to="/prehled" replace />} />
         <Route path="/navrhy/parovani" element={<MatchingDraft />} />
-        <Route path="*" element={<Navigate to="/nemovitosti" replace />} />
+        <Route path="*" element={<Navigate to="/prehled" replace />} />
       </Route>
       <Route path="/navrhy/portal" element={<TenantPortalDraft />} />
     </Routes>

@@ -173,3 +173,43 @@ export type Balance = {
   deposits: Deposit[]
   qr_payment: string | null
 }
+
+export type OverviewItemKind = 'overdue' | 'no_charges' | 'due' | 'ending' | 'starting' | 'amendment' | 'vacant'
+
+/** One thing to handle on the home screen, computed by the server. */
+export type OverviewItem = {
+  kind: OverviewItemKind
+  property: number
+  property_name: string
+  address: string
+  lease: number | null
+  tenants: TenantRef[]
+  amount: number | null
+  date: string | null
+  days: number | null
+  label: string
+  photo_count?: number
+}
+
+export type Overview = {
+  month: string
+  expected: number
+  /** Part of `expected` from lease rules whose charges are not issued yet. */
+  planned: number
+  received: number
+  overdue: number
+  overdue_leases: number
+  active_leases: number
+  properties: number
+  occupied: number
+  vacant: number
+  worklist: OverviewItem[]
+  recent_payments: {
+    id: number
+    received_on: string
+    amount: number
+    lease: number
+    property_name: string
+    tenant_names: string
+  }[]
+}

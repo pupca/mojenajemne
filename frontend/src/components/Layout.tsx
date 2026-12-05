@@ -77,7 +77,7 @@ export function useBreadcrumbs(crumbs: Crumb[]) {
 type NavItem = { to: string; label: string; icon: typeof Home; draft?: boolean; also?: string[] }
 
 const MAIN_NAV: NavItem[] = [
-  { to: '/navrhy/prehled', label: 'Přehled', icon: LayoutDashboard, draft: true },
+  { to: '/prehled', label: 'Přehled', icon: LayoutDashboard },
   { to: '/nemovitosti', label: 'Nemovitosti', icon: Building2 },
   { to: '/najemnici', label: 'Nájemníci', icon: Users, also: ['/smlouvy'] },
   { to: '/navrhy/parovani', label: 'Platby a banka', icon: Landmark, draft: true },
