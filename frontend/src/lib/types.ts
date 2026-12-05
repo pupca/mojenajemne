@@ -1,4 +1,16 @@
-export type Organization = { id: number; name: string; role: string }
+export type MemberRole = 'owner' | 'manager'
+export type Organization = { id: number; name: string; role: MemberRole }
+export type Member = {
+  id: number
+  name: string
+  email: string
+  role: MemberRole
+  role_label: string
+  /** 'active' once they have logged in. */
+  status: 'active' | 'invited'
+  invited_at: string | null
+  is_me: boolean
+}
 export type Me = {
   id: number
   email: string

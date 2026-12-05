@@ -1,13 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import {
   Building2,
+  Check,
   ChevronsUpDown,
   Home,
   Landmark,
   LayoutDashboard,
   LogOut,
   Receipt,
+  UserCog,
   Users,
   Wrench,
 } from 'lucide-react'
@@ -117,7 +119,9 @@ function initials(name: string) {
 }
 
 function AppSidebar() {
-  const { me, organization, logout } = useSession()
+  const { me, organization, selectOrganization, logout } = useSession()
+  const navigate = useNavigate()
+  const { setOpenMobile } = useSidebar()
   const staff = me?.is_staff ?? false
   return (
     <Sidebar collapsible="icon">
@@ -143,11 +147,28 @@ function AppSidebar() {
               <DropdownMenuContent align="start" className="min-w-60">
                 <DropdownMenuLabel className="text-muted-foreground">Vaše organizace</DropdownMenuLabel>
                 {me?.organizations.map((org) => (
-                  <DropdownMenuItem key={org.id} disabled={org.id !== organization?.id}>
+                  <DropdownMenuItem
+                    key={org.id}
+                    aria-current={org.id === organization?.id ? 'true' : undefined}
+                    onSelect={() => {
+                      if (org.id === organization?.id) return
+                      selectOrganization(org.id)
+                      setOpenMobile(false)
+                      navigate('/prehled')
+                    }}
+                  >
                     <Building2 aria-hidden="true" />
-                    {org.name}
+                    <span className="flex-1">{org.name}</span>
+                    {org.id === organization?.id && <Check aria-hidden="true" />}
                   </DropdownMenuItem>
                 ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/organizace/lide" onClick={() => setOpenMobile(false)}>
+                    <UserCog aria-hidden="true" />
+                    Lidé v organizaci
+                  </Link>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>

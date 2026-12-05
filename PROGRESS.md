@@ -1,10 +1,10 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#22: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, rychlejší e2e testy a stránka Podpisy. Úprava a mazání smlouvy je v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#22: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, rychlejší e2e testy a stránka Podpisy. Do `main` je sloučená i úprava a mazání smlouvy (PR #23). Lidé v organizaci (pozvánky a role) jsou v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
-| Evidence nájmu | Sloučeno, úprava smlouvy v PR | Pozvánky správců do organizace místo `add_member`, korekce u dodatků se zpětnou účinností. |
+| Evidence nájmu | Sloučeno, lidé v organizaci v PR | Korekce u dodatků se zpětnou účinností, nájemníci smlouvy v dialogu úpravy. |
 | Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
@@ -216,13 +216,19 @@
   - Frontend: tlačítko „Upravit smlouvu“ v panelu Smlouva a dodatky otevře dialog `components/LeaseEditDialog.tsx` (začátek, konec, den splatnosti, VS, účet, interní reference) s krokem „Smazat smlouvu?“. Po smazání vede na Nemovitosti se zprávou. Den splatnosti platí pro předpisy vystavené od změny.
 - **Ověření** — `pytest` → 93 passed (nový `tests/test_lease_edit.py`), `npx playwright test` → 26 passed (nový `e2e/lease-edit.spec.ts` včetně kontroly přístupnosti dialogu), `npm run lint` bez chyb, `npm run build` OK. Dialog prohlédnut na desktopu i mobilu.
 
+- **5. prosince 2026 — Lidé v organizaci a přepínání organizací** (větev `pozvanky-do-organizace`).
+  - `organizations/members.py` a `members_api.py`, `/api/orgs/<id>/members/`: seznam vidí každý člen, zvát, měnit roli, posílat pozvánku znovu a odebírat smí jen vlastník (403 s vysvětlením). Svoji roli ani členství nikdo nemění sám, takže organizace má vždy vlastníka. Člen jiné organizace dostane 404.
+  - Pozvánka založí účet bez hesla, nebo použije existující (účtu bez e-mailu ho doplní) a pošle e-mail: odkaz na nastavení hesla (stejný jako u portálu, platí 7 dní), u účtu s heslem odkaz na přihlášení. E-mail odchází až po zápisu členství. `Membership.invited_at` a `invited_by` (migrace `0002`).
+  - Frontend: stránka `/organizace/lide` (`pages/OrganizationMembers.tsx`) z menu organizace v postranním panelu; dialog Pozvat člověka s popisem rolí, akce v řádku, potvrzení odebrání. Menu organizace přepíná aktivní organizaci (pamatuje si ji prohlížeč) a vede na Přehled; na telefonu se po výběru zavře. `/api/auth/me/` vrací organizace v pořadí členství.
+  - `manage.py add_member` zůstává pro prvního vlastníka nové organizace.
+- **Ověření** — `pytest` → 98 passed (nový `tests/test_members.py`: pozvání, existující účet, role, odebrání, správce bez práv, jiná organizace), `npx playwright test` → 30 passed (nový `e2e/members.spec.ts`: pozvání, role, opětovné odeslání, odebrání, přepnutí organizace na desktopu i mobilu, přístupnost dialogu a stránky). Stránka a dialog prohlédnuty na desktopu i mobilu.
+
 ## Zbývá v etapě 1
 
 - **Splátky bez jednotky** jsou odložené do pozdější etapy. Model to umožní, `Lease.unit` je ale zatím povinná.
 
-- **Pozvánky v aplikaci** (nejbližší krok, obrazovka a e-mail s odkazem pro přidání lidí do organizace) místo `manage.py add_member`; další poskytovatelé (Facebook) přes stejný adaptér.
-- **Korekce u dodatku se zpětnou účinností**. Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.
-- **Přepínač organizace** pro správce ve více organizacích: API ho podporuje a menu v postranním panelu členství zobrazuje, aktivní je ale zatím vždy první.
+- **Další poskytovatelé přihlášení** (Facebook) přes stejný adaptér jako Google.
+- **Korekce u dodatku se zpětnou účinností** (nejbližší krok). Potvrzení dodatku, který mění už vystavené předpisy, je zatím odmítnuto s vysvětlením (HTTP 409). Náhled dotčené předpisy ukazuje.
 - **Nájemníci smlouvy** v dialogu úpravy (přidání a odebrání spolubydlícího) zatím jen přes API (`PATCH tenants`).
 
 ## Formát dalšího záznamu
