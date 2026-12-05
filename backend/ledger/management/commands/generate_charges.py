@@ -1,3 +1,5 @@
+import uuid
+
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
@@ -14,7 +16,7 @@ class Command(BaseCommand):
             help="RRRR-MM. Bez něj vystaví, co má k dnešku existovat "
             "(tento měsíc a u plateb předem i příští).",
         )
-        parser.add_argument("--org", type=int, help="ID organizace")
+        parser.add_argument("--org", type=uuid.UUID, help="ID organizace")
 
     def handle(self, *args, period=None, org=None, **options):
         if not period:

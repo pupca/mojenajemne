@@ -4,11 +4,14 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from config.ids import uuid_pk
 from leasing.models import Lease
 from organizations.models import Organization
 
 
 class BankTransaction(models.Model):
+    id = uuid_pk()
+
     class Direction(models.TextChoices):
         IN = "in", "Příchozí"
         OUT = "out", "Odchozí"

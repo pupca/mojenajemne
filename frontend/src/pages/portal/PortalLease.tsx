@@ -41,7 +41,7 @@ export function PortalLease() {
   const { data: lease, error, reload: reloadLease } = useApi<Lease>(base)
   const { data: documents, reload: reloadDocuments } = useApi<PortalDocument[]>(`${base}documents/`)
   const [tab, setTab] = useState('docs')
-  const [signingId, setSigningId] = useState<number | null>(null)
+  const [signingId, setSigningId] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const signing = documents?.find((d) => d.id === signingId) ?? null
 

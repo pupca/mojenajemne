@@ -10,6 +10,7 @@ from django.db.models import F, Func, Q
 from django.db.models.signals import m2m_changed
 from django.dispatch import receiver
 
+from config.ids import uuid_pk
 from core.dates import add_months, due_date_in, month_start
 from organizations.models import Organization
 
@@ -23,6 +24,8 @@ class DateRange(Func):
 
 class Property(models.Model):
     """The rented thing itself: a flat, garage or parking space at an address."""
+
+    id = uuid_pk()
 
     class Kind(models.TextChoices):
         FLAT = "flat", "Byt"
@@ -70,6 +73,8 @@ def property_photo_path(photo: "PropertyPhoto", filename: str) -> str:
 class PropertyPhoto(models.Model):
     """A photo of a property, stored privately and served only through the API."""
 
+    id = uuid_pk()
+
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="photos")
     image = models.FileField("fotka", upload_to=property_photo_path)
@@ -89,6 +94,8 @@ class PropertyPhoto(models.Model):
 
 class Tenant(models.Model):
     """A person renting from the organization. Linked to leases, not directly to properties."""
+
+    id = uuid_pk()
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="tenants")
     name = models.CharField("jméno a příjmení", max_length=200)
@@ -118,6 +125,8 @@ class Tenant(models.Model):
 
 
 class Lease(models.Model):
+    id = uuid_pk()
+
     class Status(models.TextChoices):
         DRAFT = "draft", "Koncept"
         ACTIVE = "active", "Aktivní"
@@ -195,6 +204,8 @@ class Lease(models.Model):
 
 
 class Amendment(models.Model):
+    id = uuid_pk()
+
     class Status(models.TextChoices):
         DRAFT = "draft", "Koncept"
         CONFIRMED = "confirmed", "Potvrzený"
@@ -219,6 +230,8 @@ class Amendment(models.Model):
 
 class ChargeRule(models.Model):
     """A recurring monthly item. A rate change is a new version with the same `item_key`."""
+
+    id = uuid_pk()
 
     class Kind(models.TextChoices):
         RENT = "rent", "Nájemné"
@@ -276,6 +289,8 @@ class ChargeRule(models.Model):
 class AmendmentChange(models.Model):
     """One structured change inside an amendment."""
 
+    id = uuid_pk()
+
     class Kind(models.TextChoices):
         SET_AMOUNT = "set_amount", "Změna sazby"
         ADD_ITEM = "add_item", "Nová položka (např. stání)"
@@ -315,6 +330,8 @@ class LeaseDocument(models.Model):
     original file name is kept for the download. `published` marks what the tenant will see
     in the portal; nothing is shown to tenants until the portal exists.
     """
+
+    id = uuid_pk()
 
     class Kind(models.TextChoices):
         CONTRACT = "contract", "Nájemní smlouva"

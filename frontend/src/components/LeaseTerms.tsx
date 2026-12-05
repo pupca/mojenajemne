@@ -8,7 +8,7 @@ import { Amount, Button, Field, Notice, Panel, SelectField } from './app-ui'
 import { PanelSkeleton } from './skeletons'
 import { LeaseEditDialog } from './LeaseEditDialog'
 
-type Props = { orgId: number; lease: Lease; onChanged: (message: string) => Promise<void> | void }
+type Props = { orgId: string; lease: Lease; onChanged: (message: string) => Promise<void> | void }
 
 function period(from: string, to: string | null) {
   return to ? `${formatDate(from)} – ${formatDate(to)}` : `od ${formatDate(from)}`
@@ -20,7 +20,7 @@ export function LeaseTerms({ orgId, lease, onChanged }: Props) {
   const [amendments, setAmendments] = useState<Amendment[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [formOpen, setFormOpen] = useState(false)
-  const [previewId, setPreviewId] = useState<number | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
 
   const load = useCallback(async () => {
@@ -217,10 +217,10 @@ function AmendmentForm({
 }: {
   base: string
   lease: Lease
-  orgId: number
+  orgId: string
   number: number
   onCancel: () => void
-  onCreated: (id: number) => Promise<void>
+  onCreated: (id: string) => Promise<void>
 }) {
   // Latest version of each item, so a rate change offers every item once. Rent first.
   const latest = new Map(
@@ -270,7 +270,7 @@ function AmendmentForm({
               kind: 'add_item',
               label: r.label.trim(),
               charge_kind: 'extra_rent',
-              property: r.property ? Number(r.property) : null,
+              property: r.property || null,
               amount,
               valid_to: r.valid_to || null,
             },
@@ -532,7 +532,7 @@ function ContactPerson({ orgId, lease, onChanged }: Props) {
     }
   }
 
-  async function change(id: number) {
+  async function change(id: string) {
     setError('')
     try {
       await api(`/api/orgs/${orgId}/leases/${lease.id}/`, { method: 'PATCH', json: { contact: id } })
@@ -552,7 +552,7 @@ function ContactPerson({ orgId, lease, onChanged }: Props) {
             name="contact"
             id="lease-contact"
             value={contact.id}
-            onChange={(e) => void change(Number(e.target.value))}
+            onChange={(e) => void change(e.target.value)}
           >
             {lease.tenant_list.map((t) => (
               <option key={t.id} value={t.id}>

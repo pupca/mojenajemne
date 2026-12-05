@@ -224,7 +224,7 @@ class Command(BaseCommand):
                 "property_3a": vacant.pk,
                 "tenant_jana": Tenant.objects.get(organization=pilot, name="Jana Nováková").pk,
             }
-            self.stdout.write(json.dumps(ids))
+            self.stdout.write(json.dumps({key: str(value) for key, value in ids.items()}))
             return
         self.stdout.write(
             self.style.SUCCESS(

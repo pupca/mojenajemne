@@ -1,5 +1,7 @@
 """Process saved notice e-mails (.eml), e.g. for development or to replay a missed notice."""
 
+import uuid
+
 from django.core.management.base import BaseCommand, CommandError
 
 from banking import services
@@ -11,7 +13,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("files", nargs="+")
-        parser.add_argument("--organization", type=int)
+        parser.add_argument("--organization", type=uuid.UUID)
 
     def handle(self, files, organization, **options):
         org = None
