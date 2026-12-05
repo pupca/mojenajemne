@@ -6,6 +6,15 @@
 2. Přečti [PROGRESS.md](PROGRESS.md), relevantní část [ROADMAP.md](ROADMAP.md), [requirements.md](requirements.md) a použitelné záznamy v [LEARNINGS.md](LEARNINGS.md). Požadavky na produkt jsou v requirements.md. Stav implementace udržuj v PROGRESS.md.
 3. U vícekrokové změny si stanov krátký plán s ověřitelným výsledkem. Rutinní volby dělej samostatně a zaznamenej ty, které mají dopad na další práci. Když změna vyžaduje jiné chování, než stanoví specifikace, popiš dopad a sladění proveď se zadavatelem.
 
+## Issues a projektový board
+
+Práce se plánuje a sleduje v GitHub issues na boardu [MojeNajemne.cz](https://github.com/users/pupca/projects/3) (`gh project … 3 --owner pupca`, token potřebuje scope `project`). Sloupce: **Backlog** (nové, nerozpracované), **Ready** (zadavatel chce brzy), **In progress** (rozpracované), **In review** (otevřený PR čeká na sloučení), **Done** (sloučeno).
+
+- **Zadání odkazem na issue.** Issue přečti celé, včetně obrázků a komentářů. Rozeber ho proti requirements.md a kódu: co je chyba, co je přání, co chybí nebo si odporuje. Nejasnosti a rozhodnutí s dopadem na chování si nech potvrdit od zadavatele dřív, než začneš.
+- **Zrevidované issue.** Po vyjasnění přepiš popis issue podle toho, jak mu rozumíš. Uveď, co je problém, co bylo rozhodnuto (i odpovědi zadavatele) a jaké jsou akceptační kritéria, která půjdou ověřit. Původní text zadavatele ponech na konci pod nadpisem „Původní zadání“. Teprve pak issue přesuň na boardu do In progress a začni pracovat. Když se zadání překrývá s jiným issue, řekni to a dohodněte, zda je spojit.
+- **Dokončení.** PR odkazuje issue (`Closes #N`), aby se po sloučení zavřelo. S otevřením PR přesuň issue do In review, po sloučení do Done.
+- **Nová práce vždy jako issue.** Každá nová práce patří na board, ať vzejde z nápadu, z plánování, z nalezené chyby nebo z navazujícího kroku. Velký nápad rozděl na samostatně dodatelné issues, každé s cílem a akceptačními kritérii, a přidej je do Backlogu. PR bez issue nevytvářej, kromě drobností přímo vyžádaných zadavatelem.
+
 ## Implementace a ověření
 
 - Dělej malé celky, které lze ověřit přes běžný vstup aplikace. Používej stávající abstrakce a drž zdroj výpočtů na serveru. Frontend zobrazuje stav vrácený API.
