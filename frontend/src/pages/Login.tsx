@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Logo } from '../components/Layout'
-import { Button, Field, Notice } from '../components/ui'
+import { Button, Field, Notice } from '../components/app-ui'
 import { useSession } from '../session'
 
 export function Login() {
@@ -24,7 +24,7 @@ export function Login() {
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-[12px] border border-border bg-surface p-6">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-[12px] border border-border bg-card p-6">
         <Logo />
         <h1 className="font-display text-2xl font-bold">Přihlášení</h1>
         <p className="text-muted-foreground">Přístup je pouze na pozvánku.</p>

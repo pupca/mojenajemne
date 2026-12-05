@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react'
-import { Button, Notice } from './ui'
+import { Button, Notice } from './app-ui'
 
 export function FormShell({
   title,
@@ -19,7 +19,7 @@ export function FormShell({
   children: ReactNode
 }) {
   return (
-    <form onSubmit={onSubmit} className="mt-4 space-y-4 rounded-[12px] border border-border bg-surface p-4" noValidate>
+    <form onSubmit={onSubmit} className="mt-4 space-y-4 rounded-[12px] border border-border bg-card p-4" noValidate>
       <h3 className="font-display text-lg font-bold">{title}</h3>
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>

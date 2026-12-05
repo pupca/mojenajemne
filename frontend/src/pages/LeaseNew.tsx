@@ -1,7 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
+import { Plus, Trash2 } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { useBreadcrumbs } from '../components/Layout'
 import { useSubmit } from '../lib/useSubmit'
-import { Amount, Button, Field, Notice, Panel, SelectField } from '../components/ui'
+import { Amount, Button, Field, Notice, PageHeader, Panel, SelectField } from '../components/app-ui'
 import { api } from '../lib/api'
 import { parseCzk } from '../lib/format'
 import type { ChargeRuleKind, Lease, Property, Unit, UnitKind } from '../lib/types'
@@ -46,6 +51,7 @@ export function LeaseNew() {
     row({ item_key: 'advance-services', kind: 'advance', label: 'Zálohy na služby', amount: '' }),
   ])
   const { busy, error, errors, setErrors, run } = useSubmit(() => {})
+  useBreadcrumbs([{ label: 'Smlouvy', to: '/smlouvy' }, { label: 'Nová smlouva' }])
 
   useEffect(() => {
     if (!organization) return
@@ -120,36 +126,35 @@ export function LeaseNew() {
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Drobečková navigace" className="text-muted-foreground">
-        <Link to="/smlouvy" className="hover:underline">
-          Smlouvy
-        </Link>{' '}
-        / <span className="text-foreground">Nová smlouva</span>
-      </nav>
-      <h1 className="font-display text-3xl font-bold">Nová nájemní smlouva</h1>
+      <PageHeader
+        title="Nová nájemní smlouva"
+        description="Jednotka, nájemníci, platební údaje a měsíční předpis. Vše jde později upravit dodatkem."
+      />
 
       <form onSubmit={submit} noValidate className="space-y-6">
         {error && <Notice tone="danger">{error}</Notice>}
 
         <Panel className="space-y-4">
-          <h2 className="font-display text-xl font-bold">Jednotka</h2>
-          <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
-            <legend className="sr-only">Jednotka</legend>
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="radio"
-                name="unit_mode"
-                checked={unitMode === 'existing'}
-                disabled={!units.length}
-                onChange={() => setUnitMode('existing')}
-              />
-              Evidovaná jednotka
-            </label>
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="radio" name="unit_mode" checked={unitMode === 'new'} onChange={() => setUnitMode('new')} />
-              Nová jednotka
-            </label>
-          </fieldset>
+          <h2 className="font-display text-lg font-bold">Jednotka</h2>
+          <RadioGroup
+            aria-label="Jednotka"
+            value={unitMode}
+            onValueChange={(v) => setUnitMode(v as 'existing' | 'new')}
+            className="flex flex-wrap gap-x-6 gap-y-2"
+          >
+            <div className="flex min-h-11 items-center gap-2">
+              <RadioGroupItem value="existing" id="unit-mode-existing" disabled={!units.length} />
+              <Label htmlFor="unit-mode-existing" className="text-base font-normal">
+                Evidovaná jednotka
+              </Label>
+            </div>
+            <div className="flex min-h-11 items-center gap-2">
+              <RadioGroupItem value="new" id="unit-mode-new" />
+              <Label htmlFor="unit-mode-new" className="text-base font-normal">
+                Nová jednotka
+              </Label>
+            </div>
+          </RadioGroup>
 
           {unitMode === 'existing' ? (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -203,7 +208,7 @@ export function LeaseNew() {
         </Panel>
 
         <Panel className="space-y-4">
-          <h2 className="font-display text-xl font-bold">Nájemníci a doba nájmu</h2>
+          <h2 className="font-display text-lg font-bold">Nájemníci a doba nájmu</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Field label="Nájemníci" name="tenant_names" placeholder="Jméno a příjmení, více osob oddělte čárkou" required error={errors.tenant_names} />
@@ -212,14 +217,16 @@ export function LeaseNew() {
             <Field label="Konec nájmu (nepovinné)" name="end_date" type="date" error={errors.end_date} />
             <Field label="Den splatnosti v měsíci" name="due_day" type="number" min={1} max={31} defaultValue={15} required error={errors.due_day} />
           </div>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" name="active" defaultChecked />
-            Smlouva je platná, vystavovat předpisy
-          </label>
+          <div className="flex min-h-11 items-center gap-2">
+            <Checkbox id="active" name="active" defaultChecked />
+            <Label htmlFor="active" className="text-base font-normal">
+              Smlouva je platná, vystavovat předpisy
+            </Label>
+          </div>
         </Panel>
 
         <Panel className="space-y-4">
-          <h2 className="font-display text-xl font-bold">Platební údaje</h2>
+          <h2 className="font-display text-lg font-bold">Platební údaje</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Cílový účet" name="bank_account" placeholder="např. 19-2000145399/0800" error={errors.bank_account} />
             <Field label="Variabilní symbol" name="variable_symbol" inputMode="numeric" maxLength={10} error={errors.variable_symbol} />
@@ -228,7 +235,7 @@ export function LeaseNew() {
 
         <Panel className="space-y-4">
           <div>
-            <h2 className="font-display text-xl font-bold">Měsíční předpis</h2>
+            <h2 className="font-display text-lg font-bold">Měsíční předpis</h2>
             <p className="text-sm text-muted-foreground">
               Položky platí od začátku nájmu. Pozdější změny sazeb zadáte dodatkem. Prázdné položky se neuloží.
             </p>
@@ -248,11 +255,12 @@ export function LeaseNew() {
                 <Button
                   type="button"
                   variant="ghost"
-                  className="sm:mt-6"
+                  className="text-muted-foreground sm:mt-5.5"
                   aria-label={`Odebrat položku ${r.label || i + 1}`}
                   onClick={() => setRules((rs) => rs.filter((x) => x.id !== r.id))}
                 >
-                  Odebrat
+                  <Trash2 aria-hidden="true" />
+                  <span className="sm:sr-only">Odebrat</span>
                 </Button>
               </li>
             ))}
@@ -263,10 +271,11 @@ export function LeaseNew() {
               variant="secondary"
               onClick={() => setRules((rs) => [...rs, row({ kind: 'advance', label: '', amount: '' })])}
             >
+              <Plus aria-hidden="true" />
               Přidat položku
             </Button>
-            <p>
-              Měsíčně celkem <Amount value={monthlyTotal} className="font-display text-2xl font-extrabold" />
+            <p className="flex items-baseline gap-3 text-muted-foreground">
+              Měsíčně celkem <Amount value={monthlyTotal} className="font-display text-2xl font-extrabold text-foreground" />
             </p>
           </div>
         </Panel>

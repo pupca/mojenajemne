@@ -4,7 +4,7 @@ import { formatCzk, formatDate, parseCzk, todayIso } from '../lib/format'
 import type { Amendment, AmendmentChange, AmendmentPreview, ChargeRule, Lease, Unit } from '../lib/types'
 import { useSubmit } from '../lib/useSubmit'
 import { FormShell } from './forms'
-import { Amount, Button, Field, Notice, Panel, SelectField } from './ui'
+import { Amount, Button, Field, Notice, Panel, SelectField } from './app-ui'
 
 type Props = { orgId: number; lease: Lease; onChanged: (message: string) => Promise<void> | void }
 
