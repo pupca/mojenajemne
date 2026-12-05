@@ -10,6 +10,9 @@ const month = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric' 
 /** Amounts travel as integer haléře. */
 export const formatCzk = (halere: number) => czk.format(halere / 100)
 
+export const formatDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'medium', timeStyle: 'short' })
+
 export const formatDate = (iso: string) => date.format(new Date(`${iso}T00:00:00`))
 
 export function formatMonth(iso: string) {

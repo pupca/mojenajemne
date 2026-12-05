@@ -1,6 +1,8 @@
 /* Documents of a lease: contract, amendments, handover reports, settlements. Private files. */
 import { useRef, useState, type FormEvent } from 'react'
-import { Download, Eye, EyeOff, FileText, MoreHorizontal, Pencil, Trash2, Upload } from 'lucide-react'
+import { Download, Eye, EyeOff, FileSignature, FileText, MoreHorizontal, Pencil, Trash2, Upload } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Button as UiButton } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,9 +15,11 @@ import {
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Button, Field, Notice, Panel, SelectField, ToneBadge } from './app-ui'
+import { DocumentDialog } from './DocumentDialog'
+import { fileSize, signatureBadge } from '../lib/documents'
 import { ApiError, api } from '../lib/api'
 import { formatDate } from '../lib/format'
-import type { Amendment, DocumentKind, LeaseDocument } from '../lib/types'
+import type { Amendment, DocumentKind, Lease, LeaseDocument } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useSubmit } from '../lib/useSubmit'
 
@@ -27,11 +31,6 @@ const DOCUMENT_KINDS: [DocumentKind, string][] = [
   ['other', 'Jiný dokument'],
 ]
 
-function fileSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} kB`
-  return `${(bytes / 1024 / 1024).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} MB`
-}
-
 function uploadError(e: unknown) {
   if (e instanceof ApiError && e.data && typeof e.data === 'object') {
     const data = e.data as Record<string, unknown>
@@ -41,7 +40,7 @@ function uploadError(e: unknown) {
   return 'nahrání selhalo'
 }
 
-export function LeaseDocuments({ base }: { base: string }) {
+export function LeaseDocuments({ base, contact }: { base: string; contact: Lease['contact_detail'] }) {
   const url = `${base}documents/`
   const { data: documents, error, reload } = useApi<LeaseDocument[]>(url)
   const { data: amendments } = useApi<Amendment[]>(`${base}amendments/`)
@@ -53,6 +52,10 @@ export function LeaseDocuments({ base }: { base: string }) {
   const [message, setMessage] = useState('')
   const [editing, setEditing] = useState<LeaseDocument | null>(null)
   const [deleting, setDeleting] = useState<LeaseDocument | null>(null)
+  const [detailId, setDetailId] = useState<number | null>(null)
+  const [alreadySigned, setAlreadySigned] = useState(false)
+  const [signedOn, setSignedOn] = useState('')
+  const detail = documents?.find((d) => d.id === detailId) ?? null
 
   const done = (text: string) => {
     setFailed([])
@@ -71,6 +74,10 @@ export function LeaseDocuments({ base }: { base: string }) {
       body.append('file', file)
       body.append('kind', kind)
       if (amendment) body.append('amendment', amendment)
+      if (alreadySigned) {
+        body.append('signed', '1')
+        if (signedOn) body.append('signed_on', signedOn)
+      }
       try {
         await api(url, { method: 'POST', body })
       } catch (e) {
@@ -146,6 +153,24 @@ export function LeaseDocuments({ base }: { base: string }) {
           {progress || 'Nahrát soubory'}
         </Button>
       </div>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex min-h-11 items-center gap-2">
+          <Checkbox id="upload-signed" checked={alreadySigned} onCheckedChange={(v) => setAlreadySigned(v === true)} />
+          <Label htmlFor="upload-signed" className="text-base font-normal">
+            Nahrávám už podepsané dokumenty
+          </Label>
+        </div>
+        {alreadySigned && (
+          <Field
+            label="Podepsáno dne (nepovinné)"
+            name="upload-signed-on"
+            id="upload-signed-on"
+            type="date"
+            value={signedOn}
+            onChange={(e) => setSignedOn(e.target.value)}
+          />
+        )}
+      </div>
       <p className="text-sm text-muted-foreground">PDF, DOCX, JPG nebo PNG do 20 MB. Můžete vybrat více souborů.</p>
 
       {message && <Notice tone="success">{message}</Notice>}
@@ -167,14 +192,23 @@ export function LeaseDocuments({ base }: { base: string }) {
             <li key={doc.id} className="flex items-center gap-3 px-4 py-3">
               <FileText aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
-                <a href={doc.url} className="inline-flex min-h-6 items-center font-semibold break-all hover:underline">
+                <button
+                  type="button"
+                  onClick={() => setDetailId(doc.id)}
+                  className="inline-flex min-h-6 items-center text-left font-semibold break-all hover:underline"
+                >
                   {doc.title}
-                </a>
+                </button>
                 <p className="text-sm text-muted-foreground">
                   {[doc.kind_label, doc.amendment_label, fileSize(doc.size), formatDate(doc.created_at.slice(0, 10))]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
+                {signatureBadge(doc.signature) && (
+                  <ToneBadge tone={signatureBadge(doc.signature)!.tone} className="mt-1">
+                    {signatureBadge(doc.signature)!.label}
+                  </ToneBadge>
+                )}
               </div>
               {doc.published && (
                 <ToneBadge tone="info" className="hidden sm:inline-flex">
@@ -194,6 +228,10 @@ export function LeaseDocuments({ base }: { base: string }) {
                       Stáhnout
                     </a>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setDetailId(doc.id)}>
+                    <FileSignature aria-hidden="true" />
+                    Detail a podpis
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setEditing(doc)}>
                     <Pencil aria-hidden="true" />
                     Upravit
@@ -202,10 +240,12 @@ export function LeaseDocuments({ base }: { base: string }) {
                     {doc.published ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                     {doc.published ? 'Skrýt před nájemníkem' : 'Zveřejnit nájemníkovi'}
                   </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(doc)}>
-                    <Trash2 aria-hidden="true" />
-                    Smazat
-                  </DropdownMenuItem>
+                  {!doc.locked && (
+                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(doc)}>
+                      <Trash2 aria-hidden="true" />
+                      Smazat
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </li>
@@ -219,6 +259,13 @@ export function LeaseDocuments({ base }: { base: string }) {
         amendments={amendments ?? []}
         onClose={() => setEditing(null)}
         onDone={done}
+      />
+      <DocumentDialog
+        document={detail}
+        url={url}
+        contact={contact}
+        onClose={() => setDetailId(null)}
+        onChanged={reload}
       />
       <DeleteDocumentDialog document={deleting} url={url} onClose={() => setDeleting(null)} onDone={done} />
     </Panel>
