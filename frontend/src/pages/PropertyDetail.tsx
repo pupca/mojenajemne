@@ -1,178 +1,175 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Plus } from 'lucide-react'
+import { FileText, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Field, Notice, PageHeader, Panel, SelectField } from '../components/app-ui'
-import { OccupancyBadge, TenantLinks, UNIT_KINDS, unitKindLabel } from '../components/domain'
+import { Notice, PageHeader, Panel } from '../components/app-ui'
+import { LeaseStatusBadge, OccupancyBadge, TenantLinks, leasePeriod, propertyKindLabel } from '../components/domain'
 import { useBreadcrumbs } from '../components/Layout'
-import { api } from '../lib/api'
-import { formatDate } from '../lib/format'
-import type { Property, Unit } from '../lib/types'
+import { ListingCard, PropertyParameters, PropertyPhotos } from '../components/PropertyListing'
+import type { PropertyDetail as PropertyDetailData } from '../lib/types'
 import { useApi } from '../lib/useApi'
-import { useSubmit } from '../lib/useSubmit'
 import { useSession } from '../session'
+import { DeletePropertyDialog, PropertyDialog } from './Properties'
 
 export function PropertyDetail() {
   const { organization } = useSession()
-  const { propertyId } = useParams()
   const navigate = useNavigate()
-  const org = `/api/orgs/${organization?.id}/`
-  const property = useApi<Property>(
-    organization ? `${org}properties/${propertyId}/` : null,
-    'Nemovitost neexistuje nebo k ní nemáte přístup.',
-  )
-  const units = useApi<Unit[]>(organization ? `${org}units/?property=${propertyId}` : null)
-  const [creating, setCreating] = useState(false)
+  const { propertyId } = useParams()
+  const base = `/api/orgs/${organization?.id}/properties/`
+  const url = organization ? `${base}${propertyId}/` : null
   const [message, setMessage] = useState('')
-  useBreadcrumbs([{ label: 'Nemovitosti', to: '/nemovitosti' }, { label: property.data?.name ?? 'Nemovitost' }])
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const {
+    data: prop,
+    error,
+    reload,
+  } = useApi<PropertyDetailData>(url, 'Nemovitost neexistuje nebo k ní nemáte přístup.')
+  useBreadcrumbs([{ label: 'Nemovitosti', to: '/nemovitosti' }, { label: prop?.name ?? 'Nemovitost' }])
 
-  const error = property.error || units.error
   if (error) return <Notice tone="danger">{error}</Notice>
-  if (!property.data || !units.data) return <Skeleton className="h-40 w-full" />
-  const p = property.data
+  if (!prop) return <Skeleton className="h-40 w-full" />
+  const current = prop.current_lease
+  const changed = (text: string) => {
+    setMessage(text)
+    void reload()
+  }
+  const actions = (
+    <>
+      <Button variant="outline" className="h-10 px-4" onClick={() => setEditing(true)}>
+        <Pencil aria-hidden="true" />
+        Upravit
+      </Button>
+      <Button
+        variant="outline"
+        className="h-10 px-4 text-danger-fg"
+        onClick={() => setDeleting(true)}
+        aria-label={`Smazat nemovitost ${prop.name}`}
+      >
+        <Trash2 aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only">Smazat</span>
+      </Button>
+      {prop.occupancy === 'vacant' && (
+        <Button asChild className="h-10 px-4 hover:bg-primary-hover">
+          <Link to={`/najemnici/novy?nemovitost=${prop.id}`}>
+            <UserPlus aria-hidden="true" />
+            Nový nájemník
+          </Link>
+        </Button>
+      )}
+    </>
+  )
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={p.name}
-        description={p.address || 'Bez adresy'}
-        actions={
-          <Button className="h-10 px-4 hover:bg-primary-hover" onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
-            Přidat jednotku
-          </Button>
-        }
-      />
       {message && <Notice tone="success">{message}</Notice>}
-      {units.data.length === 0 ? (
-        <Panel>Nemovitost zatím nemá žádné jednotky.</Panel>
-      ) : (
-        <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-border">
-          <Table>
-            <TableHeader className="bg-muted/60">
-              <TableRow>
-                <TableHead className="pl-4">Jednotka</TableHead>
-                <TableHead>Stav</TableHead>
-                <TableHead>Nájemník</TableHead>
-                <TableHead className="hidden pr-4 md:table-cell">Nájem od</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {units.data.map((u) => (
-                <TableRow key={u.id} className="cursor-pointer" onClick={() => navigate(`/jednotky/${u.id}`)}>
-                  <TableCell className="py-3 pl-4">
-                    <Link
-                      to={`/jednotky/${u.id}`}
-                      className="font-semibold hover:underline"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {u.label}
-                    </Link>
-                    <p className="text-sm text-muted-foreground">{unitKindLabel(u.kind)}</p>
-                  </TableCell>
-                  <TableCell>
-                    <OccupancyBadge occupancy={u.occupancy} />
-                  </TableCell>
-                  <TableCell className="whitespace-normal" onClick={(e) => e.stopPropagation()}>
-                    {u.current_lease ? (
-                      <TenantLinks tenants={u.current_lease.tenants} />
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="hidden pr-4 tabular md:table-cell">
-                    {u.current_lease ? formatDate(u.current_lease.start_date) : '—'}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      <NewUnitDialog
-        open={creating}
-        url={`${org}units/`}
-        propertyId={p.id}
-        onClose={() => setCreating(false)}
+      <PageHeader
+        title={prop.name}
+        description={`${propertyKindLabel(prop.kind)} · ${prop.address || 'Bez adresy'}`}
+        actions={actions}
+      />
+      <PropertyDialog
+        open={editing}
+        property={prop}
+        url={base}
+        onClose={() => setEditing(false)}
         onDone={(text) => {
-          setCreating(false)
-          setMessage(text)
-          void units.reload()
-          void property.reload()
+          setEditing(false)
+          changed(text)
         }}
       />
-    </div>
-  )
-}
+      <DeletePropertyDialog
+        property={deleting ? prop : null}
+        url={base}
+        onClose={() => setDeleting(false)}
+        onDone={(text) => navigate('/nemovitosti', { state: { message: text } })}
+      />
 
-function NewUnitDialog({
-  open,
-  url,
-  propertyId,
-  onClose,
-  onDone,
-}: {
-  open: boolean
-  url: string
-  propertyId: number
-  onClose: () => void
-  onDone: (msg: string) => void
-}) {
-  const { busy, error, errors, run } = useSubmit(onDone)
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    run(async () => {
-      const u = await api<Unit>(url, {
-        method: 'POST',
-        json: { property: propertyId, label: String(form.get('label')).trim(), kind: form.get('kind') },
-      })
-      return `Jednotka ${u.label} je přidaná.`
-    })
-  }
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <form onSubmit={submit} noValidate className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>Nová jednotka</DialogTitle>
-            <DialogDescription>Byt, garáž, parkovací stání nebo nebytový prostor.</DialogDescription>
-          </DialogHeader>
-          {error && <Notice tone="danger">{error}</Notice>}
-          <Field
-            label="Označení jednotky"
-            name="label"
-            id="unit-label"
-            placeholder="např. Byt 2B"
-            error={errors.label}
-          />
-          <SelectField label="Typ jednotky" name="kind" id="unit-kind" defaultValue="flat" error={errors.kind}>
-            {UNIT_KINDS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </SelectField>
-          <DialogFooter>
-            <Button type="button" variant="outline" className="h-10 px-4" onClick={onClose}>
-              Zrušit
-            </Button>
-            <Button type="submit" className="h-10 px-4" disabled={busy}>
-              {busy ? 'Ukládám…' : 'Přidat jednotku'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+        <Panel aria-labelledby="current-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="current-heading" className="font-display text-lg font-bold">
+              Aktuální nájem
+            </h2>
+            <OccupancyBadge occupancy={prop.occupancy} />
+          </div>
+          {current ? (
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-lg">
+                  <TenantLinks tenants={current.tenants} />
+                </p>
+                <p className="text-muted-foreground">{leasePeriod(current)}</p>
+              </div>
+              <Button asChild variant="outline" className="h-10 px-4">
+                <Link to={`/smlouvy/${current.id}`}>
+                  <FileText aria-hidden="true" />
+                  Smlouva a platby
+                </Link>
+              </Button>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">
+              {prop.occupancy === 'inactive'
+                ? 'Nemovitost je mimo provoz.'
+                : 'Nemovitost je volná. Přidejte nového nájemníka, smlouva vznikne s ním.'}
+            </p>
+          )}
+        </Panel>
+        <ListingCard prop={prop} url={url!} />
+      </div>
+
+      <PropertyParameters prop={prop} url={url!} onSaved={changed} />
+      <PropertyPhotos prop={prop} url={url!} onChanged={changed} />
+
+      <Panel aria-labelledby="history-heading" className="space-y-4">
+        <h2 id="history-heading" className="font-display text-lg font-bold">
+          Historie nájemníků
+        </h2>
+        {prop.leases.length === 0 ? (
+          <p className="text-muted-foreground">Nemovitost zatím nebyla pronajatá.</p>
+        ) : (
+          <div className="overflow-hidden rounded-lg ring-1 ring-border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead className="pl-3">Nájemník</TableHead>
+                  <TableHead className="hidden sm:table-cell">Období</TableHead>
+                  <TableHead>Stav</TableHead>
+                  <TableHead className="pr-3 text-right">
+                    <span className="sr-only">Smlouva</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {prop.leases.map((lease) => (
+                  <TableRow key={lease.id}>
+                    <TableCell className="py-3 pl-3 whitespace-normal">
+                      <TenantLinks tenants={lease.tenants} />
+                      <p className="text-sm text-muted-foreground tabular sm:hidden">{leasePeriod(lease)}</p>
+                    </TableCell>
+                    <TableCell className="hidden tabular sm:table-cell">{leasePeriod(lease)}</TableCell>
+                    <TableCell>
+                      <LeaseStatusBadge lease={lease} />
+                    </TableCell>
+                    <TableCell className="pr-3 text-right">
+                      <Link
+                        to={`/smlouvy/${lease.id}`}
+                        className="text-sm font-medium text-primary hover:underline"
+                        aria-label={`Smlouva ${lease.tenant_names}, ${leasePeriod(lease)}`}
+                      >
+                        Smlouva
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </Panel>
+    </div>
   )
 }

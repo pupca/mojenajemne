@@ -1,4 +1,4 @@
-/* Unit parameters, photos and the listing ("inzerát") on the unit detail. */
+/* Property parameters, photos and the listing ("inzerát") on the property detail. */
 import { useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, Copy, Download, ImagePlus, Megaphone, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -15,30 +15,30 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError, api } from '../lib/api'
 import { formatCzk, formatDate, parseCzk } from '../lib/format'
-import type { Listing, UnitDetail, UnitPhoto } from '../lib/types'
+import type { Listing, PropertyDetail, PropertyPhoto } from '../lib/types'
 import { useSubmit } from '../lib/useSubmit'
 import { Field, Notice, Panel, ToneBadge } from './app-ui'
 
 const areaText = (area: string) => `${Number(area).toLocaleString('cs-CZ')} m²`
 const floorText = (floor: number) => (floor === 0 ? 'přízemí' : `${floor}.`)
 
-export function UnitParameters({
-  unit,
+export function PropertyParameters({
+  prop,
   url,
   onSaved,
 }: {
-  unit: UnitDetail
+  prop: PropertyDetail
   url: string
   onSaved: (m: string) => void
 }) {
   const [editing, setEditing] = useState(false)
   const rows: [string, string | null][] = [
-    ['Dispozice', unit.layout || null],
-    ['Plocha', unit.area ? areaText(unit.area) : null],
-    ['Podlaží', unit.floor !== null ? floorText(unit.floor) : null],
-    ['Nabízené nájemné', unit.asking_rent !== null ? `${formatCzk(unit.asking_rent)} měsíčně` : null],
-    ['Zálohy na služby', unit.asking_services !== null ? formatCzk(unit.asking_services) : null],
-    ['Volné od', unit.available_from ? formatDate(unit.available_from) : null],
+    ['Dispozice', prop.layout || null],
+    ['Plocha', prop.area ? areaText(prop.area) : null],
+    ['Podlaží', prop.floor !== null ? floorText(prop.floor) : null],
+    ['Nabízené nájemné', prop.asking_rent !== null ? `${formatCzk(prop.asking_rent)} měsíčně` : null],
+    ['Zálohy na služby', prop.asking_services !== null ? formatCzk(prop.asking_services) : null],
+    ['Volné od', prop.available_from ? formatDate(prop.available_from) : null],
   ]
   return (
     <Panel aria-labelledby="params-heading" className="space-y-4">
@@ -59,10 +59,10 @@ export function UnitParameters({
           </div>
         ))}
       </dl>
-      {unit.description && <p className="whitespace-pre-line text-muted-foreground">{unit.description}</p>}
+      {prop.description && <p className="whitespace-pre-line text-muted-foreground">{prop.description}</p>}
       <ParametersDialog
         open={editing}
-        unit={unit}
+        prop={prop}
         url={url}
         onClose={() => setEditing(false)}
         onDone={(m) => {
@@ -76,13 +76,13 @@ export function UnitParameters({
 
 function ParametersDialog({
   open,
-  unit,
+  prop,
   url,
   onClose,
   onDone,
 }: {
   open: boolean
-  unit: UnitDetail
+  prop: PropertyDetail
   url: string
   onClose: () => void
   onDone: (m: string) => void
@@ -116,7 +116,7 @@ function ParametersDialog({
     }
     run(async () => {
       await api(url, { method: 'PATCH', json: payload })
-      return 'Parametry jednotky jsou uložené.'
+      return 'Parametry jsou uložené.'
     })
   }
   const kc = (v: number | null) => (v === null ? '' : String(v / 100))
@@ -135,7 +135,7 @@ function ParametersDialog({
               name="layout"
               id="p-layout"
               placeholder="2+kk"
-              defaultValue={unit.layout}
+              defaultValue={prop.layout}
               error={errors.layout}
             />
             <Field
@@ -143,7 +143,7 @@ function ParametersDialog({
               name="area"
               id="p-area"
               inputMode="decimal"
-              defaultValue={unit.area ? String(Number(unit.area)) : ''}
+              defaultValue={prop.area ? String(Number(prop.area)) : ''}
               error={errors.area}
             />
             <Field
@@ -153,7 +153,7 @@ function ParametersDialog({
               type="number"
               min={-5}
               max={200}
-              defaultValue={unit.floor ?? ''}
+              defaultValue={prop.floor ?? ''}
               error={errors.floor}
             />
             <Field
@@ -161,7 +161,7 @@ function ParametersDialog({
               name="asking_rent"
               id="p-rent"
               inputMode="decimal"
-              defaultValue={kc(unit.asking_rent)}
+              defaultValue={kc(prop.asking_rent)}
               error={errors.asking_rent}
             />
             <Field
@@ -169,7 +169,7 @@ function ParametersDialog({
               name="asking_services"
               id="p-services"
               inputMode="decimal"
-              defaultValue={kc(unit.asking_services)}
+              defaultValue={kc(prop.asking_services)}
               error={errors.asking_services}
             />
             <Field
@@ -177,13 +177,13 @@ function ParametersDialog({
               name="available_from"
               id="p-from"
               type="date"
-              defaultValue={unit.available_from ?? ''}
+              defaultValue={prop.available_from ?? ''}
               error={errors.available_from}
             />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="p-description">Popis</Label>
-            <Textarea id="p-description" name="description" rows={4} defaultValue={unit.description} />
+            <Textarea id="p-description" name="description" rows={4} defaultValue={prop.description} />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" className="h-10 px-4" onClick={onClose}>
@@ -199,19 +199,19 @@ function ParametersDialog({
   )
 }
 
-export function UnitPhotos({
-  unit,
+export function PropertyPhotos({
+  prop,
   url,
   onChanged,
 }: {
-  unit: UnitDetail
+  prop: PropertyDetail
   url: string
   onChanged: (m: string) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState('')
   const [errors, setErrors] = useState<string[]>([])
-  const [deleting, setDeleting] = useState<UnitPhoto | null>(null)
+  const [deleting, setDeleting] = useState<PropertyPhoto | null>(null)
   const photosUrl = `${url}photos/`
 
   async function uploadFiles(files: FileList) {
@@ -239,7 +239,7 @@ export function UnitPhotos({
   }
 
   async function move(index: number, by: number) {
-    const ids = unit.photos.map((p) => p.id)
+    const ids = prop.photos.map((p) => p.id)
     const [id] = ids.splice(index, 1)
     ids.splice(index + by, 0, id)
     await api(`${photosUrl}reorder/`, { method: 'POST', json: { order: ids } })
@@ -274,18 +274,18 @@ export function UnitPhotos({
         </Button>
       </div>
       {errors.length > 0 && <Notice tone="danger">Některé fotky se nenahrály: {errors.join('; ')}</Notice>}
-      {unit.photos.length === 0 ? (
+      {prop.photos.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">
           Zatím žádné fotky. První nahraná fotka bude titulní.
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {unit.photos.map((photo, i) => (
+          {prop.photos.map((photo, i) => (
             <li key={photo.id} className="overflow-hidden rounded-lg bg-muted ring-1 ring-border">
               <div className="relative aspect-[4/3]">
                 <img
                   src={photo.url}
-                  alt={`Fotka ${i + 1} z ${unit.photos.length}, ${unit.label}`}
+                  alt={`Fotka ${i + 1} z ${prop.photos.length}, ${prop.name}`}
                   className="size-full object-cover"
                   loading="lazy"
                 />
@@ -310,7 +310,7 @@ export function UnitPhotos({
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Posunout fotku ${i + 1} dozadu`}
-                    disabled={i === unit.photos.length - 1}
+                    disabled={i === prop.photos.length - 1}
                     onClick={() => void move(i, 1)}
                   >
                     <ArrowRight aria-hidden="true" />
@@ -360,14 +360,14 @@ export function UnitPhotos({
   )
 }
 
-/** Listing card: prominent for a vacant unit, opens a dialog with editable text and the photo ZIP. */
-export function ListingCard({ unit, url }: { unit: UnitDetail; url: string }) {
+/** Listing card: prominent for a vacant property, opens a dialog with editable text and the photo ZIP. */
+export function ListingCard({ prop, url }: { prop: PropertyDetail; url: string }) {
   const [open, setOpen] = useState(false)
   const [listing, setListing] = useState<Listing | null>(null)
   const [text, setText] = useState('')
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
-  const vacant = unit.occupancy === 'vacant'
+  const vacant = prop.occupancy === 'vacant'
 
   async function prepare() {
     setOpen(true)
@@ -394,12 +394,12 @@ export function ListingCard({ unit, url }: { unit: UnitDetail; url: string }) {
       <p className="text-sm text-muted-foreground">
         {vacant
           ? 'Připravte text a fotky pro Facebook nebo realitní server. Zveřejníte je sami.'
-          : 'Jednotka je obsazená. Inzerát můžete připravit dopředu.'}
+          : 'Nemovitost je pronajatá. Inzerát můžete připravit dopředu.'}
       </p>
       <p className="text-sm">
-        {unit.photo_count}{' '}
-        {unit.photo_count === 1 ? 'fotka' : unit.photo_count > 1 && unit.photo_count < 5 ? 'fotky' : 'fotek'}
-        {unit.asking_rent !== null ? ` · ${formatCzk(unit.asking_rent)} měsíčně` : ' · bez ceny'}
+        {prop.photo_count}{' '}
+        {prop.photo_count === 1 ? 'fotka' : prop.photo_count > 1 && prop.photo_count < 5 ? 'fotky' : 'fotek'}
+        {prop.asking_rent !== null ? ` · ${formatCzk(prop.asking_rent)} měsíčně` : ' · bez ceny'}
       </p>
       <Button variant={vacant ? 'default' : 'outline'} className="h-10 w-full px-4" onClick={() => void prepare()}>
         Připravit inzerát
@@ -407,7 +407,7 @@ export function ListingCard({ unit, url }: { unit: UnitDetail; url: string }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Inzerát: {unit.label}</DialogTitle>
+            <DialogTitle>Inzerát: {prop.name}</DialogTitle>
             <DialogDescription>
               Text můžete upravit. Zkopírujte ho a vložte s fotkami do příspěvku na Facebooku nebo na realitní server.
             </DialogDescription>
@@ -426,9 +426,9 @@ export function ListingCard({ unit, url }: { unit: UnitDetail; url: string }) {
               className="max-h-[45dvh] font-sans"
             />
           </div>
-          {unit.photos.length > 0 && (
+          {prop.photos.length > 0 && (
             <ul className="flex flex-wrap gap-2" aria-label="Fotky do inzerátu">
-              {unit.photos.map((photo, i) => (
+              {prop.photos.map((photo, i) => (
                 <li key={photo.id} className="shrink-0">
                   <img src={photo.url} alt={`Fotka ${i + 1}`} className="h-16 w-24 rounded-md object-cover" />
                 </li>

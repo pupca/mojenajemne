@@ -24,7 +24,7 @@ export function NewTenantButton() {
 
 /** Where the tenant lives now, will live, or rented last. */
 function homeOf(t: Tenant) {
-  const where = (l: Tenant['leases'][number]) => `${l.unit_label} · ${l.property_name}`
+  const where = (l: Tenant['leases'][number]) => l.property_name
   const current = t.leases.filter((l) => l.current)
   if (current.length) return { text: current.map(where).join(', '), past: false }
   const today = todayIso()
@@ -44,7 +44,7 @@ export function Tenants() {
     <div className="space-y-6">
       <PageHeader
         title="Nájemníci"
-        description="Lidé, kterým pronajímáte, jejich jednotky a stav plateb."
+        description="Lidé, kterým pronajímáte, jejich nemovitosti a stav plateb."
         actions={<NewTenantButton />}
       />
       {error && <Notice tone="danger">{error}</Notice>}
@@ -60,7 +60,7 @@ export function Tenants() {
             <TableHeader className="bg-muted/60">
               <TableRow>
                 <TableHead className="pl-4">Nájemník</TableHead>
-                <TableHead className="hidden md:table-cell">Jednotka</TableHead>
+                <TableHead className="hidden md:table-cell">Nemovitost</TableHead>
                 <TableHead className="pr-4 text-right">Platby</TableHead>
               </TableRow>
             </TableHeader>

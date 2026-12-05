@@ -28,7 +28,7 @@ def test_cannot_attach_foreign_objects(pilot, outsider):
     response = c.post(
         f"/api/orgs/{outsider['org'].pk}/leases/",
         {
-            "unit": pilot["lease"].unit_id,
+            "property": pilot["lease"].property_id,
             "new_tenants": [{"name": "X"}],
             "start_date": "2026-01-01",
         },

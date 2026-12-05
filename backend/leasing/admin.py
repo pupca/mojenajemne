@@ -1,12 +1,12 @@
 from django.contrib import admin
 
-from .models import Amendment, AmendmentChange, ChargeRule, Lease, Property, Tenant, Unit
+from .models import Amendment, AmendmentChange, ChargeRule, Lease, Property, Tenant
 
 
 @admin.register(Property)
 class PropertyAdmin(admin.ModelAdmin):
-    list_display = ["name", "address", "organization"]
-    list_filter = ["organization"]
+    list_display = ["name", "address", "kind", "status", "organization"]
+    list_filter = ["organization", "kind", "status"]
     search_fields = ["name", "address"]
 
 
@@ -17,17 +17,19 @@ class TenantAdmin(admin.ModelAdmin):
     search_fields = ["name", "email", "phone"]
 
 
-@admin.register(Unit)
-class UnitAdmin(admin.ModelAdmin):
-    list_display = ["label", "property", "kind", "status", "organization"]
-    list_filter = ["organization", "kind", "status"]
-    search_fields = ["label", "property__name"]
-
-
 class ChargeRuleInline(admin.TabularInline):
     model = ChargeRule
     extra = 0
-    fields = ["item_key", "kind", "label", "unit", "amount", "valid_from", "valid_to", "amendment"]
+    fields = [
+        "item_key",
+        "kind",
+        "label",
+        "property",
+        "amount",
+        "valid_from",
+        "valid_to",
+        "amendment",
+    ]
     readonly_fields = ["amendment"]
 
 
@@ -35,7 +37,7 @@ class ChargeRuleInline(admin.TabularInline):
 class LeaseAdmin(admin.ModelAdmin):
     list_display = ["__str__", "start_date", "end_date", "status", "organization"]
     list_filter = ["organization", "status"]
-    search_fields = ["tenants__name", "unit__label", "variable_symbol"]
+    search_fields = ["tenants__name", "property__name", "variable_symbol"]
     filter_horizontal = ["tenants"]
     inlines = [ChargeRuleInline]
 

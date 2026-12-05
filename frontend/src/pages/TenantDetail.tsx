@@ -100,8 +100,8 @@ export function TenantDetail() {
           {[...current, ...other].map((lease) => (
             <li key={lease.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div>
-                <Link to={`/jednotky/${lease.unit}`} className="font-semibold hover:underline">
-                  {lease.unit_label} · {lease.property_name}
+                <Link to={`/nemovitosti/${lease.property}`} className="font-semibold hover:underline">
+                  {lease.property_name}
                 </Link>
                 <p className="text-sm text-muted-foreground tabular">
                   {leasePeriod(lease)}
@@ -115,7 +115,7 @@ export function TenantDetail() {
               <div className="flex items-center gap-3">
                 <LeaseStatusBadge lease={lease} />
                 <Button asChild variant="outline" size="sm">
-                  <Link to={`/smlouvy/${lease.id}`} aria-label={`Smlouva a platby ${lease.unit_label}`}>
+                  <Link to={`/smlouvy/${lease.id}`} aria-label={`Smlouva a platby ${lease.property_name}`}>
                     <FileText aria-hidden="true" />
                     Smlouva a platby
                   </Link>

@@ -27,21 +27,17 @@ test('návrhy obrazovek se vykreslí a jsou přístupné', async ({ page }, test
   await check(page, '1-nemovitosti', project)
 
   await page.goto('/nemovitosti/1')
-  await expect(page.getByRole('heading', { name: 'Pod Dvorem 12' })).toBeVisible()
-  await check(page, '1b-nemovitost', project)
-
-  await page.goto('/jednotky/1')
   await expect(page.getByRole('heading', { name: 'Historie nájemníků' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Historie nájemníků' })).toContainText('Tomáš Beneš')
-  await check(page, '1c-jednotka', project)
+  await check(page, '1b-nemovitost', project)
 
-  await page.goto('/jednotky/3')
+  await page.goto('/nemovitosti/3')
   await expect(page.getByRole('heading', { name: 'Byt 3A', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Fotky' }).getByRole('img')).toHaveCount(2)
-  await check(page, '1d-volna-jednotka', project)
+  await check(page, '1c-volna-nemovitost', project)
   await page.getByRole('button', { name: 'Připravit inzerát' }).click()
   await expect(page.getByLabel('Text inzerátu')).toHaveValue(/Pronájem bytu 2\+kk/)
-  await check(page, '1e-inzerat', project)
+  await check(page, '1d-inzerat', project)
 
   await page.goto('/najemnici')
   await expect(page.getByRole('heading', { name: 'Nájemníci', level: 1 })).toBeVisible()

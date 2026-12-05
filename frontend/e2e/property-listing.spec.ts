@@ -31,17 +31,18 @@ async function syntheticJpeg(page: Page, color: string) {
   return Buffer.from(dataUrl.split(',')[1], 'base64')
 }
 
-test('správce doplní parametry a fotky volné jednotky a připraví inzerát', async ({ page, context }, testInfo) => {
+test('správce založí nemovitost, doplní parametry a fotky a připraví inzerát', async ({ page, context }, testInfo) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  // Both projects share one database, so each creates its own unit.
+  // Both projects share one database, so each creates its own property.
   const unit = `Byt 7C ${testInfo.project.name}`
   await login(page)
 
-  await page.goto('/nemovitosti/1')
-  await page.getByRole('button', { name: 'Přidat jednotku' }).click()
-  await page.getByLabel('Označení jednotky').fill(unit)
-  await page.getByRole('dialog').getByRole('button', { name: 'Přidat jednotku' }).click()
-  await page.getByRole('cell', { name: unit }).click()
+  await page.getByRole('button', { name: 'Nová nemovitost' }).click()
+  await page.getByLabel('Název').fill(unit)
+  await page.getByLabel('Adresa').fill('Pod Dvorem 12, Praha')
+  await page.getByRole('dialog').getByRole('button', { name: 'Založit nemovitost' }).click()
+  await expect(page.getByText(`Nemovitost ${unit} je založená.`)).toBeVisible()
+  await page.getByRole('link', { name: unit, exact: true }).click()
   await expect(page.getByRole('heading', { name: unit, level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Fotky' })).toContainText('Zatím žádné fotky')
 
@@ -58,7 +59,7 @@ test('správce doplní parametry a fotky volné jednotky a připraví inzerát',
   await page.getByLabel('Zálohy (Kč)').fill('2 400')
   await expectAccessible(page)
   await page.getByRole('button', { name: 'Uložit' }).click()
-  await expect(page.getByText('Parametry jednotky jsou uložené.')).toBeVisible()
+  await expect(page.getByText('Parametry jsou uložené.')).toBeVisible()
   const params = page.getByRole('region', { name: 'Parametry a nabídka' })
   await expect(params).toContainText('1+kk')
   await expect(params).toContainText('31,5 m²')
@@ -102,4 +103,23 @@ test('správce doplní parametry a fotky volné jednotky a připraví inzerát',
   await page.getByRole('button', { name: 'Smazat fotku', exact: true }).click()
   await expect(page.getByText('Fotka je smazaná.')).toBeVisible()
   await expect(photos.getByRole('img')).toHaveCount(1)
+
+  // Renaming and deleting from the property table; a property with a lease cannot be deleted.
+  await page.goto('/nemovitosti')
+  await page.getByRole('button', { name: `Akce pro ${unit}` }).click()
+  await page.getByRole('menuitem', { name: 'Upravit' }).click()
+  await page.getByLabel('Název').fill(`${unit} upraveno`)
+  await page.getByRole('button', { name: 'Uložit' }).click()
+  await expect(page.getByText(`Nemovitost ${unit} upraveno je uložená.`)).toBeVisible()
+  await page.getByRole('button', { name: `Akce pro ${unit} upraveno` }).click()
+  await page.getByRole('menuitem', { name: 'Smazat' }).click()
+  await expectAccessible(page)
+  await page.getByRole('button', { name: 'Smazat nemovitost' }).click()
+  await expect(page.getByText(`Nemovitost ${unit} upraveno je smazaná.`)).toBeVisible()
+  await expect(page.getByRole('link', { name: `${unit} upraveno` })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Akce pro Byt 2B' }).click()
+  await page.getByRole('menuitem', { name: 'Smazat' }).click()
+  await page.getByRole('button', { name: 'Smazat nemovitost' }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Nemovitost se smlouvou nelze smazat')
 })

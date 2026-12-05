@@ -1,4 +1,4 @@
-"""Unit photo processing. Uploads are untrusted: decode with Pillow, re-encode as JPEG.
+"""Property photo processing. Uploads are untrusted: decode with Pillow, re-encode as JPEG.
 
 Re-encoding drops all metadata (EXIF GPS position, camera serial numbers) before a photo can
 end up in a public listing, applies the EXIF rotation and caps the size.
@@ -11,7 +11,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 MAX_SIDE = 2560
-MAX_PHOTOS_PER_UNIT = 30
+MAX_PHOTOS = 30
 # Refuse decompression bombs well below Pillow's own warning threshold.
 MAX_PIXELS = 60_000_000
 

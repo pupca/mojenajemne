@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ApiError, api } from '../lib/api'
 import { formatCzk, formatDate, parseCzk, todayIso } from '../lib/format'
-import type { Amendment, AmendmentChange, AmendmentPreview, ChargeRule, Lease, Unit } from '../lib/types'
+import type { Amendment, AmendmentChange, AmendmentPreview, ChargeRule, Lease, Property } from '../lib/types'
 import { useSubmit } from '../lib/useSubmit'
 import { FormShell } from './forms'
 import { Amount, Button, Field, Notice, Panel, SelectField } from './app-ui'
@@ -147,7 +147,7 @@ export function LeaseTerms({ orgId, lease, onChanged }: Props) {
   )
 }
 
-const KIND_ORDER = { rent: 0, advance: 1, unit_rent: 2 }
+const KIND_ORDER = { rent: 0, advance: 1, extra_rent: 2 }
 
 function RuleList({ rules, total }: { rules: ChargeRule[]; total?: number }) {
   const sorted = [...rules].sort(
@@ -179,7 +179,7 @@ type ChangeRow = {
   kind: AmendmentChange['kind']
   item_key: string
   label: string
-  unit: string
+  property: string
   amount: string
   valid_to: string
 }
@@ -215,13 +215,13 @@ function AmendmentForm({
   const items = [...latest.values()].sort(
     (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.label.localeCompare(b.label, 'cs'),
   )
-  const [units, setUnits] = useState<Unit[]>([])
+  const [properties, setProperties] = useState<Property[]>([])
   const newRow = (kind: ChangeRow['kind'] = 'set_amount'): ChangeRow => ({
     id: nextRowId++,
     kind,
     item_key: items[0]?.item_key ?? '',
     label: '',
-    unit: '',
+    property: '',
     amount: '',
     valid_to: '',
   })
@@ -229,10 +229,10 @@ function AmendmentForm({
   const { busy, error, errors, setErrors, run } = useSubmit(() => {})
 
   useEffect(() => {
-    api<Unit[]>(`/api/orgs/${orgId}/units/`)
-      .then((u) => setUnits(u.filter((x) => x.id !== lease.unit)))
-      .catch(() => setUnits([]))
-  }, [orgId, lease.unit])
+    api<Property[]>(`/api/orgs/${orgId}/properties/`)
+      .then((list) => setProperties(list.filter((x) => x.id !== lease.property)))
+      .catch(() => setProperties([]))
+  }, [orgId, lease.property])
 
   const update = (id: number, patch: Partial<ChangeRow>) =>
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
@@ -253,8 +253,8 @@ function AmendmentForm({
           : {
               kind: 'add_item',
               label: r.label.trim(),
-              charge_kind: 'unit_rent',
-              unit: r.unit ? Number(r.unit) : null,
+              charge_kind: 'extra_rent',
+              property: r.property ? Number(r.property) : null,
               amount,
               valid_to: r.valid_to || null,
             },
@@ -338,19 +338,20 @@ function AmendmentForm({
             {r.kind === 'add_item' && (
               <>
                 <SelectField
-                  label="Vedlejší jednotka (nepovinné)"
-                  id={`change-${r.id}-unit`}
-                  value={r.unit}
+                  label="Další nemovitost (nepovinné)"
+                  id={`change-${r.id}-property`}
+                  value={r.property}
                   onChange={(e) => {
-                    const unit = units.find((u) => String(u.id) === e.target.value)
-                    update(r.id, { unit: e.target.value, label: r.label || unit?.label || '' })
+                    const prop = properties.find((u) => String(u.id) === e.target.value)
+                    update(r.id, { property: e.target.value, label: r.label || prop?.name || '' })
                   }}
-                  error={errors[`changes.${i}.unit`]}
+                  error={errors[`changes.${i}.property`]}
                 >
-                  <option value="">Bez jednotky</option>
-                  {units.map((u) => (
+                  <option value="">Bez nemovitosti</option>
+                  {properties.map((u) => (
                     <option key={u.id} value={u.id}>
-                      {u.label} · {u.property_name}
+                      {u.name}
+                      {u.address ? ` · ${u.address}` : ''}
                     </option>
                   ))}
                 </SelectField>

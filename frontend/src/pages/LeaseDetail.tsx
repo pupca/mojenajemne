@@ -45,7 +45,7 @@ export function LeaseDetail() {
   useBreadcrumbs([
     { label: 'Nájemníci', to: '/najemnici' },
     ...(firstTenant ? [{ label: firstTenant.name, to: `/najemnici/${firstTenant.id}` }] : []),
-    { label: lease ? `Smlouva ${lease.unit_label}` : 'Smlouva' },
+    { label: lease ? `Smlouva ${lease.property_name}` : 'Smlouva' },
   ])
 
   // A message passed by the previous page is shown once, not again after a reload.
@@ -97,13 +97,12 @@ export function LeaseDetail() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-[2rem]">{lease.unit_label}</h1>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-[2rem]">{lease.property_name}</h1>
           <p className="text-muted-foreground">
             <TenantLinks tenants={lease.tenant_list} /> ·{' '}
-            <Link to={`/jednotky/${lease.unit}`} className="hover:underline">
-              {lease.property_name}
+            <Link to={`/nemovitosti/${lease.property}`} className="hover:underline">
+              {lease.address || 'Detail nemovitosti'}
             </Link>
-            {lease.address && ` · ${lease.address}`}
           </p>
         </div>
         <Button onClick={() => setOpen(open === 'payment' ? null : 'payment')}>

@@ -199,7 +199,7 @@ def monthly_history(
         row["items"].append(
             {"id": charge.pk, "kind": charge.kind, "label": charge.label, "amount": charge.amount}
         )
-    order = {"opening_balance": 0, "rent": 1, "unit_rent": 2, "advance": 3}
+    order = {"opening_balance": 0, "rent": 1, "extra_rent": 2, "advance": 3}
     for row in rows.values():
         row["items"].sort(key=lambda item: order.get(item["kind"], 9))
     pool = _payments(lease, as_of).aggregate(s=Sum("amount"))["s"] or 0

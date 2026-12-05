@@ -79,9 +79,9 @@ def test_pilot_scenario(pilot):
             {
                 "kind": "add_item",
                 "item_key": "parking-g12",
-                "charge_kind": "unit_rent",
+                "charge_kind": "extra_rent",
                 "label": "Stání G12",
-                "unit": p["parking"].pk,
+                "property": p["parking"].pk,
                 "amount": 1_500 * KC,
                 "valid_to": "2027-03-31",
             }

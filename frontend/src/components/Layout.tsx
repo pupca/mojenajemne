@@ -62,7 +62,7 @@ export function Logo({ className = '' }: { className?: string }) {
   )
 }
 
-/* Pages set the last breadcrumb (e.g. the unit label) once their data is loaded. */
+/* Pages set the last breadcrumb (e.g. the property name) once their data is loaded. */
 type Crumb = { label: string; to?: string }
 const CrumbContext = createContext<(crumbs: Crumb[]) => void>(() => {})
 
@@ -78,7 +78,7 @@ type NavItem = { to: string; label: string; icon: typeof Home; draft?: boolean; 
 
 const MAIN_NAV: NavItem[] = [
   { to: '/navrhy/prehled', label: 'Přehled', icon: LayoutDashboard, draft: true },
-  { to: '/nemovitosti', label: 'Nemovitosti', icon: Building2, also: ['/jednotky'] },
+  { to: '/nemovitosti', label: 'Nemovitosti', icon: Building2 },
   { to: '/najemnici', label: 'Nájemníci', icon: Users, also: ['/smlouvy'] },
   { to: '/navrhy/parovani', label: 'Platby a banka', icon: Landmark, draft: true },
 ]
