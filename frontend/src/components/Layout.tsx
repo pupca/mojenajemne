@@ -79,7 +79,7 @@ const MAIN_NAV: NavItem[] = [
   { to: '/prehled', label: 'Přehled', icon: LayoutDashboard },
   { to: '/nemovitosti', label: 'Nemovitosti', icon: Building2 },
   { to: '/najemnici', label: 'Nájemníci', icon: Users, also: ['/smlouvy'] },
-  { to: '/navrhy/parovani', label: 'Platby a banka', icon: Landmark, draft: true },
+  { to: '/platby', label: 'Platby a banka', icon: Landmark },
 ]
 const LATER_NAV = [
   { label: 'Vyúčtování', icon: Receipt },

@@ -1,11 +1,11 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#22: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, rychlejší e2e testy a stránka Podpisy. Do `main` je sloučená i úprava a mazání smlouvy (PR #23). Lidé v organizaci (pozvánky a role) jsou v samostatném PR.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#22: evidence nájmu, nemovitosti a nájemníci, fotky a inzerát, Přehled, přihlášení přes Google, dokumenty ke smlouvě, portál nájemníka s podpisem dokumentů, rychlejší e2e testy a stránka Podpisy. Do `main` je sloučená i úprava a mazání smlouvy (PR #23). Do `main` jsou sloučení i lidé v organizaci (PR #24). Bankovní avíza a fronta párování jsou v samostatném PR.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
 | Evidence nájmu | Sloučeno, lidé v organizaci v PR | Korekce u dodatků se zpětnou účinností, nájemníci smlouvy v dialogu úpravy. |
-| Banka | Plánováno, návrh fronty párování na `/navrhy/parovani` | Získat anonymizované vzorky před ověřením parserů. |
+| Banka | Avíza Air Bank a fronta párování v PR | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
 
@@ -222,6 +222,16 @@
   - Frontend: stránka `/organizace/lide` (`pages/OrganizationMembers.tsx`) z menu organizace v postranním panelu; dialog Pozvat člověka s popisem rolí, akce v řádku, potvrzení odebrání. Menu organizace přepíná aktivní organizaci (pamatuje si ji prohlížeč) a vede na Přehled; na telefonu se po výběru zavře. `/api/auth/me/` vrací organizace v pořadí členství.
   - `manage.py add_member` zůstává pro prvního vlastníka nové organizace.
 - **Ověření** — `pytest` → 98 passed (nový `tests/test_members.py`: pozvání, existující účet, role, odebrání, správce bez práv, jiná organizace), `npx playwright test` → 30 passed (nový `e2e/members.spec.ts`: pozvání, role, opětovné odeslání, odebrání, přepnutí organizace na desktopu i mobilu, přístupnost dialogu a stránky). Stránka a dialog prohlédnuty na desktopu i mobilu.
+
+- **5. prosince 2026 — Bankovní avíza Air Bank a fronta párování** (větev `banka-avize`).
+  - Aplikace `backend/banking`: `BankTransaction` (zdroj, směr, částka v haléřích, účty, VS, kód transakce, ověření, stav, návrh smlouvy, důvod, vazba na `Payment`). Deduplikace omezením na Message-ID (nebo hash) a na kód transakce banky v organizaci.
+  - Každá organizace má náhodnou adresu `Organization.inbound_token` @ `INBOUND_EMAIL_DOMAIN` (ne ID, aby nešla uhodnout); vlastník ji může vyměnit. Avízo se přiřadí organizaci podle adresy příjemce.
+  - `banking/mail.py`: banka se pozná podle platného DKIM podpisu její domény (`dkimpy`, kontroluje všechny podpisy), ne podle hlavičky From. `banking/airbank.py`: parser šablony „Zvýšení/Snížení zůstatku“ (ověřeno na skutečném avízu 5. 12. 2026, v testech jen syntetická data), částky v haléřích bez floatů.
+  - `banking/services.py`: neověřené avízo, odchozí platba, cizí měna, účet mimo smlouvy, neznámý nebo nejednoznačný VS a VS v rozporu s dřívějším účtem plátce čekají na kontrolu; jednoznačný VS nebo známý účet plátce bez VS dají návrh. Zatím se nic nezapisuje automaticky, správce každou platbu potvrdí (první cyklus jen návrhy). Potvrzení vytvoří `Payment` se zdrojem „Z banky“ v transakci.
+  - Příjem: nahrání `.eml` v aplikaci, `manage.py ingest_bank_notice`, IMAP schránka (`banking/imap.py`, Celery beat každých 5 min, `manage.py fetch_bank_notices`).
+  - Frontend: stránka `/platby` (`pages/Bank.tsx`) místo návrhu `/navrhy/parovani` (přesměrováno, návrh smazán): adresa pro avíza s návodem pro Air Bank, fronta Ke kontrole (zapsat k navržené nebo vybrané smlouvě, nesouvisí s nájmem), Vyřízené s odkazem na smlouvu a vrácením ke kontrole.
+- **Ověření** — `pytest` → 116 passed (nový `tests/test_banking.py` s avízy podepsanými testovacím klíčem: parser, normalizace účtů, směrování, duplicity, podvržené a upravené avízo, rozhodování, API, izolace organizací, IMAP přes falešného klienta). Skutečné avízo Air Bank z `~/Downloads` prošlo parserem i DKIM ověřením lokálně, do repozitáře nešlo. `npx playwright test` → 32 passed (nový `e2e/bank.spec.ts`: nahrání avíza, duplicita, nesouvisí a zpět, zápis ke smlouvě; `screens.spec.ts` místo návrhu kontroluje skutečnou stránku), lint a build OK.
+- **Zbývá** — Produkční catch-all schránka a doména (rozhodne zadavatel), parser Raiffeisenbank (potřeba vzorků), import CSV výpisu, položka Přehledu „platby ke kontrole“, automatické zapisování jednoznačných plateb po ověřovacím cyklu, lokální IMAP server pro vývoj (GreenMail neumí catch-all).
 
 ## Zbývá v etapě 1
 

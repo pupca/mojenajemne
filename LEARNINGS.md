@@ -158,6 +158,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Konfigurace `backend` v `.claude/launch.json` spouští před `runserver` i `migrate --noinput`. Když server už běží, po přepnutí větve spusť `manage.py migrate`. Při návratu na větev bez migrace přidané nepovinné sloupce nevadí.
 - **Důkaz** — `showmigrations organizations` ukázalo neaplikovanou `0002_membership_invitation`; po `migrate` vrací `/api/auth/me` organizace a `/accounts/google/login/` přesměrovává (302).
 
+### 5. 12. 2026 — Avízo banky: ověření podpisu a diakritika
+
+- **Příznak** — Avízo uložené z Gmailu má navíc hlavičky ARC a `Authentication-Results`; parser hledající text bez diakritiky musí najít jméno plátce i s diakritikou.
+- **Příčina** — Gmail přidává vlastní hlavičky, ale podpis banky (`DKIM-Signature`, d=airbank.cz) zůstává platný. Hlavička From se dá podvrhnout. Odstranění diakritiky přes NFD zachová délku textu jen u předem složených znaků (NFC).
+- **Prevence** — Banku poznáváme podle platného DKIM podpisu její domény (`banking/mail.verified_domains` zkouší všechny podpisy), From jen vybírá parser pro neověřené avízo ke kontrole. Text se před odstraněním diakritiky normalizuje na NFC a jméno se bere ze stejné pozice v původním textu. Testy podepisují syntetická avíza vlastním klíčem a podvržené i upravené avízo musí skončit ke kontrole.
+- **Důkaz** — `backend/tests/test_banking.py` (`test_doubtful_notices_wait_for_the_manager`), lokální ověření skutečného avíza Air Bank 5. 12. 2026.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

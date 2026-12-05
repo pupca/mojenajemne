@@ -12,7 +12,7 @@ import { Overview } from './pages/Overview'
 import { OrganizationMembers } from './pages/OrganizationMembers'
 import { ForgotPassword, SetPassword } from './pages/SetPassword'
 import { PortalApp } from './pages/portal/PortalApp'
-import { MatchingDraft } from './pages/drafts/MatchingDraft'
+import { Bank } from './pages/Bank'
 import { useSession } from './session'
 
 export default function App() {
@@ -44,7 +44,8 @@ export default function App() {
         <Route path="/smlouvy" element={<Navigate to="/najemnici" replace />} />
         {/* Design drafts with demo data, not wired to the API yet. */}
         <Route path="/navrhy/prehled" element={<Navigate to="/prehled" replace />} />
-        <Route path="/navrhy/parovani" element={<MatchingDraft />} />
+        <Route path="/platby" element={<Bank />} />
+        <Route path="/navrhy/parovani" element={<Navigate to="/platby" replace />} />
         <Route path="*" element={<Navigate to="/prehled" replace />} />
       </Route>
     </Routes>
