@@ -1,0 +1,56 @@
+# Local development stack: http://localhost:5173 (app), /admin/ (data), http://localhost:8025 (e-mail).
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  volumes: ["./backend:/app"]
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_started }
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mojenajemne
+      POSTGRES_PASSWORD: mojenajemne
+      POSTGRES_DB: mojenajemne
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mojenajemne"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025"]
+
+  backend:
+    <<: *backend
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    ports: ["8000:8000"]
+
+  worker:
+    <<: *backend
+    command: celery -A config worker -l info
+
+  beat:
+    <<: *backend
+    command: celery -A config beat -l info -s /tmp/celerybeat-schedule
+
+  frontend:
+    image: node:22
+    working_dir: /app
+    command: sh -c "npm ci && npx vite --host 0.0.0.0"
+    environment:
+      BACKEND_URL: http://backend:8000
+    volumes: ["./frontend:/app", "frontend_node_modules:/app/node_modules"]
+    ports: ["5173:5173"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:
+  frontend_node_modules:

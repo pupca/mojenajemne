@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+/* Tokens from DESIGN.md. Names follow shadcn/ui so its components can be added later. */
+:root {
+  --background: #f7f9f6;
+  --surface: #ffffff;
+  --foreground: #152824;
+  --muted-foreground: #435a53;
+  --primary: #165449;
+  --primary-hover: #0e4037;
+  --primary-foreground: #ffffff;
+  --accent: #fbede5;
+  --accent-foreground: #9a4229;
+  --border: #d4ded8;
+  --input-border: #71857b;
+  --focus-ring: #165449;
+  --success-bg: #e4f3ea;
+  --success-fg: #206347;
+  --warning-bg: #fff1d2;
+  --warning-fg: #785000;
+  --danger-bg: #fcebec;
+  --danger-fg: #9f3235;
+  --info-bg: #eaf1f9;
+  --info-fg: #2e507d;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input-border: var(--input-border);
+  --color-success-bg: var(--success-bg);
+  --color-success-fg: var(--success-fg);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-fg: var(--warning-fg);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-fg: var(--danger-fg);
+  --color-info-bg: var(--info-bg);
+  --color-info-fg: var(--info-fg);
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Manrope Variable', 'Inter Variable', system-ui, sans-serif;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+}
+
+html {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 16px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

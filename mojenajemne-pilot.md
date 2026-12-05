@@ -9,15 +9,15 @@ Založ organizaci **Pilot**, byt **2B**, vedlejší jednotku **Stání G12** a n
 | Krok | Vstup a akce správce | Očekávaný výsledek |
 |---|---|---|
 | 1. Předpis | Vygeneruj prosinec 2026. Úlohu spusť znovu. | Jednou 25 000 Kč nájem a 3 000 Kč zálohy. Celkem k úhradě 28 000 Kč. |
-| 2. Částečná úhrada | Dne 10. prosince přijde 20 000 Kč. Ručně přiřaď celou částku k prosincovému nájmu. | K úhradě zbývá 5 000 Kč na nájmu a 3 000 Kč na zálohách. Celkem 8 000 Kč. |
-| 3. Doplatek v dalším roce | Dne 3. ledna přijde 8 000 Kč. Přiřaď 5 000 Kč na nájem a 3 000 Kč na zálohy za prosinec. | Prosinec je uhrazený. Přehled příjmů ukazuje 20 000 Kč v prosinci a 8 000 Kč v lednu. Stav k 31. prosinci ukazuje zbývajících 8 000 Kč. |
+| 2. Částečná úhrada | Dne 10. prosince přijde 20 000 Kč. Zaznamenej platbu ke smlouvě. | K úhradě zbývá celkem 8 000 Kč. Prosinec je částečně uhrazený. |
+| 3. Doplatek v dalším roce | Dne 3. ledna přijde 8 000 Kč. Zaznamenej platbu ke smlouvě. | Prosinec je uhrazený. Přehled příjmů ukazuje 20 000 Kč v prosinci a 8 000 Kč v lednu. Stav k 31. prosinci ukazuje zbývajících 8 000 Kč. |
 | 4. Přidání stání | Potvrď dodatek na stání za 1 500 Kč od 1. února do 31. března 2027. Vygeneruj leden až duben. | Leden a duben mají předpis 28 000 Kč. Únor a březen mají předpis 29 500 Kč s viditelnou samostatnou položkou za stání. |
 | 5. Zvýšení nájmu | Potvrď další dodatek před vygenerováním května. Nájemné od 1. května činí 26 000 Kč. | Květen má předpis 29 000 Kč včetně záloh. Předchozí předpisy a úhrady se nezmění. |
 | 6. Ochrana dat | Založ druhou organizaci a přihlas se jako její správce. Otevři uložený odkaz na pilotní smlouvu. | Uživatel nezíská žádné údaje ze smlouvy. V etapě s dokumenty ověř i přímý odkaz ke stažení. |
 
 ## Zkouška přechodu z ruční evidence
 
-Proveď jako samostatný test. Při zahájení evidence od 1. ledna přenes prosincový zůstatek 8 000 Kč jako počáteční dluh s datem, obdobím a podkladem. Lednovou platbu 8 000 Kč přiřaď k počátečnímu dluhu. Prosincová historická data mohou zůstat v původní evidenci. Kdyby správce dodatečně importoval stejné období jako transakce i předpisy, aplikace musí umožnit odhalit překryv při kontrole převodu. Po započtení lednové platby je počáteční dluh nulový a lednový předpis se vyhodnocuje samostatně.
+Proveď jako samostatný test. Při zahájení evidence od 1. ledna přenes prosincový zůstatek 8 000 Kč jako počáteční dluh s datem, obdobím a podkladem. Lednovou platbu 8 000 Kč zaznamenej ke smlouvě. Prosincová historická data mohou zůstat v původní evidenci. Kdyby správce dodatečně importoval stejné období jako transakce i předpisy, aplikace musí umožnit odhalit překryv při kontrole převodu. Po započtení lednové platby je počáteční dluh nulový a lednový předpis se vyhodnocuje samostatně.
 
 ## Podklady pro zkoušku banky
 

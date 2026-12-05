@@ -15,6 +15,21 @@ Postav českou webovou aplikaci pro pronajímatele a správce bytů. Správce ev
 
 V aplikaci používej názvy **Nemovitost**, **Jednotka** a **Nájemní smlouva**. Jednotka je například byt, garáž nebo komerční prostor. První verzi navrhni pro české rezidenční nájmy, CZK a časové pásmo Europe/Prague. Opakované předpisy a alokace plateb navrhni tak, aby později posloužily i pro splátkové kalendáře. Samostatnou správu obecných dluhů přidej až po ověření nájemního workflow.
 
+## Rozhodnutí zadavatele (5. prosince 2026)
+
+Tato rozhodnutí mají přednost před starším zněním ostatních částí.
+
+- **Přístup jen na pozvánku.** Bez veřejné registrace. Přihlášení přes Google, Facebook a další poskytovatele, volitelně e-mail a heslo.
+- **Saldo jako součet.** Zůstatek smlouvy je součet předpisů minus součet přijatých plateb. Platba se nepřiřazuje ke konkrétní položce. Přeplatek jen snižuje celkový dluh a zobrazuje se jako kredit. Stav jednotlivých měsíců se pro přehled odvozuje tak, že se platby započítají od nejstaršího měsíce.
+- **Oprava platby** je storno s důvodem. Stornovaná platba zůstává v historii a nezapočítává se.
+- **Bez poplatků z prodlení** a úroků z prodlení v první verzi.
+- **Jistota** se eviduje samostatně (výše, přijetí, vrácení) a nezapočítává se do zůstatku.
+- **Neúplné měsíce** mají vždy plnou měsíční částku. Správce může přidat vlastní jednorázovou položku k úhradě nebo počáteční dluh a zaznamenat libovolnou platbu.
+- **QR platba.** Detail smlouvy i portál nájemníka ukazují český QR kód pro platbu (formát SPAYD) se zbývající částkou, účtem a VS.
+- **Plánované úlohy** běží v Celery od začátku.
+- **Osobní údaje (výchozí nastavení).** Údaje nájemníka a historii smlouvy uchovávej po dobu trvání smlouvy a 10 let po jejím skončení kvůli účetním a daňovým lhůtám, potom je anonymizuj. Nájemník může požádat o export svých údajů; správce ho vytvoří ze smlouvy. Přístup nájemníka k portálu po skončení smlouvy vypni po 12 měsících, pokud ho správce neprodlouží. Před produkčním provozem ověř lhůty s odpovědnou osobou.
+- **Etapa 1** zadává data přes správu dat (Django admin) a hlavní tok správce (detail smlouvy, předpis, platba, zůstatek) je v React aplikaci podle DESIGN.md.
+
 ## Role a přístup
 
 | Role | Co může dělat |
@@ -37,7 +52,7 @@ Správce může být členem více organizací. Oprávnění na serveru vždy ov
 | Předpis | Konkrétní částka k úhradě za položku a období, například lednové nájemné nebo záloha na vodu. Eviduj také jistotu, jednorázový předpis, nedoplatek z vyúčtování a počáteční dluh. |
 | Přijímací účet a účet plátce | Organizace může mít více přijímacích účtů. Ke smlouvě může být potvrzeno více účtů plátců. Účet plátce může být sdílený mezi smlouvami. |
 | Bankovní transakce | Zdroj, přijímací účet, protiúčet, typ, datum, částka, měna, bankovní identifikátor, variabilní symbol a stav ověření. Ulož původ importu a stav zpracování. |
-| Alokace úhrady | Vazba mezi transakcí a předpisem s částkou. Podporuje částečné platby, jednu platbu přes několik položek a několik plateb k jednomu předpisu. Zbývající část eviduj jako nepřiřazenou nebo jako kredit konkrétní smlouvy po potvrzení. |
+| Platba ke smlouvě | Přijatá platba se po identifikaci váže ke smlouvě, ne ke konkrétnímu předpisu. Nepřiřazená platba čeká ve frontě. Viz rozhodnutí o saldu výše. |
 | Dokument, vyúčtování a audit | Dokumenty s omezením viditelnosti a verzemi, podklady a vydané vyúčtování, audit změn předpisů, alokací, dokumentů a doručování. |
 
 Počítej částky v haléřích nebo pomocí databázového desetinného typu. VS uchovávej jako text. Normalizuj české účty včetně předčíslí a kódu banky, s podporou českého IBAN. U smluv bez VS může správce přidat unikátní platební referenci pro budoucí platby a zveřejnit ji v portálu. Stávající platby bez VS musí systém umět zpracovat podle účtu plátce nebo ručně.
@@ -51,9 +66,9 @@ Počítej částky v haléřích nebo pomocí databázového desetinného typu. 
 
 ## Předpisy a saldo
 
-- Ze smlouvy generuj měsíční položky podle jejich platnosti. Výpočet spusť při aktivaci i plánovanou úlohou. Opakovaný běh za stejný měsíc nesmí vytvořit duplicity. Změny cen použij od data účinnosti. Historii opravuj evidovanou korekcí s důvodem. Pro první a poslední neúplný měsíc povol ruční částku.
+- Ze smlouvy generuj měsíční položky podle jejich platnosti. Výpočet spusť při aktivaci i plánovanou úlohou. Opakovaný běh za stejný měsíc nesmí vytvořit duplicity. Změny cen použij od data účinnosti. Historii opravuj evidovanou korekcí s důvodem. Neúplný měsíc má plnou částku, rozdíl řeší správce vlastní položkou.
 - Při zavedení existující smlouvy umožni zadat počáteční dluh či kredit s datem a podkladem. Pohlídej, aby se stejná historie současně nezanesla počátečním stavem i importem.
-- Správce i nájemník vidí rozpad na položky, uhrazenou částku a zůstatek. Stav vypočítej z předpisů a alokací. Samostatně zobraz splatný dluh, budoucí splatnost a kredit. Historii lze zobrazit k vybranému datu. Jistotu eviduj samostatně.
+- Správce i nájemník vidí rozpad na položky, uhrazenou částku a zůstatek. Stav vypočítej jako součet předpisů minus součet plateb. Samostatně zobraz splatný dluh, budoucí splatnost a kredit. Historii lze zobrazit k vybranému datu. Jistotu eviduj samostatně.
 
 ## Bankovní import a párování
 
@@ -61,7 +76,7 @@ Počítej částky v haléřích nebo pomocí databázového desetinného typu. 
 2. **E-mailová avíza.** Přidej příjem ze schránky přes IMAP. Pro Air Bank a Raiffeisenbank vytvoř samostatné adaptéry vracející jednotný formát. Ověř originální avíza z obou bank včetně příchozí a odchozí platby a avíza bez VS. Dokud formát nemáš ověřený, drž adaptér ve zkušebním režimu. Při neznámé šabloně nebo neověřeném původu pošli položku do fronty ke kontrole. Identitu banky neopírej pouze o hlavičku From.
 3. **Deduplikace.** Opakované načtení téhož e-mailu nebo výpisu musí být bezpečné. Použij stabilní identifikátor zdroje, u avíz například Message-ID s hashem pro případ, že chybí, a bankovní identifikátor, pokud je dostupný. Vyřeš i překryv avíz a výpisů. Při spolehlivém společném ID propoj oba zdroje. Při pouhé podobnosti označ možnou duplicitu ke kontrole. Dvě stejné platby mohou být skutečně dvě různé transakce.
 4. **Identifikace smlouvy.** Hledej jen v organizaci a pro platby na daný přijímací účet. Pokud platný VS ukazuje na jednu smlouvu, použij ho jako první pravidlo. Bez VS hledej podle potvrzeného účtu plátce. Pokud účet vede k více smlouvám, VS je neznámý, VS a známý protiúčet si odporují nebo vychází jiná měna, nabídni kontrolu správci. Samotná částka ani jméno plátce nestačí k automatickému potvrzení.
-5. **Rozdělení částky.** Automaticky zaúčtuj jen jednoznačnou příchozí platbu se spolehlivým původem, když lze přesně uhradit jednu sadu otevřených položek stejného období. U částečné platby, přeplatku a více možných období navrhni rozdělení a nech ho potvrdit. Správce může částku rozdělit, přiřazení stornovat a provést nové. Vratky a odchozí transakce řeš ručně s vazbou na původní záznam. Změny prováděj atomicky. Součet alokací nesmí překročit dostupnou částku ani otevřený zůstatek položky.
+5. **Přiřazení ke smlouvě.** Automaticky přiřaď jen jednoznačnou příchozí platbu se spolehlivým původem. Ostatní nech potvrdit správcem. Správce může přiřazení ke smlouvě zrušit a provést nové. Vratky a odchozí transakce řeš ručně s vazbou na původní záznam. Změny prováděj atomicky.
 6. **Pracovní fronta.** U každé položky zobraz důvod návrhu, zdroj, VS, protiúčet, částku a pravděpodobné smlouvy. Správce může potvrdit návrh, označit platbu jako nesouvisející nebo po ověření přidat účet plátce ke smlouvě. Před nasazením automatiky nech pravidla jeden cyklus pouze navrhovat přiřazení. Referenční implementace parserů najdeš v historii projektu MyInvoice, změny #257 pro Air Bank a #255 pro Raiffeisenbank. [Historie na GitHubu](https://github.com/radekhulan/myinvoice/actions)
 
 ## Obrazovky, dokumenty a e-mail
@@ -95,6 +110,6 @@ Plán etap a hranice prvního úkolu jsou v [ROADMAP.md](ROADMAP.md). Vizuální
 
 ## Terminologie a závazná pravidla
 
-- **Předpis** je částka, kterou má nájemník zaplatit. **Transakce** představuje přijatý pohyb. **Alokace** určuje, na jakou položku se pohyb započetl. V detailu předpisu i transakce musí být dohledatelné, jak spolu souvisejí.
+- **Předpis** je částka, kterou má nájemník zaplatit. **Transakce** představuje přijatý pohyb. Platba se započítává do celkového zůstatku smlouvy. U každé platby musí být dohledatelný zdroj a smlouva, ke které patří.
 - Efektivní datum pohybu a čas jeho zaznamenání uchovávej samostatně. Všechny pohledy na saldo používej ze stejné doménové logiky. Korekce a storna musí být dohledatelné spolu s autorem a důvodem.
 - Historie správcovských změn patří do aplikace. Soukromé bankovní údaje, nájemní dokumenty a produkční e-maily se do repozitáře ani projektových poznámek nezapisují.

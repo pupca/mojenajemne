@@ -1,0 +1,121 @@
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+
+from leasing.models import ChargeRule, Lease
+from organizations.models import Organization
+
+
+class Charge(models.Model):
+    """Předpis: a concrete amount the tenant owes for an item and period."""
+
+    class Kind(models.TextChoices):
+        RENT = "rent", "Nájemné"
+        ADVANCE = "advance", "Záloha na služby"
+        UNIT_RENT = "unit_rent", "Nájemné za vedlejší jednotku"
+        ONE_OFF = "one_off", "Jednorázový předpis"
+        OPENING_BALANCE = "opening_balance", "Počáteční dluh"
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="charges")
+    rule = models.ForeignKey(
+        ChargeRule, on_delete=models.PROTECT, null=True, blank=True, related_name="charges"
+    )
+    kind = models.CharField("typ", max_length=20, choices=Kind.choices)
+    label = models.CharField("popis", max_length=200)
+    period = models.DateField("období", null=True, blank=True, help_text="První den měsíce.")
+    due_date = models.DateField("splatnost")
+    amount = models.BigIntegerField("částka v haléřích")
+    note = models.TextField("podklad / poznámka", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = "předpis"
+        verbose_name_plural = "předpisy"
+        ordering = ["due_date", "pk"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="charge_amount_positive"),
+            # Re-running generation for a month can never create a second charge.
+            models.UniqueConstraint(
+                fields=["rule", "period"],
+                condition=Q(rule__isnull=False),
+                name="charge_unique_rule_period",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.label} {self.period or self.due_date}"
+
+
+class Payment(models.Model):
+    """Přijatá platba. Counts towards the lease total; mistakes are cancelled, not deleted."""
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Ruční zadání"
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    lease = models.ForeignKey(
+        Lease, on_delete=models.PROTECT, null=True, blank=True, related_name="payments"
+    )
+    source = models.CharField("zdroj", max_length=20, choices=Source.choices, default="manual")
+    received_on = models.DateField("datum přijetí")
+    amount = models.BigIntegerField("částka v haléřích")
+    variable_symbol = models.CharField("variabilní symbol", max_length=10, blank=True)
+    counter_account = models.CharField("protiúčet", max_length=50, blank=True)
+    note = models.TextField("poznámka", blank=True)
+    recorded_at = models.DateTimeField("zaznamenáno", auto_now_add=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    cancelled_at = models.DateTimeField("stornováno", null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    cancel_reason = models.CharField("důvod storna", max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "platba"
+        verbose_name_plural = "platby"
+        ordering = ["-received_on", "-pk"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="payment_amount_positive"),
+            models.CheckConstraint(
+                condition=Q(cancelled_at__isnull=True) | ~Q(cancel_reason=""),
+                name="payment_cancel_has_reason",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.received_on} {self.amount / 100:.2f} Kč"
+
+
+class Deposit(models.Model):
+    """Jistota. Tracked on its own and never part of the lease balance."""
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="deposits")
+    amount = models.BigIntegerField("částka v haléřích")
+    due_date = models.DateField("splatnost", null=True, blank=True)
+    received_on = models.DateField("přijato dne", null=True, blank=True)
+    returned_on = models.DateField("vráceno dne", null=True, blank=True)
+    returned_amount = models.BigIntegerField("vrácená částka v haléřích", null=True, blank=True)
+    note = models.TextField("poznámka", blank=True)
+
+    class Meta:
+        verbose_name = "jistota"
+        verbose_name_plural = "jistoty"
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="deposit_amount_positive"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Jistota {self.amount / 100:.2f} Kč ({self.lease})"
+
+    @property
+    def status(self) -> str:
+        if self.returned_on:
+            return "returned"
+        return "received" if self.received_on else "pending"

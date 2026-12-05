@@ -1,0 +1,51 @@
+import datetime as dt
+
+import pytest
+from django.contrib.auth import get_user_model
+from rest_framework.test import APIClient
+
+from leasing.models import ChargeRule, Lease, Property, Unit
+from organizations.models import Membership, Organization
+
+
+@pytest.fixture
+def pilot(db):
+    """The pilot scenario from mojenajemne-pilot.md: flat 2B, parking G12, 25 000 + 3 000 Kč."""
+    org = Organization.objects.create(name="Pilot")
+    user = get_user_model().objects.create_user("spravce@pilot.test", password="x")
+    Membership.objects.create(user=user, organization=org, role=Membership.Role.OWNER)
+    house = Property.objects.create(organization=org, name="Pod Dvorem 12")
+    flat = Unit.objects.create(organization=org, property=house, label="Byt 2B")
+    parking = Unit.objects.create(
+        organization=org, property=house, label="Stání G12", kind=Unit.Kind.PARKING
+    )
+    lease = Lease.objects.create(
+        organization=org,
+        unit=flat,
+        tenant_names="Jana Nováková",
+        start_date=dt.date(2026, 6, 1),
+        status=Lease.Status.ACTIVE,
+        due_day=15,
+        variable_symbol="2026002",
+        bank_account="19-2000145399/0800",
+    )
+    for key, kind, label, amount in [
+        ("rent", "rent", "Nájemné", 25_000_00),
+        ("advance-services", "advance", "Zálohy na služby", 3_000_00),
+    ]:
+        ChargeRule.objects.create(
+            organization=org,
+            lease=lease,
+            item_key=key,
+            kind=kind,
+            label=label,
+            amount=amount,
+            valid_from=lease.start_date,
+        )
+    client = APIClient()
+    client.force_authenticate(user)
+    return {"org": org, "user": user, "lease": lease, "parking": parking, "client": client}
+
+
+def lease_url(p, suffix=""):
+    return f"/api/orgs/{p['org'].pk}/leases/{p['lease'].pk}/{suffix}"
