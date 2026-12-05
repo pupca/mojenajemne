@@ -1,6 +1,6 @@
 # Stav projektu
 
-**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#33. V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné.
+**Stav k 5. prosinci 2026** — Do `main` jsou sloučené PR #1–#39 (#38 a #39 zatím nenasazené). V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné.
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
@@ -12,7 +12,12 @@
 
 ## Dokončené kroky
 
-- **5. prosince 2026 — HTML šablony e-mailů** (větev `emaily-sablony`, nenasazeno).
+- **5. prosince 2026 — Skutečná IP adresa za Caddy** (PR #39, nenasazeno).
+  - Příznak v provozu: záznam o podpisu ukazoval IP `172.18.0.6` (kontejner Caddy). `client_ip` četl `REMOTE_ADDR`; stejně tak limity přihlášení v allauth, takže všichni návštěvníci sdíleli jeden limit.
+  - Oprava: při `DJANGO_BEHIND_PROXY=1` (v provozu nastaveno) bere `signing.api.client_ip` poslední položku `X-Forwarded-For` a `ALLAUTH_TRUSTED_PROXY_COUNT = 1`.
+  - *Ověření*: `tests/test_client_ip.py` (za proxy poslední položka, podvržená dřívější položka se ignoruje, bez proxy se hlavička nečte), `uv run pytest` → 124 passed. Lokálně `caddy:2-alpine` s `reverse_proxy` a ozvěnou hlaviček: podvržené `X-Forwarded-For: 6.6.6.6` Caddy nahradil adresou spojení.
+  - *Čeká*: po nasazení podepsat zkušební dokument a zkontrolovat, že se ukáže veřejná IP. Podpisy uložené před opravou mají v záznamu IP Caddy.
+- **5. prosince 2026 — HTML šablony e-mailů** (PR #38, nenasazeno).
   - Nová aplikace `backend/mailing/`: `Email` (oslovení, odstavce, jedno tlačítko, poznámky, preheader, organizace) se vykreslí společnou HTML šablonou (tabulky a inline styly kvůli Outlooku, barvy z DESIGN.md, logo, tlačítko s odkazem i pod ním, patička s webem a zásadami) a textovou alternativou. `b()` zvýrazní hodnotu tučně; veškerý text se escapuje.
   - Na šablonu převedeno všech pět e-mailů: pozvánka do organizace, pozvánka do portálu (i s dokumentem k podpisu), obnova hesla, upozornění na dokument k podpisu, podepsané PDF v příloze.
   - `manage.py email_preview --out DIR` vykreslí všechny e-maily s vymyšlenými daty v transakci, která se vrátí, nic neodešle.
