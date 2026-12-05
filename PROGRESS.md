@@ -12,6 +12,9 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Nestabilní axe kontrast v `bank.spec.ts`** (větev `bank-axe-flaky`, nenasazeno).
+  - Na stránce Platby se hláška o výsledku (např. „Avízo je načtené…“) zobrazila dřív, než se znovu načetly seznamy, a tlačítka byla do té doby zakázaná (`opacity-50`). Test po hlášce spustil axe, během kontroly se tlačítka povolila a axe je změřil v půlce přechodu průhlednosti (kontrast 3,07 a 2,31). Teď se hláška nastaví až po načtení seznamů (`frontend/src/pages/Bank.tsx`).
+  - *Ověření*: před opravou 1 selhání z 10–15 opakování (`npx playwright test e2e/bank.spec.ts --project desktop --repeat-each 15`), po opravě 40/40 na desktopu a 20/20 na mobilu, celá sada 32 passed, lint a `tsc` čisté.
 - **6. prosince 2026 — UUID identifikátory** (větev `uuid-identifikatory`, nenasazeno).
   - Všech 16 modelů aplikace má primární klíč UUIDv7 (`config/ids.py`: 74 náhodných bitů, začátek je čas vzniku, takže řazení podle `id` dál znamená pořadí vzniku, na kterém stojí např. pořadí podepisujících nebo předpisů se stejnou splatností). Uživatelé Django (`auth.User`) zůstávají celočíselní, v URL ani API se neobjevují.
   - Migrace všech pěti aplikací přegenerované od `0001_initial` (zachované `BtreeGistExtension`). URL `<uuid:…>`, ID od klienta (`order` u fotek, `?lease=` u plateb, `lease` při zápisu avíza) přes `parse_id`: neplatné ID je 404/400, ne chyba 500. Frontend: ID jsou řetězce.
