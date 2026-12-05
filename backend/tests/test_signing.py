@@ -115,7 +115,7 @@ def test_full_flow_in_portal(pilot, doc, django_capture_on_commit_callbacks):
     assert len(reader.pages) == 3
     assert "Synthetic contract" in reader.pages[0].extract_text()
     signatures = " ".join(reader.pages[1].extract_text().split())
-    for expected in ("Podpisy", "PRONAJÍMATEL", "NÁJEMCE", "Jana Nováková", "PODEPSÁNO"):
+    for expected in ("Podpisy", "pronajímatel", "nájemce", "Jana Nováková", "ověřeno"):
         assert expected in signatures
     audit = "".join(reader.pages[2].extract_text().split())
     for expected in ("Záznamoelektronickémpodpisu", "203.0.113.7", "přihlášenídoportálu"):
@@ -263,6 +263,17 @@ def test_upload_and_request_signature_at_once(pilot, django_capture_on_commit_ca
         ("landlord", "signed"),
     ]
     landlord = data["signature"]["signers"][1]
+    assert landlord["name"] == "spravce@pilot.test"  # No name in the account: the e-mail.
     assert landlord["verified_by"].startswith("přihlášení do aplikace")
     assert landlord["user_agent"] == "Synthetic browser"
     assert any("jana@example.test" in m.to for m in mail.outbox)
+
+
+def test_landlord_signs_with_the_current_name(pilot, doc, django_capture_on_commit_callbacks):
+    p = pilot
+    request(p, doc, django_capture_on_commit_callbacks)
+    p["user"].first_name, p["user"].last_name = "Petra", "Správcová"
+    p["user"].save()
+    data = p["client"].post(doc_url(p, doc, "signature/sign/")).data
+    landlord = next(s for s in data["signature"]["signers"] if s["role"] == "landlord")
+    assert (landlord["name"], landlord["status"]) == ("Petra Správcová", "signed")
