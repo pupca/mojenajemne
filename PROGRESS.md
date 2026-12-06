@@ -12,6 +12,12 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Jedinečný variabilní symbol a „Vygenerovat“** (#63; větev `unique-vs`, nenasazeno).
+  - `Lease`: omezení `lease_variable_symbol_unique` (organizace + VS bez úvodních nul, prázdný VS nevadí; migrace `leasing.0003`). `LeaseSerializer` odmítne VS jiné smlouvy organizace u pole VS; souběžné uložení zachytí databáze a vrátí stejnou chybu. `GET /api/orgs/<org>/leases/variable-symbol/` vrátí náhodné šestimístné číslo (100000–999999) volné v organizaci.
+  - UI: `VariableSymbolField` s tlačítkem „Vygenerovat“ v průvodci novým nájemníkem a v úpravě smlouvy.
+  - Formát frontendu vrácen do stylu projektu (viz LEARNINGS), přidán `frontend/.prettierrc.json`.
+  - Produkce před nasazením (read-only přes SSM): 1 smlouva, žádné duplicitní VS, migrace projde.
+  - *Ověření*: `tests/test_variable_symbol.py` (duplicita i s úvodními nulami, úprava na cizí VS, vlastní VS, prázdné, jiná organizace, omezení v databázi, souběh, generátor přeskočí obsazené číslo), `uv run pytest` prošlo. `e2e/lease-edit.spec.ts` (chyba u duplicitního VS, „Vygenerovat“ vyplní šest číslic), `npx playwright test` → 38 passed.
 - **6. prosince 2026 — Portál bez záložek, stránkování po 10** (#69; větev `portal-layout`, nenasazeno).
   - API portálu: nové `leases/<id>/history/` a `leases/<id>/payments/`, `documents/` vrací stránku `{results, count, page, pages}` (10 na stránku, nejnovější první, `?page=`; mimo rozsah nejbližší existující stránka) a `to_sign` se všemi dokumenty k podpisu. Detail smlouvy už `history` ani `payments` nevrací.
   - `PortalLease.tsx`: sekce „Předpisy a platby“ (předpisy a přijaté platby, každé se stránkováním) a pod ní „Dokumenty“; ovládání „Novější“ / „Starší“ se zobrazí jen u víc než 10 položek.

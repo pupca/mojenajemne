@@ -1,6 +1,9 @@
 """Leases, their charge rules and amendments."""
 
-from django.db import transaction
+import secrets
+from contextlib import contextmanager
+
+from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.utils.text import slugify
 from rest_framework import mixins, serializers, status
@@ -65,6 +68,42 @@ def unique_item_key(label: str, taken: set[str], fallback: str = "item") -> str:
         key, n = f"{base}-{n}", n + 1
     taken.add(key)
     return key
+
+
+VS_TAKEN = "Tento variabilní symbol už má jiná smlouva. Vygenerujte jiný."
+
+
+def _vs(value: str) -> str:
+    return value.lstrip("0")
+
+
+def variable_symbol_taken(organization, value: str, exclude: Lease | None = None) -> bool:
+    """Taken in the organization, ignoring leading zeros as the bank matching does."""
+    others = Lease.objects.filter(organization=organization).exclude(variable_symbol="")
+    if exclude is not None:
+        others = others.exclude(pk=exclude.pk)
+    wanted = _vs(value)
+    return any(_vs(vs) == wanted for vs in others.values_list("variable_symbol", flat=True))
+
+
+def generate_variable_symbol(organization) -> str:
+    """A random six-digit VS no lease of the organization has (decided 6. 12. 2026, #63)."""
+    for _ in range(50):
+        candidate = str(100_000 + secrets.randbelow(900_000))
+        if not variable_symbol_taken(organization, candidate):
+            return candidate
+    raise Conflict("Volný variabilní symbol se nepodařilo najít, zkuste to znovu.")
+
+
+@contextmanager
+def vs_conflict():
+    """Two saves of the same VS at once: the database refuses the second one."""
+    try:
+        yield
+    except IntegrityError as exc:
+        if "lease_variable_symbol_unique" not in str(exc):
+            raise
+        raise serializers.ValidationError({"variable_symbol": [VS_TAKEN]}) from exc
 
 
 class LeaseSerializer(serializers.ModelSerializer):
@@ -137,6 +176,10 @@ class LeaseSerializer(serializers.ModelSerializer):
     def validate_variable_symbol(self, value):
         if value and not value.isdigit():
             raise serializers.ValidationError("Variabilní symbol může obsahovat jen číslice.")
+        if value and variable_symbol_taken(
+            self.context["view"].organization, value, exclude=self.instance
+        ):
+            raise serializers.ValidationError(VS_TAKEN)
         return value
 
     def validate_due_day(self, value):
@@ -211,7 +254,8 @@ class LeaseSerializer(serializers.ModelSerializer):
             validated_data["property"] = Property.objects.create(
                 organization=organization, **new_property
             )
-        lease = Lease.objects.create(**validated_data, contact=tenants[0] if tenants else None)
+        with vs_conflict():
+            lease = Lease.objects.create(**validated_data, contact=tenants[0] if tenants else None)
         lease.tenants.set(tenants)
         taken: set[str] = set()
         for rule in rules:
@@ -246,7 +290,8 @@ class LeaseSerializer(serializers.ModelSerializer):
         except services.LeaseChangeError as exc:
             raise serializers.ValidationError({exc.field: [str(exc)]}) from exc
         tenants = validated_data.get("tenants")
-        lease = super().update(instance, validated_data)
+        with vs_conflict():
+            lease = super().update(instance, validated_data)
         if tenants:
             Lease.objects.filter(pk=lease.pk).update(contact=tenants[0])
             lease.contact = tenants[0]
@@ -344,6 +389,11 @@ class LeaseViewSet(OrgModelViewSet):
             lease.delete()
         except ProtectedError as exc:  # A charge or payment created meanwhile.
             raise Conflict("Smlouva má mezitím předpisy nebo platby, nelze ji smazat.") from exc
+
+    @action(detail=False, methods=["get"], url_path="variable-symbol")
+    def variable_symbol(self, request, *args, **kwargs):
+        """A free VS for the form; the save checks it again."""
+        return Response({"variable_symbol": generate_variable_symbol(self.organization)})
 
     @action(detail=True, methods=["get", "post"])
     def start(self, request, *args, **kwargs):

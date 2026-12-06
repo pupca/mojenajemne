@@ -15,6 +15,7 @@ import type { ChargeRuleKind, Lease, Property, Tenant } from '../lib/types'
 import { PROPERTY_KINDS } from '../components/domain'
 import { useSession } from '../session'
 import { TenantContractFields } from '../components/TenantContractFields'
+import { VariableSymbolField } from '../components/VariableSymbolField'
 import { type ContractDetails, detailsPayload, emptyDetails, withBirthDate } from '../lib/tenantDetails'
 
 const RULE_KINDS: [ChargeRuleKind, string][] = [
@@ -356,7 +357,7 @@ export function TenantNew() {
           <h2 className="font-display text-lg font-bold">4. Platební údaje</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Cílový účet" name="bank_account" placeholder="např. 19-2000145399/0800" error={errors.bank_account} />
-            <Field label="Variabilní symbol" name="variable_symbol" inputMode="numeric" maxLength={10} error={errors.variable_symbol} />
+            <VariableSymbolField orgId={organization?.id ?? ''} id="variable_symbol" error={errors.variable_symbol} />
           </div>
         </Panel>
 
