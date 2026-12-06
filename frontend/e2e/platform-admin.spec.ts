@@ -223,3 +223,31 @@ test('administrace: odkaz na heslo, superadmin a deaktivace uživatele', async (
       audit.getByRole('row').filter({ hasText: action }).filter({ hasText: demo.manager }).first(),
     ).toBeVisible()
 })
+
+test('administrace: e-maily napříč organizacemi i bez organizace', async ({ page, demo }, testInfo) => {
+  await signIn(page, demo.email('platforma@example.test'), '/admin/emaily')
+  // A password reset e-mail belongs to no organization.
+  const csrf = (await page.context().cookies()).find((c) => c.name === 'csrftoken')?.value ?? ''
+  await page.request.post('/api/auth/password/reset/', {
+    data: { email: demo.manager },
+    headers: { 'X-CSRFToken': csrf },
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'E-maily' })).toBeVisible()
+  await expect(page.getByText(/Za posledních 7 dní/)).toBeVisible()
+
+  await page.getByLabel('Organizace').selectOption('none')
+  await page.getByLabel('Hledat v příjemcích a předmětu').fill(demo.manager)
+  const table = page.getByRole('table', { name: 'E-maily' })
+  const row = table.getByRole('row').filter({ hasText: demo.manager }).first()
+  await expect(row).toContainText('bez organizace')
+  await expect(row).toContainText('Obnova hesla')
+  await expect(row).toContainText('Odesláno')
+  await expectAccessible(page)
+
+  await page.getByLabel('Jen neodeslané').click()
+  await expect(table.getByRole('row').filter({ hasText: demo.manager })).toHaveCount(0)
+  if (testInfo.project.name === 'mobile')
+    await page.getByRole('button', { name: 'Zobrazit nebo skrýt navigaci' }).click()
+  await expect(page.getByRole('link', { name: 'E-maily' })).toBeVisible()
+})

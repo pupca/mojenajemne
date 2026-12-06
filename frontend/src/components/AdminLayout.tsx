@@ -1,7 +1,17 @@
 /* Administrace (#96): the platform operator's own shell, the same sidebar pattern as the app. */
 import { useEffect } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
-import { ArrowLeftRight, Building2, Check, ChevronsUpDown, History, LogOut, ShieldCheck, Users } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  Building2,
+  Check,
+  ChevronsUpDown,
+  History,
+  LogOut,
+  Mail,
+  ShieldCheck,
+  Users,
+} from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -34,6 +44,7 @@ import { useSession } from '../session'
 const ADMIN_NAV: NavItem[] = [
   { to: '/admin/organizace', label: 'Organizace', icon: Building2 },
   { to: '/admin/uzivatele', label: 'Uživatelé', icon: Users },
+  { to: '/admin/emaily', label: 'E-maily', icon: Mail },
   { to: '/admin/audit', label: 'Audit', icon: History },
 ]
 

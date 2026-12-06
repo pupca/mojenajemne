@@ -629,6 +629,25 @@ export type AdminUser = {
   leases: { id: string; property: string; organization: string }[]
 }
 
+export type AdminEmail = {
+  id: string
+  created_at: string
+  organization: { id: string; name: string } | null
+  kind: string
+  kind_label: string
+  recipients: string
+  subject: string
+  status: 'sent' | 'failed'
+  status_label: string
+  error: string
+}
+
+export type AdminEmails = {
+  failed_week: number
+  kinds: { value: string; label: string }[]
+  results: AdminEmail[]
+}
+
 export type AuditEntry = {
   id: string
   created_at: string

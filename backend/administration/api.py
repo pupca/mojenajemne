@@ -3,6 +3,9 @@
 Everyone else gets 404, as if the section did not exist.
 """
 
+import datetime as dt
+import uuid
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Max, Q
@@ -15,6 +18,7 @@ from rest_framework.response import Response
 
 from leasing.models import Lease, Tenant
 from notifications.api import ORG_FIELDS, OrganizationSettingsSerializer
+from notifications.models import Kind, SentEmail
 from organizations import members
 from organizations.members_api import InviteSerializer, MemberSerializer, RoleSerializer
 from organizations.models import Membership, Organization
@@ -491,3 +495,68 @@ class AuditViewSet(AdminViewSet):
     def list(self, request):
         entries = AuditEntry.objects.select_related("organization")[:200]
         return Response(AuditSerializer(entries, many=True).data)
+
+
+class EmailSerializer(serializers.ModelSerializer):
+    """One sent e-mail across the platform (#93); the organization may be none."""
+
+    kind_label = serializers.SerializerMethodField()
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    organization = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SentEmail
+        fields = [
+            "id",
+            "created_at",
+            "organization",
+            "kind",
+            "kind_label",
+            "recipients",
+            "subject",
+            "status",
+            "status_label",
+            "error",
+        ]
+
+    def get_kind_label(self, obj) -> str:
+        return Kind(obj.kind).label if obj.kind in Kind.values else ""
+
+    def get_organization(self, obj):
+        org = obj.organization
+        return {"id": org.pk, "name": org.name} if org else None
+
+
+class EmailViewSet(AdminViewSet):
+    """E-maily (#93): the newest 200 across the platform; ?failed=1, ?organization=<id>|none,
+    ?kind=, ?q= (recipients or subject). `failed_week` counts failures of the last 7 days."""
+
+    LIMIT = 200
+
+    def list(self, request):
+        params = request.query_params
+        emails = SentEmail.objects.select_related("organization")
+        if params.get("failed"):
+            emails = emails.filter(status=SentEmail.Status.FAILED)
+        organization = params.get("organization", "")
+        if organization == "none":
+            emails = emails.filter(organization__isnull=True)
+        elif organization:
+            try:
+                emails = emails.filter(organization_id=uuid.UUID(organization))
+            except ValueError:
+                emails = emails.none()
+        if params.get("kind"):
+            emails = emails.filter(kind=params["kind"])
+        for word in params.get("q", "").split():
+            emails = emails.filter(Q(recipients__icontains=word) | Q(subject__icontains=word))
+        week = timezone.now() - dt.timedelta(days=7)
+        return Response(
+            {
+                "failed_week": SentEmail.objects.filter(
+                    status=SentEmail.Status.FAILED, created_at__gte=week
+                ).count(),
+                "kinds": [{"value": k.value, "label": k.label} for k in Kind],
+                "results": EmailSerializer(emails[: self.LIMIT], many=True).data,
+            }
+        )

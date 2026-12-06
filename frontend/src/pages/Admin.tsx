@@ -21,6 +21,7 @@ import { formatDateTime } from '../lib/format'
 import type { AdminOrganization, AdminUser, AuditEntry } from '../lib/types'
 import { ApiError, api } from '../lib/api'
 import { useApi } from '../lib/useApi'
+import { AdminEmailsPage } from './AdminEmails'
 import { AdminOrganizationDetailPage, CreateOrganizationButton } from './AdminOrganization'
 
 const ROLE = { owner: 'vlastník', manager: 'správce' } as const
@@ -460,6 +461,14 @@ export function AdminApp() {
           element={
             <Page title="Uživatelé" description="Správci i nájemníci s účtem, napříč organizacemi.">
               <Users />
+            </Page>
+          }
+        />
+        <Route
+          path="/admin/emaily"
+          element={
+            <Page title="E-maily" description="Všechny e-maily, které aplikace odeslala nebo nedokázala odeslat.">
+              <AdminEmailsPage />
             </Page>
           }
         />
