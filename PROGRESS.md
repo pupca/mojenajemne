@@ -12,6 +12,10 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Portál bez záložek, stránkování po 10** (#69; větev `portal-layout`, nenasazeno).
+  - API portálu: nové `leases/<id>/history/` a `leases/<id>/payments/`, `documents/` vrací stránku `{results, count, page, pages}` (10 na stránku, nejnovější první, `?page=`; mimo rozsah nejbližší existující stránka) a `to_sign` se všemi dokumenty k podpisu. Detail smlouvy už `history` ani `payments` nevrací.
+  - `PortalLease.tsx`: sekce „Předpisy a platby“ (předpisy a přijaté platby, každé se stránkováním) a pod ní „Dokumenty“; ovládání „Novější“ / „Starší“ se zobrazí jen u víc než 10 položek.
+  - *Ověření*: `tests/test_portal.py::test_portal_lists_page_by_ten` (12 plateb → 2 stránky, pořadí, stránka mimo rozsah, 11 dokumentů), upravené testy portálu a podpisu, `uv run pytest` prošlo. `e2e/signing.spec.ts` „portál stránkuje dokumenty po deseti“ (11 souborů → 10 + 1, axe) a portál bez záložek, `npx playwright test` → 38 passed. Screenshot mobilu zkontrolovaný.
 - **6. prosince 2026 — Skrytí dokumentu před nájemníkem a volba při nahrání** (#72; větev `document-visibility`, nenasazeno).
   - Chyba: portál ukazoval každý dokument, který nájemník podepisoval (i podepsaný nebo odmítnutý), bez ohledu na `published`, takže „Nevidí“ v aplikaci neplatilo.
   - `portal/api.py` `_documents`: zveřejněné dokumenty a navíc jen dokument s otevřenou žádostí o podpis pro tohoto nájemníka. `signing.services.request_signature` dokument zveřejní, `LeaseDocumentSerializer.validate_published` odmítne skrytí během čekání na podpis (400). Nahrání bez parametru `published` dokument zveřejní, `published=0` ne.

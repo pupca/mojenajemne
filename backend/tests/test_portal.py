@@ -105,7 +105,8 @@ def test_portal_shows_only_own_lease(pilot, outsider, jana, django_capture_on_co
     detail = client.get(f"/api/portal/leases/{p['lease'].pk}/").json()
     assert detail["variable_symbol"] == "2026002"
     assert [m["amount"] for m in detail["monthly"]] == [25_000_00, 3_000_00]
-    assert detail["payments"][0]["amount"] == 28_000_00
+    received = client.get(f"/api/portal/leases/{p['lease'].pk}/payments/").json()
+    assert received["results"][0]["amount"] == 28_000_00
 
     # Another lease, also of another organization, does not exist for her.
     other = Lease.objects.create(
@@ -144,7 +145,7 @@ def test_portal_documents_are_the_published_ones(pilot, jana, django_capture_on_
     )
     assert (hidden["published"], shown["published"]) == (False, True)
     portal = f"/api/portal/leases/{p['lease'].pk}/documents/"
-    assert [d["id"] for d in client.get(portal).json()] == [shown["id"]]
+    assert [d["id"] for d in client.get(portal).json()["results"]] == [shown["id"]]
     assert client.get(f"{portal}{hidden['id']}/file/").status_code == 404
     assert client.get(f"{portal}{shown['id']}/file/").status_code == 200
 
@@ -191,3 +192,39 @@ def test_portal_qr_for_the_debt_else_the_monthly_payment(
     Lease.objects.filter(pk=p["lease"].pk).update(bank_account="")
     detail = client.get(url).json()
     assert (detail["qr_payment"], detail["qr_for"], detail["qr_amount"]) == (None, None, None)
+
+
+def test_portal_lists_page_by_ten(pilot, jana, django_capture_on_commit_callbacks):
+    """#69: payments, months and documents come ten at a time, the newest first."""
+    p = pilot
+    invite(p, django_capture_on_commit_callbacks)
+    client = tenant_client()
+    base = f"/api/portal/leases/{p['lease'].pk}/"
+    for day in range(1, 13):
+        Payment.objects.create(
+            organization=p["org"],
+            lease=p["lease"],
+            received_on=dt.date(2026, 6, day),
+            amount=day * 100,
+        )
+    first = client.get(f"{base}payments/").json()
+    assert (first["count"], first["page"], first["pages"]) == (12, 1, 2)
+    assert [r["amount"] for r in first["results"]] == [d * 100 for d in range(12, 2, -1)]
+    second = client.get(f"{base}payments/?page=2").json()
+    assert [r["amount"] for r in second["results"]] == [200, 100]
+    # Past the end or nonsense: the nearest existing page.
+    assert client.get(f"{base}payments/?page=9").json()["page"] == 2
+    assert client.get(f"{base}payments/?page=x").json()["page"] == 1
+
+    url = f"/api/orgs/{p['org'].pk}/leases/{p['lease'].pk}/documents/"
+    for n in range(11):
+        p["client"].post(
+            url, {"file": SimpleUploadedFile(f"d{n}.pdf", synthetic_pdf())}, format="multipart"
+        )
+    docs = client.get(f"{base}documents/").json()
+    assert (docs["count"], len(docs["results"]), docs["to_sign"]) == (11, 10, [])
+    assert docs["results"][0]["title"] == "d10"
+    assert [d["title"] for d in client.get(f"{base}documents/?page=2").json()["results"]] == ["d0"]
+
+    months = client.get(f"{base}history/").json()
+    assert months["page"] == 1 and len(months["results"]) == min(months["count"], 10)

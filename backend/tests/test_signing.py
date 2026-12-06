@@ -79,7 +79,10 @@ def test_full_flow_in_portal(pilot, doc, django_capture_on_commit_callbacks):
     tenant = tenant_client()
 
     listed = tenant.get(f"/api/portal/leases/{p['lease'].pk}/documents/").json()
-    assert [(d["title"], d["signature"]["my_status"]) for d in listed] == [("smlouva", "pending")]
+    assert [(d["title"], d["signature"]["my_status"]) for d in listed["results"]] == [
+        ("smlouva", "pending")
+    ]
+    assert [d["id"] for d in listed["to_sign"]] == [doc["id"]]
     original = tenant.get(portal_doc(p, doc, "file/"))
     assert b"".join(original.streaming_content) == PDF
     # The signing dialog shows the PDF in an iframe on the same site; others may not frame it.
@@ -309,12 +312,13 @@ def test_hidden_signed_document_is_not_in_the_portal(
 
     tenant = tenant_client()
     listing = f"/api/portal/leases/{p['lease'].pk}/documents/"
-    assert [d["id"] for d in tenant.get(listing).json()] == [doc["id"]]
+    assert [d["id"] for d in tenant.get(listing).json()["results"]] == [doc["id"]]
     response = tenant.post(portal_doc(p, doc, "sign/"), {"agree": True}, "application/json")
     assert response.status_code == 200
-    assert tenant.get(listing).json()[0]["id"] == doc["id"]  # She keeps what she signed.
+    signed = tenant.get(listing).json()
+    assert signed["results"][0]["id"] == doc["id"] and signed["to_sign"] == []  # She keeps it.
 
     hidden = p["client"].patch(doc_url(p, doc), {"published": False}, format="json")
     assert hidden.status_code == 200 and hidden.data["published"] is False
-    assert tenant.get(listing).json() == []
+    assert tenant.get(listing).json()["results"] == []
     assert tenant.get(portal_doc(p, doc, "file/")).status_code == 404
