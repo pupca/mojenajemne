@@ -37,9 +37,13 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         return False
 
     def pre_social_login(self, request, sociallogin) -> None:
+        from .suspension import locked_out
+
         if sociallogin.is_existing:
             if not sociallogin.user.is_active:
                 raise login_error("neaktivni")
+            if locked_out(sociallogin.user):
+                raise login_error("pozastaveno")
             return
         verified = {
             address.email.strip().lower()
@@ -55,6 +59,8 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         if len(matches) != 1:
             # No invited user with this address (or an ambiguous one): no new account.
             raise login_error("bez-pozvanky")
+        if locked_out(matches[0]):
+            raise login_error("pozastaveno")
         sociallogin.connect(request, matches[0])
 
     def on_authentication_error(

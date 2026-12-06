@@ -130,7 +130,9 @@ def generate_due(organization_id: int | None, today: dt.date) -> int:
     Safe to repeat: a missed day is caught up by the next run.
     """
     leases = Lease.objects.filter(
-        status=Lease.Status.ACTIVE, start_date__lte=month_end(add_months(today, 1))
+        status=Lease.Status.ACTIVE,
+        start_date__lte=month_end(add_months(today, 1)),
+        organization__suspended_at__isnull=True,  # Pozastavená (#91).
     ).exclude(end_date__lt=month_start(today))
     if organization_id:
         leases = leases.filter(organization_id=organization_id)
@@ -142,7 +144,11 @@ def generate_due(organization_id: int | None, today: dt.date) -> int:
 
 
 def generate_for_organization(organization_id: int | None, period: dt.date) -> int:
-    leases = Lease.objects.filter(status=Lease.Status.ACTIVE, start_date__lte=month_end(period))
+    leases = Lease.objects.filter(
+        status=Lease.Status.ACTIVE,
+        start_date__lte=month_end(period),
+        organization__suspended_at__isnull=True,
+    )
     leases = leases.exclude(end_date__lt=month_start(period))
     if organization_id:
         leases = leases.filter(organization_id=organization_id)

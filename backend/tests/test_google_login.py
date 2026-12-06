@@ -94,6 +94,24 @@ def test_deactivated_user_cannot_log_in(invited):
 
 
 @override_settings(SOCIALACCOUNT_PROVIDERS=GOOGLE)
+@pytest.mark.parametrize("linked", [False, True])
+def test_suspended_organization_cannot_log_in_with_google(invited, linked):
+    """Pozastavená organizace (#91), before and after the Google account is linked."""
+    from django.utils import timezone
+
+    from organizations.models import Membership, Organization
+
+    org = Organization.objects.create(name="Pilot", suspended_at=timezone.now())
+    Membership.objects.create(user=invited, organization=org)
+    if linked:
+        SocialAccount.objects.create(user=invited, provider="google", uid="1001")
+    client = Client()
+    response = google_login(client, claims("spravce@pilot.test"))
+    assert response["Location"] == "/?chyba=pozastaveno"
+    assert client.get("/api/auth/me/").status_code == 403
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=GOOGLE)
 def test_login_needs_post_with_csrf(invited):
     client = Client(enforce_csrf_checks=True)
     assert client.get("/accounts/google/login/")["Location"] == "/"

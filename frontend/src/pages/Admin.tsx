@@ -55,6 +55,11 @@ function Organizations() {
                 <Link to={`/admin/organizace/${o.id}`} className="text-primary underline-offset-4 hover:underline">
                   {o.name}
                 </Link>
+                {o.suspended_at && (
+                  <ToneBadge tone="danger" className="ml-2">
+                    Pozastavená
+                  </ToneBadge>
+                )}
               </TableCell>
               <TableCell className="whitespace-normal">{o.owners.join(', ') || '—'}</TableCell>
               <TableCell className="text-right tabular">{o.members}</TableCell>

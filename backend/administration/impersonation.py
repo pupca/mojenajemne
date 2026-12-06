@@ -30,6 +30,10 @@ def start(request, target):
         raise ImpersonationError("Za jiného superadmina se přihlásit nejde.")
     if not target.is_active:
         raise ImpersonationError("Účet je deaktivovaný.")
+    from organizations.suspension import locked_out
+
+    if locked_out(target):
+        raise ImpersonationError("Uživatel má přístup jen do pozastavené organizace.")
     record(
         AuditEntry.Action.IMPERSONATE,
         actor=admin,

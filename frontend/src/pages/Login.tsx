@@ -11,6 +11,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
   'bez-pozvanky': 'Tento Google účet nemá pozvánku. Přihlaste se e-mailem, na který vám přišla pozvánka.',
   'neovereny-email': 'Google neověřil e-mail tohoto účtu. Zkuste jiný účet nebo heslo.',
   neaktivni: 'Účet je zablokovaný. Obraťte se na správce organizace.',
+  pozastaveno: 'Organizace je pozastavená, přihlášení do ní teď nejde. Obraťte se na provozovatele MojeNajemne.cz.',
   'google-vypnuto': 'Přihlášení přes Google zatím není nastavené.',
   google: 'Přihlášení přes Google se nepodařilo. Zkuste to znovu.',
 }

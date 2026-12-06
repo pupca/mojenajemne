@@ -46,9 +46,9 @@ def _page(request, items) -> dict:
 
 
 def _leases(user):
-    return Lease.objects.filter(tenant__user=user).select_related(
-        "property", "organization", "tenant"
-    )
+    return Lease.objects.filter(
+        tenant__user=user, organization__suspended_at__isnull=True
+    ).select_related("property", "organization", "tenant")
 
 
 def _lease(user, lease_id) -> Lease:

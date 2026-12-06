@@ -134,3 +134,38 @@ test('administrace: založit organizaci, lidé, přejmenování a upozornění v
   for (const action of ['Založení organizace', 'Pozvání do organizace', 'Změna organizace'])
     await expect(audit.getByRole('row').filter({ hasText: action }).filter({ hasText: name }).first()).toBeVisible()
 })
+
+test('administrace: pozastavit a obnovit organizaci', async ({ page, demo }, testInfo) => {
+  const tag = unique(testInfo).replace(/\W+/g, '-')
+  const name = `Pozastavená ${demo.ns} ${tag}`
+  await signIn(page, demo.email('platforma@example.test'), '/admin/organizace')
+  await page.getByRole('button', { name: 'Založit organizaci' }).click()
+  const create = page.getByRole('dialog')
+  await create.getByLabel('Název organizace').fill(name)
+  await create.getByLabel('E-mail vlastníka').fill(demo.email(`vlastnik-${tag}@pozastavena.test`))
+  await create.getByRole('button', { name: 'Založit a pozvat' }).click()
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Pozastavit organizaci' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Pozastavit', exact: true }).click()
+  await expect(dialog.getByText('Uveďte důvod.')).toBeVisible()
+  await dialog.getByLabel('Důvod').fill('Konec pilotu')
+  await dialog.getByRole('button', { name: 'Pozastavit', exact: true }).click()
+  await expect(page.getByText(/Pozastavená od .*Důvod: Konec pilotu\. Nikdo/)).toBeVisible()
+  await expectAccessible(page)
+
+  await page.getByRole('link', { name: 'Všechny organizace' }).click()
+  const row = page.getByRole('table', { name: 'Organizace' }).getByRole('row').filter({ hasText: name })
+  await expect(row).toContainText('Pozastavená')
+  await row.getByRole('link', { name }).click()
+
+  await page.getByRole('button', { name: 'Obnovit organizaci' }).click()
+  await expect(page.getByText('Organizace je znovu v provozu.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pozastavit organizaci' })).toBeVisible()
+
+  await page.goto('/admin/audit')
+  const audit = page.getByRole('table', { name: 'Audit' })
+  for (const action of ['Pozastavení organizace', 'Obnovení organizace'])
+    await expect(audit.getByRole('row').filter({ hasText: action }).filter({ hasText: name })).toBeVisible()
+})

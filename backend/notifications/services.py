@@ -380,7 +380,7 @@ def run_all(today: dt.date) -> int:
 
     return sum(
         run_reminders(org, today)["sent"]
-        for org in Organization.objects.filter(reminders_enabled=True)
+        for org in Organization.objects.filter(reminders_enabled=True, suspended_at__isnull=True)
     )
 
 

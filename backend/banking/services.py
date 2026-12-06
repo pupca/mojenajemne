@@ -184,6 +184,8 @@ def ingest(
         ).first()
         if organization is None:
             raise BankError("Avízo nebylo posláno na adresu žádné organizace.")
+    if organization.suspended_at is not None:
+        raise BankError("Organizace je pozastavená, avízo je odmítnuté.")
     verified_banks = [d for d in message.signed_by if d in PARSERS]
     domain = verified_banks[0] if verified_banks else message.sender_domain
     parser = PARSERS.get(domain)

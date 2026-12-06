@@ -20,6 +20,8 @@ class AuditEntry(models.Model):
         CHANGE_ROLE = "change_role", "Změna role v organizaci"
         REMOVE_MEMBER = "remove_member", "Odebrání z organizace"
         RESEND_INVITE = "resend_invite", "Nová pozvánka do organizace"
+        SUSPEND_ORGANIZATION = "suspend_organization", "Pozastavení organizace"
+        RESUME_ORGANIZATION = "resume_organization", "Obnovení organizace"
 
     id = uuid_pk()
     created_at = models.DateTimeField(auto_now_add=True)

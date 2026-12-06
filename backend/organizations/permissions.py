@@ -29,6 +29,7 @@ class OrganizationScopedMixin:
             pk=self.kwargs["org_id"],
             memberships__user=request.user,
             memberships__role__in=self.manager_roles,
+            suspended_at__isnull=True,  # Pozastavená (#91): as if it did not exist.
         )
 
     def get_serializer_context(self):
