@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes } from 'react-router'
 import { LogIn, Search } from 'lucide-react'
 import {
   Dialog,
@@ -20,6 +20,7 @@ import { formatDateTime } from '../lib/format'
 import type { AdminOrganization, AdminUser, AuditEntry } from '../lib/types'
 import { ApiError, api } from '../lib/api'
 import { useApi } from '../lib/useApi'
+import { AdminOrganizationDetailPage, CreateOrganizationButton } from './AdminOrganization'
 
 const ROLE = { owner: 'vlastník', manager: 'správce' } as const
 
@@ -50,7 +51,11 @@ function Organizations() {
         <TableBody>
           {data.map((o) => (
             <TableRow key={o.id}>
-              <TableCell className="font-semibold">{o.name}</TableCell>
+              <TableCell className="font-semibold">
+                <Link to={`/admin/organizace/${o.id}`} className="text-primary underline-offset-4 hover:underline">
+                  {o.name}
+                </Link>
+              </TableCell>
               <TableCell className="whitespace-normal">{o.owners.join(', ') || '—'}</TableCell>
               <TableCell className="text-right tabular">{o.members}</TableCell>
               <TableCell className="text-right tabular">{o.properties}</TableCell>
@@ -240,10 +245,20 @@ function Audit() {
   )
 }
 
-function Page({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function Page({
+  title,
+  description,
+  actions,
+  children,
+}: {
+  title: string
+  description: string
+  actions?: ReactNode
+  children: ReactNode
+}) {
   return (
     <div className="space-y-6">
-      <PageHeader title={title} description={description} />
+      <PageHeader title={title} description={description} actions={actions} />
       {children}
     </div>
   )
@@ -260,11 +275,16 @@ export function AdminApp() {
         <Route
           path="/admin/organizace"
           element={
-            <Page title="Organizace" description="Všechny organizace na platformě.">
+            <Page
+              title="Organizace"
+              description="Všechny organizace na platformě."
+              actions={<CreateOrganizationButton />}
+            >
               <Organizations />
             </Page>
           }
         />
+        <Route path="/admin/organizace/:orgId" element={<AdminOrganizationDetailPage />} />
         <Route
           path="/admin/uzivatele"
           element={

@@ -30,17 +30,65 @@ const ROLES: [MemberRole, string, string][] = [
 /** "Lidé v organizaci": who can work in the organization; the owner invites and manages them. */
 export function OrganizationMembers() {
   const { organization } = useSession()
-  const base = `/api/orgs/${organization?.id}/members/`
-  const { data: members, error, reload } = useApi<Member[]>(organization ? base : null)
   const [inviting, setInviting] = useState(false)
-  const [removing, setRemoving] = useState<Member | null>(null)
-  const [message, setMessage] = useState('')
-  const [actionError, setActionError] = useState('')
   useBreadcrumbs([{ label: 'Lidé v organizaci' }])
   const owner = organization?.role === 'owner'
 
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Lidé v organizaci"
+        description={
+          owner
+            ? `Kdo spravuje nájmy v organizaci ${organization?.name}. Pozvaný si nastaví heslo z e-mailu nebo se přihlásí přes Google.`
+            : `Kdo spravuje nájmy v organizaci ${organization?.name}. Lidi zve a jejich role mění vlastník organizace.`
+        }
+        actions={owner && <InviteButton onClick={() => setInviting(true)} />}
+      />
+      {organization && (
+        <MembersTable
+          base={`/api/orgs/${organization.id}/members/`}
+          canManage={owner}
+          inviting={inviting}
+          onInviteClose={() => setInviting(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+export function InviteButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button className="h-10 px-4 hover:bg-primary-hover" onClick={onClick}>
+      <UserPlus aria-hidden="true" />
+      Pozvat člověka
+    </Button>
+  )
+}
+
+/**
+ * The members of one organization with the owner's actions (role, new invitation, removal).
+ * Also used in Administrace (#90) with the admin API as `base`.
+ */
+export function MembersTable({
+  base,
+  canManage,
+  inviting,
+  onInviteClose,
+}: {
+  base: string
+  canManage: boolean
+  inviting: boolean
+  onInviteClose: () => void
+}) {
+  const { data: members, error, reload } = useApi<Member[]>(base)
+  const [removing, setRemoving] = useState<Member | null>(null)
+  const [message, setMessage] = useState('')
+  const [actionError, setActionError] = useState('')
+  const owner = canManage
+
   const done = (text: string) => {
-    setInviting(false)
+    onInviteClose()
     setRemoving(null)
     setActionError('')
     setMessage(text)
@@ -59,23 +107,7 @@ export function OrganizationMembers() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Lidé v organizaci"
-        description={
-          owner
-            ? `Kdo spravuje nájmy v organizaci ${organization?.name}. Pozvaný si nastaví heslo z e-mailu nebo se přihlásí přes Google.`
-            : `Kdo spravuje nájmy v organizaci ${organization?.name}. Lidi zve a jejich role mění vlastník organizace.`
-        }
-        actions={
-          owner && (
-            <Button className="h-10 px-4 hover:bg-primary-hover" onClick={() => setInviting(true)}>
-              <UserPlus aria-hidden="true" />
-              Pozvat člověka
-            </Button>
-          )
-        }
-      />
+    <>
       {message && <Notice tone="success">{message}</Notice>}
       {(error || actionError) && <Notice tone="danger">{error || actionError}</Notice>}
       {!members && !error && <Skeleton className="h-40 w-full" />}
@@ -180,9 +212,9 @@ export function OrganizationMembers() {
           </Table>
         </div>
       )}
-      <InviteDialog open={inviting} url={base} onClose={() => setInviting(false)} onDone={done} />
+      <InviteDialog open={inviting} url={base} onClose={onInviteClose} onDone={done} />
       <RemoveDialog member={removing} url={base} onClose={() => setRemoving(null)} onDone={done} />
-    </div>
+    </>
   )
 }
 

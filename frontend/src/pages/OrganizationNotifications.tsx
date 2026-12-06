@@ -17,7 +17,7 @@ class SendFailed extends Error {}
 
 type OrgFlag = keyof Pick<OrganizationNotifySettings, 'notify_tenant_payment_received' | 'reminders_enabled'>
 
-const TENANT_SWITCHES: [OrgFlag, string, string][] = [
+export const TENANT_SWITCHES: [OrgFlag, string, string][] = [
   [
     'notify_tenant_payment_received',
     'Platba přijata',
@@ -37,7 +37,7 @@ const MY_SWITCHES: [keyof MyNotifySettings, string, string][] = [
 ]
 
 /** One switch that saves itself; the server answers with the whole settings. */
-function Switch({
+export function Switch({
   id,
   label,
   hint,

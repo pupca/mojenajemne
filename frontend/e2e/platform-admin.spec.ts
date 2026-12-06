@@ -1,4 +1,4 @@
-import { expect, expectAccessible, signIn, test } from './fixtures'
+import { expect, expectAccessible, signIn, test, unique } from './fixtures'
 
 test('administrace: organizace, hledání správce i nájemníka a audit', async ({ page, demo }, testInfo) => {
   // A superadmin without any organization lands straight in Administrace.
@@ -80,4 +80,57 @@ test('přihlásit se jako správce a jako nájemník, s pruhem a návratem odhl�
     .filter({ hasText: 'Přihlášení jako uživatel' })
     .filter({ has: page.getByRole('cell', { name: operator, exact: true }) })
   await expect(ours).toHaveCount(2)
+})
+
+test('administrace: založit organizaci, lidé, přejmenování a upozornění v detailu', async ({
+  page,
+  demo,
+}, testInfo) => {
+  const tag = unique(testInfo).replace(/\W+/g, '-')
+  const name = `Nová správa ${demo.ns} ${tag}`
+  const owner = demo.email(`vlastnik-${tag}@nova.test`)
+  await signIn(page, demo.email('platforma@example.test'), '/admin/organizace')
+
+  await page.getByRole('button', { name: 'Založit organizaci' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Název organizace').fill(name)
+  await dialog.getByLabel('E-mail vlastníka').fill('neni-email')
+  await dialog.getByRole('button', { name: 'Založit a pozvat' }).click()
+  await expect(dialog.getByText('Zadejte platný e-mail.')).toBeVisible()
+  await dialog.getByLabel('E-mail vlastníka').fill(owner)
+  await dialog.getByLabel('Jméno a příjmení vlastníka').fill('Eva Nová')
+  await dialog.getByRole('button', { name: 'Založit a pozvat' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  const people = page.getByRole('table')
+  await expect(people).toContainText('Eva Nová')
+  await expect(people).toContainText('Vlastník organizace')
+  await expect(page.getByText(/@avize\./)).toBeVisible()
+  await expectAccessible(page)
+
+  // The only owner stays an owner.
+  await people.getByRole('button', { name: 'Akce pro Eva Nová' }).click()
+  await page.getByRole('menuitem', { name: 'Změnit na správce' }).click()
+  await expect(page.getByText('Organizace musí mít aspoň jednoho vlastníka.', { exact: false })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Pozvat člověka' }).click()
+  const invite = page.getByRole('dialog')
+  const manager = demo.email(`spravce-${tag}@nova.test`)
+  await invite.getByLabel('E-mail').fill(manager)
+  await invite.getByRole('button', { name: 'Poslat pozvánku' }).click()
+  await expect(page.getByText(`Pozvánka je odeslaná na ${manager}.`)).toBeVisible()
+  await expect(people.getByRole('row')).toHaveCount(3)
+
+  await page.getByLabel('Název', { exact: true }).fill(`${name} s.r.o.`)
+  await page.getByRole('button', { name: 'Přejmenovat' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `${name} s.r.o.` })).toBeVisible()
+  await page.getByLabel('Upomínky dlužníkům').click()
+  await expect(page.getByText('Upomínky dlužníkům: zapnuto.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Upomínky dlužníkům')).toBeChecked()
+
+  await page.goto('/admin/audit')
+  const audit = page.getByRole('table', { name: 'Audit' })
+  for (const action of ['Založení organizace', 'Pozvání do organizace', 'Změna organizace'])
+    await expect(audit.getByRole('row').filter({ hasText: action }).filter({ hasText: name }).first()).toBeVisible()
 })

@@ -14,6 +14,12 @@ class AuditEntry(models.Model):
         GRANT_SUPERADMIN = "grant_superadmin", "Udělení superadmina"
         REVOKE_SUPERADMIN = "revoke_superadmin", "Odebrání superadmina"
         IMPERSONATE = "impersonate", "Přihlášení jako uživatel"
+        CREATE_ORGANIZATION = "create_organization", "Založení organizace"
+        UPDATE_ORGANIZATION = "update_organization", "Změna organizace"
+        INVITE_MEMBER = "invite_member", "Pozvání do organizace"
+        CHANGE_ROLE = "change_role", "Změna role v organizaci"
+        REMOVE_MEMBER = "remove_member", "Odebrání z organizace"
+        RESEND_INVITE = "resend_invite", "Nová pozvánka do organizace"
 
     id = uuid_pk()
     created_at = models.DateTimeField(auto_now_add=True)

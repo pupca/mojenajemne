@@ -67,7 +67,10 @@ def send_invitation(membership: Membership, inviter) -> None:
     membership.save(update_fields=["invited_at", "invited_by"])
 
 
-def invite(organization: Organization, inviter, email: str, name: str, role: str) -> Membership:
+def invite(
+    organization: Organization, inviter, email: str, name: str, role: str, send: bool = True
+) -> Membership:
+    """Adds the person; with send=False the caller e-mails the invitation after its commit."""
     email = email.strip().lower()
     try:
         validate_email(email)
@@ -93,7 +96,8 @@ def invite(organization: Organization, inviter, email: str, name: str, role: str
             membership = Membership.objects.create(user=user, organization=organization, role=role)
     except IntegrityError as exc:  # Already a member (or the same invitation running twice).
         raise MemberError("Tento člověk už v organizaci je.", "email") from exc
-    send_invitation(membership, inviter)  # After commit: no e-mail for a rolled-back invite.
+    if send:
+        send_invitation(membership, inviter)  # After commit: no e-mail for a rolled-back invite.
     return membership
 
 
@@ -102,10 +106,28 @@ def _not_self(membership: Membership, actor) -> None:
         raise MemberError("Svoji roli ani členství měnit nemůžete, požádejte jiného vlastníka.")
 
 
+LAST_OWNER = (
+    "Organizace musí mít aspoň jednoho vlastníka. Nejdřív udělejte vlastníkem někoho dalšího."
+)
+
+
+def _keeps_an_owner(membership: Membership) -> None:
+    """Raises when the change would leave the organization without an owner."""
+    if membership.role != Membership.Role.OWNER:
+        return
+    others = Membership.objects.select_for_update().filter(
+        organization_id=membership.organization_id, role=Membership.Role.OWNER
+    )
+    if not others.exclude(pk=membership.pk).exists():
+        raise MemberError(LAST_OWNER)
+
+
 @transaction.atomic
 def change_role(membership: Membership, actor, role: str) -> Membership:
     membership = Membership.objects.select_for_update().get(pk=membership.pk)
     _not_self(membership, actor)
+    if role != Membership.Role.OWNER:
+        _keeps_an_owner(membership)
     membership.role = role
     membership.save(update_fields=["role"])
     return membership
@@ -114,5 +136,6 @@ def change_role(membership: Membership, actor, role: str) -> Membership:
 @transaction.atomic
 def remove(membership: Membership, actor) -> None:
     membership = Membership.objects.select_for_update().get(pk=membership.pk)
-    _not_self(membership, actor)  # The acting owner stays, so the organization keeps one.
+    _not_self(membership, actor)
+    _keeps_an_owner(membership)
     membership.delete()
