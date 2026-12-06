@@ -13,6 +13,7 @@ import {
   Bell,
   Users,
   ShieldCheck,
+  Contact,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -82,9 +83,7 @@ const MAIN_NAV: NavItem[] = [
   { to: '/najemnici', label: 'Nájemníci', icon: Users, also: ['/smlouvy'] },
   { to: '/platby', label: 'Platby a banka', icon: Landmark },
 ]
-const LATER_NAV = [
-  { label: 'Vyúčtování', icon: Receipt },
-]
+const LATER_NAV = [{ label: 'Vyúčtování', icon: Receipt }]
 
 export function NavMenu({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
@@ -164,6 +163,12 @@ function AppSidebar() {
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/organizace/pronajimatel" onClick={() => setOpenMobile(false)}>
+                    <Contact aria-hidden="true" />
+                    Pronajímatel a kontakty
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/organizace/lide" onClick={() => setOpenMobile(false)}>
                     <UserCog aria-hidden="true" />
