@@ -6,6 +6,7 @@ Reminders are proposed by a daily job and sent only after a manager approves the
 """
 
 import datetime as dt
+import io
 import logging
 
 from django.db import IntegrityError, transaction
@@ -188,6 +189,85 @@ def extra_charge(charge) -> None:
         )
 
     _after_commit(send, "extra_charge")
+
+
+def settlement(item) -> None:
+    """Vyúčtování (#130): the file in the portal and the result; a nedoplatek with a QR code.
+
+    Like a one-off charge, money matters are always announced; nobody can switch it off."""
+    lease = item.lease
+    if not lease.tenant.email:
+        return
+
+    def send():
+        import segno
+
+        from core.bank import BankAccountError, spayd
+        from mailing import InlineImage
+        from mailing import send as send_mail
+
+        org = lease.organization
+        place = lease.property.name
+        paragraphs = [f"posíláme vyúčtování za {b(item.period)} k nájmu {b(place)}."]
+        qr = None
+        if item.result == "debt":
+            charge = item.charge
+            due = f" se splatností {b(_date(charge.due_date))}" if charge else ""
+            paragraphs.append(f"Výsledkem je {b('nedoplatek ' + kc(item.amount))}{due}.")
+            paragraphs.append(
+                "Zaplaťte ho prosím zvlášť, mimo pravidelnou měsíční platbu: "
+                f"účet {b(lease.bank_account)}, variabilní symbol {b(lease.variable_symbol)}, "
+                f"částka {b(kc(item.amount))}. Nebo naskenujte QR kód v bankovní aplikaci."
+            )
+            try:
+                code = spayd(
+                    lease.bank_account,
+                    item.amount,
+                    lease.variable_symbol,
+                    f"Nedoplatek vyuctovani {item.period}",
+                    charge.due_date if charge else None,
+                )
+                png = io.BytesIO()
+                segno.make(code, error="m").save(png, kind="png", scale=6, border=2)
+                qr = InlineImage(png.getvalue(), f"QR platba: nedoplatek {kc(item.amount)}")
+            except BankAccountError:
+                paragraphs[-1] = (
+                    f"Zaplaťte ho prosím zvlášť, mimo pravidelnou měsíční platbu, částku "
+                    f"{b(kc(item.amount))}. Platební údaje najdete v portálu nájemníka."
+                )
+        elif item.result == "refund":
+            account = lease.tenant.payment_account
+            where = f"na váš účet {b(account)}" if account else "na váš účet"
+            paragraphs.append(f"Výsledkem je {b('přeplatek ' + kc(item.amount))}.")
+            paragraphs.append(f"Přeplatek vám pošleme zvlášť {where}. Pravidelné platby se nemění.")
+        else:
+            paragraphs.append("Zálohy pokryly náklady, nic nedoplácíte a nic se nevrací.")
+        if item.note:
+            paragraphs.append(item.note)
+        result = item.get_result_display().lower()
+        subject = f"Vyúčtování {item.period} · {place}: {result}"
+        if item.amount:
+            subject += f" {kc(item.amount)}"
+        send_mail(
+            address_tenant(
+                Email(
+                    subject=subject,
+                    preheader=f"Vyúčtování {item.period}: {result}"
+                    + (f" {kc(item.amount)}." if item.amount else "."),
+                    paragraphs=paragraphs,
+                    qr=qr,
+                    action=Action("Otevřít vyúčtování v portálu", app_url(f"/portal/{lease.pk}")),
+                    organization=org.name,
+                ),
+                org,
+            ),
+            [lease.tenant.email],
+            organization=org,
+            kind=Kind.SETTLEMENT,
+            lease=lease,
+        )
+
+    _after_commit(send, "settlement")
 
 
 # Managers --------------------------------------------------------------------------------------

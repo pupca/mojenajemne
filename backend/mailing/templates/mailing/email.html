@@ -36,6 +36,8 @@
             <p style="margin:0 0 16px 0;">{{ email.greeting }}</p>
             {% for p in paragraphs %}<p style="margin:0 0 16px 0;">{{ p }}</p>
             {% endfor %}
+            {% if email.qr %}<p style="margin:0 0 16px 0;"><img src="cid:{{ email.qr.cid }}" width="180" height="180" alt="{{ email.qr.alt }}" style="display:block; width:180px; height:180px; border:1px solid #d4ded8; border-radius:8px;"></p>
+            {% endif %}
             {% if email.action %}
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px 0;">
               <tr>

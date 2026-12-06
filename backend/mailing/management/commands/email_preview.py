@@ -5,7 +5,9 @@
 The data are created in a transaction that is rolled back, and nothing is sent.
 """
 
+import base64
 import datetime as dt
+from email.mime.base import MIMEBase
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,7 +20,7 @@ from django.utils.html import escape
 
 from banking.models import BankTransaction
 from leasing.models import Lease, LeaseDocument, Property, Tenant
-from ledger.models import Charge, Payment
+from ledger.models import Charge, Payment, Settlement
 from notifications import services as notify
 from notifications.models import Reminder
 from organizations import members
@@ -118,6 +120,19 @@ def _send_all() -> list[tuple[str, object]]:
     with patch.object(notify, "_after_commit", lambda send, what: send()):
         capture("Platba přijata", lambda: notify.payment_received(payment))
         capture("Mimořádný předpis", lambda: notify.extra_charge(one_off))
+        debt = Charge(lease=lease, due_date=dt.date(2027, 1, 31), amount=1_200_00)
+        capture(
+            "Vyúčtování s nedoplatkem",
+            lambda: notify.settlement(
+                Settlement(lease=lease, period="2026", result="debt", amount=1_200_00, charge=debt)
+            ),
+        )
+        capture(
+            "Vyúčtování s přeplatkem",
+            lambda: notify.settlement(
+                Settlement(lease=lease, period="2026", result="refund", amount=3_000_00)
+            ),
+        )
         capture("Platba ke kontrole (správci)", lambda: notify.bank_review(tx))
         tx.reason = "Připsáno podle VS 2026002 ke smlouvě Byt 2B (Jana Nováková)."
         capture("Připsáno automaticky (správci)", lambda: notify.bank_auto(tx, lease))
@@ -161,10 +176,19 @@ class Command(BaseCommand):
         links = []
         for number, (name, message) in enumerate(sent, 1):
             stem = f"{number:02d}"
-            (directory / f"{stem}.html").write_text(message.alternatives[0][0])
+            html = message.alternatives[0][0]
+            files = []
+            for attachment in message.attachments:
+                if isinstance(attachment, MIMEBase):  # An inline image (QR Platba): shown in place.
+                    cid = attachment["Content-ID"].strip("<>")
+                    data = base64.b64encode(attachment.get_payload(decode=True)).decode()
+                    html = html.replace(f"cid:{cid}", f"data:image/png;base64,{data}")
+                else:
+                    files.append(attachment[0])
+            (directory / f"{stem}.html").write_text(html)
             (directory / f"{stem}.txt").write_text(
                 f"Předmět: {message.subject}\nKomu: {', '.join(message.to)}\n"
-                f"Přílohy: {', '.join(a[0] for a in message.attachments) or '-'}\n\n{message.body}"
+                f"Přílohy: {', '.join(files) or '-'}\n\n{message.body}"
             )
             links.append(
                 f'<li><a href="{stem}.html">{escape(name)}</a> · <a href="{stem}.txt">text</a>'

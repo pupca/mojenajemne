@@ -8,6 +8,7 @@ can never add markup.
 
 import re
 from dataclasses import dataclass, field
+from email.mime.image import MIMEImage
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -51,6 +52,15 @@ class Email:
     # E-mails to tenants (#101): replies go to the landlord, whose contacts are in the footer.
     reply_to: str = ""
     contact: list[str] = field(default_factory=list)
+    # A QR Platba code after the paragraphs (#130): a PNG sent inline with the e-mail.
+    qr: "InlineImage | None" = None
+
+
+@dataclass
+class InlineImage:
+    png: bytes
+    alt: str
+    cid: str = "qr-platba"
 
 
 def _html(text: str) -> str:
@@ -104,6 +114,13 @@ def send(
         _plain(email.subject), text, None, to, reply_to=[email.reply_to] if email.reply_to else None
     )
     message.attach_alternative(html, "text/html")
+    if email.qr:
+        # multipart/related: mail clients show the image in the HTML, not as an attachment.
+        message.mixed_subtype = "related"
+        image = MIMEImage(email.qr.png, "png")
+        image.add_header("Content-ID", f"<{email.qr.cid}>")
+        image.add_header("Content-Disposition", "inline", filename=f"{email.qr.cid}.png")
+        message.attach(image)
     for attachment in attachments:
         message.attach(*attachment)
     record = {

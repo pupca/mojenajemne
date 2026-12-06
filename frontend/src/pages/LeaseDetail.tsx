@@ -16,6 +16,7 @@ import { ChargeForm, GenerateForm } from '../components/LeaseChargeForms'
 import { DraftPanel } from '../components/LeaseDraftPanel'
 import { LeaseDeposit } from '../components/LeaseDeposit'
 import { LeaseReminders } from '../components/LeaseReminders'
+import { LeaseSettlements } from '../components/LeaseSettlements'
 
 type Form = 'payment' | 'generate' | 'charge' | null
 
@@ -27,10 +28,9 @@ export function LeaseDetail() {
   const [balance, setBalance] = useState<Balance | null>(null)
   const [loadError, setLoadError] = useState('')
   const [open, setOpen] = useState<Form>(null)
+  const [documentsVersion, setDocumentsVersion] = useState(0)
   const location = useLocation()
-  const [message, setMessage] = useState<string>(
-    (location.state as { message?: string } | null)?.message ?? '',
-  )
+  const [message, setMessage] = useState<string>((location.state as { message?: string } | null)?.message ?? '')
   const navigate = useNavigate()
   const tenant = lease?.tenant_detail
   useBreadcrumbs([
@@ -96,9 +96,7 @@ export function LeaseDetail() {
             </Link>
           </p>
         </div>
-        <Button onClick={() => setOpen(open === 'payment' ? null : 'payment')}>
-          Zaznamenat platbu
-        </Button>
+        <Button onClick={() => setOpen(open === 'payment' ? null : 'payment')}>Zaznamenat platbu</Button>
       </header>
 
       {message && <Notice tone="success">{message}</Notice>}
@@ -171,7 +169,17 @@ export function LeaseDetail() {
 
       <Payments orgId={organization!.id} balance={balance} onDone={done} />
 
-      <LeaseDocuments base={base} contact={lease.tenant_detail} coTenants={lease.co_tenants} />
+      <LeaseDocuments key={documentsVersion} base={base} contact={lease.tenant_detail} coTenants={lease.co_tenants} />
+
+      {lease.status !== 'draft' && (
+        <LeaseSettlements
+          base={base}
+          onDone={(msg) => {
+            setDocumentsVersion((v) => v + 1) // The settlement's file is a lease document.
+            done(msg)
+          }}
+        />
+      )}
 
       {lease.status !== 'draft' || balance.deposits.length ? (
         <LeaseDeposit base={base} deposit={balance.deposits[0]} startDate={lease.start_date} onDone={done} />

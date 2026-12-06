@@ -21,7 +21,7 @@ from leasing.api.common import Conflict, OrgRelatedField
 from leasing.api.leases import ChargeRuleSerializer, LeaseSerializer, unique_item_key, vs_conflict
 from leasing.models import ChargeRule, Lease, LeaseDocument, Property
 from ledger import services as ledger
-from ledger.models import Charge, Deposit, Payment
+from ledger.models import Charge, Deposit, Payment, Settlement
 from notifications.models import Reminder
 from organizations.models import Organization
 from signing.models import SignatureRequest
@@ -149,6 +149,7 @@ def purge(lease: Lease) -> dict:
         BankTransaction.objects.filter(Q(payment__lease=lease) | Q(deposit__lease=lease)), reason
     )
     Reminder.objects.filter(lease=lease).delete()
+    Settlement.objects.filter(lease=lease).delete()
     Charge.objects.filter(lease=lease).delete()
     Payment.objects.filter(lease=lease).delete()
     Deposit.objects.filter(lease=lease).delete()

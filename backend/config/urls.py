@@ -9,6 +9,7 @@ from administration import tenants as admin_tenants
 from banking import api as banking_api
 from leasing import api as leasing_api
 from ledger import api as ledger_api
+from ledger import settlements as ledger_settlements
 from notifications import api as notifications_api
 from organizations import api as org_api
 from organizations import landlord_api, members_api
@@ -53,6 +54,7 @@ lease = SimpleRouter()
 lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")
 lease.register("amendments", leasing_api.AmendmentViewSet, basename="lease-amendment")
 lease.register("charges", ledger_api.ChargeViewSet, basename="lease-charge")
+lease.register("settlements", ledger_settlements.SettlementViewSet, basename="lease-settlement")
 lease.register("deposits", ledger_api.DepositViewSet, basename="lease-deposit")
 lease.register("documents", leasing_api.LeaseDocumentViewSet, basename="lease-document")
 

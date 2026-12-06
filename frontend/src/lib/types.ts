@@ -784,3 +784,18 @@ export type AdminProperty = Omit<Property, 'photo_count'> & {
   photos: number
   photo_count: number
 }
+
+/** Vyúčtování of a lease (#130). */
+export type SettlementResult = 'debt' | 'refund' | 'even'
+
+export type Settlement = {
+  id: string
+  period: string
+  result: SettlementResult
+  amount: number
+  charge: { id: string; label: string; due_date: string } | null
+  document: { id: string; title: string; url: string }
+  refunded_on: string | null
+  note: string
+  created_at: string
+}

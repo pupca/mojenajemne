@@ -23,4 +23,4 @@ Požadavky a akceptace jsou v [requirements.md](requirements.md). Aktuální sta
 
 - **Banka.** Anonymizovaná avíza a CSV od obou bank se zachovaným formátem. Vzory mohou pokrýt kladný a záporný pohyb, platbu bez VS a více zpráv ke stejnému pohybu. Chybějící vzorky omezují zapnutí daného parseru, vývoj zbytku aplikace může pokračovat.
 - **Portál.** Doména, nastavení odesílatele produkčních zpráv a zvolený způsob nasazení jsou potřeba při skutečném spuštění. Vývojový tok ověř proti lokálním službám.
-- **Vyúčtování.** Připrav typické podklady ke službám a očekávaný výsledek pro přeplatek i nedoplatek. Pro první verzi počítej s částkami již rozúčtovanými správcem.
+- **Vyúčtování.** Zjednodušeno a hotovo v #130: soubor a výsledek na smlouvě, nedoplatek jako samostatná platba s QR v e-mailu, přeplatek se vrací zvlášť (rozhodnutí zadavatele 6. 12. 2026).

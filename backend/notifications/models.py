@@ -17,6 +17,7 @@ class Kind(models.TextChoices):
     SIGNED_DOCUMENT = "signed_document", "Podepsaný dokument"
     PAYMENT_RECEIVED = "payment_received", "Platba přijata"
     EXTRA_CHARGE = "extra_charge", "Mimořádný předpis"
+    SETTLEMENT = "settlement", "Vyúčtování"
     REMINDER = "reminder", "Upomínka"
     BANK_REVIEW = "bank_review", "Platba ke kontrole"
     BANK_AUTO = "bank_auto", "Platba připsána automaticky"

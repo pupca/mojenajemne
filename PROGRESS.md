@@ -12,6 +12,29 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Vyúčtování jednoduše: soubor + nedoplatek nebo přeplatek** (#130; větev `settlement`, **nenasazeno**). Rozhodnutí zadavatele: plné vyúčtování ze specifikace je zbytečně složité. Nedoplatek se platí zvlášť a přijde e-mailem s QR, přeplatek se posílá zvlášť a saldo nemění. Položka „Vyúčtování“ v menu je zrušená.
+  - Model `ledger.Settlement` (migrace `ledger.0003`):
+    - období, výsledek a částka;
+    - vazba na dokument (PROTECT) a na předpis nedoplatku (SET_NULL);
+    - datum vrácení přeplatku;
+    - omezení: jedno vyúčtování na smlouvu a období, částka odpovídá výsledku, vrácení jen u přeplatku.
+  - API `/api/orgs/<org>/leases/<lease>/settlements/` (`ledger/settlements.py`):
+    - vytvoření (multipart se souborem): uloží dokument „Vyúčtování <období>“ zveřejněný nájemníkovi a u nedoplatku jednorázový předpis „Nedoplatek z vyúčtování <období>“;
+    - u konceptu smlouvy 409, stejné období 409;
+    - úprava data vrácení;
+    - smazání i s dokumentem a předpisem.
+  - Dokument vyúčtování nejde smazat samostatně (409). Purge smlouvy v Administraci maže i vyúčtování.
+  - E-mail nájemníkovi `notify.settlement` (druh „Vyúčtování“, migrace `notifications.0002`), nejde vypnout:
+    - nedoplatek: platební údaje a QR Platba jako vložený PNG (`segno`, `mailing.InlineImage`, multipart/related, `cid:qr-platba`);
+    - přeplatek: že ho pošleme zvlášť, případně na jeho účet.
+  - `email_preview` má obě varianty a vložený QR ukazuje přímo v HTML.
+  - UI: panel „Vyúčtování“ v detailu smlouvy (`components/LeaseSettlements.tsx`): seznam s výsledkem, přidání, „Přeplatek vrácen“, smazání s potvrzením. Položka menu je pryč z `Layout.tsx`. requirements.md a ROADMAP.md jsou upravené.
+  - *Ověření*:
+    - `tests/test_settlements.py` (4 testy): samostatný předpis a saldo, jeden e-mail s QR PNG, přeplatek a vyrovnáno beze změny salda, validace, jedno období, koncept, smazání, izolace.
+    - `uv run pytest` → 300 passed, ruff čistý, `makemigrations --check` beze změn.
+    - E2E `settlements.spec.ts`, desktop i mobile: přidání nedoplatku, duplicitní období, přeplatek a jeho vrácení, odeslané e-maily, portál (dokument a předpis), smazání, axe. Celá sada `npx playwright test` → 84 passed.
+  - *Zbývá*: QR z e-mailu ověřit ve skutečné bankovní aplikaci po nasazení (stejný SPAYD jako v portálu, #68).
+
 - **6. prosince 2026 — Pokrytí testy: backend a frontend** (#128; větev `coverage`, **nenasazeno**, tj. projeví se při dalším pushi do `deploy`).
   - Backend: `pytest-cov` (dev), nastavení v `backend/pyproject.toml`; `uv run pytest --cov`. Migrace, testy a vývojové příkazy se nepočítají.
   - Frontend z e2e: `COVERAGE=1 npx playwright test`. Fixture `jsCoverage` sbírá V8 pokrytí stránky `page` a `monocart-coverage-reports` ho přes source mapy Vite přiřadí souborům v `src/` (`frontend/e2e/coverage.ts`, `coverage-setup.ts`). Před `page.goto`/`reload` se pokrytí uloží (viz LEARNINGS). Report je v `frontend/coverage/e2e/`.

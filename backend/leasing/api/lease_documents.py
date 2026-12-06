@@ -190,6 +190,11 @@ class LeaseDocumentViewSet(
 
     def destroy(self, request, *args, **kwargs):
         document = self.get_object()
+        if hasattr(document, "settlement"):
+            return Response(
+                {"detail": "Dokument patří k vyúčtování. Smažte vyúčtování i s ním."},
+                status=status.HTTP_409_CONFLICT,
+            )
         if signing.is_locked(document):
             return Response(
                 {"detail": "Dokument čeká na podpis nebo je podepsaný, smazat ho nelze."},

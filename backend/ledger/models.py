@@ -142,3 +142,57 @@ class Deposit(models.Model):
         if self.returned_on:
             return "returned"
         return "received" if self.received_on else "pending"
+
+
+class Settlement(models.Model):
+    """Vyúčtování (#130): the landlord's settlement of services as a file and its result.
+
+    The app does not compute it. A nedoplatek becomes a one-off charge the tenant pays on its
+    own; the regular charges stay untouched. A přeplatek is sent back to the tenant separately
+    and never lowers the balance; the manager records when it was sent."""
+
+    id = uuid_pk()
+
+    class Result(models.TextChoices):
+        DEBT = "debt", "Nedoplatek"
+        REFUND = "refund", "Přeplatek"
+        EVEN = "even", "Vyrovnáno"
+
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="settlements")
+    period = models.CharField("období", max_length=50)
+    result = models.CharField("výsledek", max_length=10, choices=Result.choices)
+    amount = models.BigIntegerField("částka v haléřích", default=0)
+    document = models.OneToOneField(
+        "leasing.LeaseDocument", on_delete=models.PROTECT, related_name="settlement"
+    )
+    # Unlinked when the charge is removed elsewhere (Administrace).
+    charge = models.OneToOneField(
+        Charge, on_delete=models.SET_NULL, null=True, blank=True, related_name="settlement"
+    )
+    refunded_on = models.DateField("přeplatek vrácen dne", null=True, blank=True)
+    note = models.TextField("poznámka", blank=True)
+    created_by = models.ForeignKey(
+        "auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "vyúčtování"
+        verbose_name_plural = "vyúčtování"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            # One per period: a second submit (double click) cannot create a second charge.
+            models.UniqueConstraint(fields=["lease", "period"], name="settlement_one_per_period"),
+            models.CheckConstraint(
+                condition=Q(result="even", amount=0) | (~Q(result="even") & Q(amount__gt=0)),
+                name="settlement_amount_matches_result",
+            ),
+            models.CheckConstraint(
+                condition=Q(refunded_on__isnull=True) | Q(result="refund"),
+                name="settlement_refund_only_for_overpayment",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Vyúčtování {self.period} ({self.lease})"
