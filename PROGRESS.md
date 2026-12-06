@@ -12,6 +12,11 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Údaje nájemníka do smlouvy** (#59; větev `tenant-details`, nenasazeno).
+  - `Tenant`: `birth_date`, `id_kind` (rodné číslo / pas), `id_number`, `permanent_address`, `delivery_address`, `vat_payer` (migrace `leasing.0002`). Vše nepovinné. Rodné číslo se ukládá jako `123456/7890` (9 nebo 10 číslic), číslo bez druhu dokladu se odmítne, prázdné číslo smaže i druh. Seznam nájemníků nevrací `birth_date`, `id_kind` ani `id_number`.
+  - UI: v průvodci u každé osoby rozbalovací „Údaje do smlouvy (nepovinné)“ (s chybou se rozbalí sám), v „Upravit údaje“ stejná pole (`components/TenantContractFields.tsx`, `lib/tenantDetails.ts`), v detailu nájemníka panel „Údaje do smlouvy“.
+  - *Ověření*: `uv run pytest` prošlo (nové `tests/test_tenant_details.py`: uložení a normalizace, citlivé údaje mimo seznam, kontrola dokladu, pas beze změny, průvodce s údaji u obou osob a chybou u spolunájemníka). Nový `e2e/tenant-details.spec.ts` (pas v průvodci, chybné a správné rodné číslo v úpravě, seznam bez dokladu, axe) a celá sada `npx playwright test` → 36 passed.
+  - *Další krok*: vyplňovat údaje do generované smlouvy, až vznikne šablona smlouvy.
 - **6. prosince 2026 — Kontakt je první nájemník, e-mail a telefon povinné** (#58; větev `contact-required`, nenasazeno).
   - API: `contact` je jen ke čtení, `PATCH` s ním vrátí 400. Kontaktem je první nájemník ze seznamu (`tenants[0]` nebo `new_tenants[0]`), `tenant_list` ho uvádí první. Ten musí mít e-mail i telefon: průvodce vrátí chybu u pole prvního nájemníka, evidovaný nájemník bez údajů nejde dát na první místo. Úprava nájemníka, který je kontaktem, nedovolí údaje smazat. Pravidlo je v `leasing/api/common.py` (`missing_contact_fields`).
   - UI: v průvodci jsou u prvního nájemníka „E-mail“ a „Telefon“ povinné, u spolunájemníků „(nepovinné)“. V detailu smlouvy už není výběr kontaktní osoby, jen jméno, telefon a e-mail. Telefony doplněné v demo datech a ve fixture `pilot`.

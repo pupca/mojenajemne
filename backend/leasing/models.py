@@ -95,12 +95,29 @@ class PropertyPhoto(models.Model):
 class Tenant(models.Model):
     """A person renting from the organization. Linked to leases, not directly to properties."""
 
+    class IdKind(models.TextChoices):
+        BIRTH_NUMBER = "birth_number", "Rodné číslo"
+        PASSPORT = "passport", "Pas"
+
     id = uuid_pk()
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="tenants")
     name = models.CharField("jméno a příjmení", max_length=200)
     email = models.EmailField("e-mail", blank=True)
     phone = models.CharField("telefon", max_length=30, blank=True)
+    # Details for the lease contract (#59), all optional. The identity document is sensitive:
+    # only managers see it, in the tenant's detail.
+    birth_date = models.DateField("datum narození", null=True, blank=True)
+    id_kind = models.CharField("druh dokladu", max_length=20, choices=IdKind.choices, blank=True)
+    id_number = models.CharField("číslo dokladu", max_length=30, blank=True)
+    permanent_address = models.CharField("trvalé bydliště", max_length=300, blank=True)
+    delivery_address = models.CharField(
+        "adresa pro doručování",
+        max_length=300,
+        blank=True,
+        help_text="Prázdná znamená trvalé bydliště.",
+    )
+    vat_payer = models.BooleanField("plátce DPH", default=False)
     note = models.TextField("interní poznámka", blank=True)
     # Tenant portal: the account this person logs in with (the same user may rent from
     # several organizations) and when the last invitation went out.

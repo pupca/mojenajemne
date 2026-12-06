@@ -111,11 +111,20 @@ export type PropertyDetail = Property & { leases: LeaseSummary[]; photos: Proper
 
 export type Listing = { title: string; text: string; photo_count: number }
 
+export type IdKind = '' | 'birth_number' | 'passport'
+
 export type Tenant = {
   id: string
   name: string
   email: string
   phone: string
+  /** Details for the lease contract. The first three only in the tenant's detail, not in lists. */
+  birth_date?: string | null
+  id_kind?: IdKind
+  id_number?: string
+  permanent_address: string
+  delivery_address: string
+  vat_payer: boolean
   note: string
   leases: LeaseSummary[]
   outstanding: number
