@@ -243,9 +243,9 @@ CELERY_BEAT_SCHEDULE = {
         # Generation is idempotent, so the extra runs only catch up what is missing.
         "schedule": crontab(minute=5),
     },
-    "propose-reminders": {
-        "task": "notifications.tasks.propose_reminders",
-        # Hourly like charges (beat restarts on deploy); proposing is idempotent.
+    "send-reminders": {
+        "task": "notifications.tasks.send_reminders",
+        # Hourly like charges (beat restarts on deploy); idempotent, one open reminder per lease.
         "schedule": crontab(minute=15),
     },
     "fetch-bank-notices": {

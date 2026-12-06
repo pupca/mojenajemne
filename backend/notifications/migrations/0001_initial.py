@@ -21,7 +21,7 @@ class Migration(migrations.Migration):
             name='Reminder',
             fields=[
                 ('id', models.UUIDField(default=config.ids.uuid7, editable=False, primary_key=True, serialize=False)),
-                ('status', models.CharField(choices=[('proposed', 'Ke schválení'), ('sending', 'Odesílá se'), ('sent', 'Odesláno'), ('failed', 'Chyba odeslání'), ('dismissed', 'Zamítnuto'), ('paid', 'Zaplaceno před odesláním')], max_length=20, verbose_name='stav')),
+                ('status', models.CharField(choices=[('proposed', 'Čeká na odeslání'), ('sending', 'Odesílá se'), ('sent', 'Odesláno'), ('failed', 'Chyba odeslání'), ('dismissed', 'Zamítnuto'), ('paid', 'Zaplaceno před odesláním')], max_length=20, verbose_name='stav')),
                 ('overdue', models.BigIntegerField(verbose_name='dluh po splatnosti v haléřích')),
                 ('oldest_due', models.DateField(verbose_name='nejstarší splatnost')),
                 ('proposed_on', models.DateField(verbose_name='navrženo dne')),

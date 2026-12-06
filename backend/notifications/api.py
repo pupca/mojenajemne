@@ -162,7 +162,7 @@ OPEN = (Reminder.Status.PROPOSED, Reminder.Status.SENDING, Reminder.Status.FAILE
 
 
 class ReminderViewSet(OrganizationScopedMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
-    """?open=1: what waits for a manager (to approve, failed, unclear); ?lease=: all of one lease;
+    """?open=1: what waits (held back, failed, unclear); ?lease=: all of one lease;
     else the latest 100 decided ones."""
 
     serializer_class = ReminderSerializer
@@ -209,9 +209,10 @@ class ReminderViewSet(OrganizationScopedMixin, mixins.ListModelMixin, viewsets.G
         return self._done(reminder)
 
     @action(detail=False, methods=["post"])
-    def propose(self, request, *args, **kwargs):
-        """Runs the daily proposal now (e.g. after changing the settings)."""
+    def run(self, request, *args, **kwargs):
+        """Runs the reminder job now (e.g. right after switching it on): sends what is due."""
         from django.utils import timezone
 
-        created = services.propose_reminders(self.organization, timezone.localdate())
-        return Response({"created": created})
+        if not self.organization.reminders_enabled:
+            return Response({"detail": "Upomínky jsou vypnuté."}, status=status.HTTP_409_CONFLICT)
+        return Response(services.run_reminders(self.organization, timezone.localdate()))

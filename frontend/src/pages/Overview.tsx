@@ -149,8 +149,8 @@ function describe(item: OverviewItem): { reason: string; status: string; tone: T
     case 'reminder':
       return {
         reason: `Upomínka na dluh ${formatCzk(item.amount ?? 0)} po splatnosti od ${date}`,
-        status: item.label === 'Ke schválení' ? 'Upomínka ke schválení' : `Upomínka: ${item.label.toLowerCase()}`,
-        tone: item.label === 'Ke schválení' ? 'warning' : 'danger',
+        status: `Upomínka: ${item.label.toLowerCase()}`,
+        tone: item.label === 'Čeká na odeslání' ? 'warning' : 'danger',
         action: 'Vyřídit upomínku',
         to: '/organizace/upozorneni',
       }

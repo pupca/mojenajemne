@@ -1,47 +1,40 @@
 import { expect, expectAccessible, openOrganizationMenu, signIn, test } from './fixtures'
 
-test('upomínky: návrh, přehled, schválení a záznam v odeslaných e-mailech', async ({ page, freshDemo }, testInfo) => {
+test('upomínky: vypnuté ve výchozím stavu, po zapnutí odejdou samy a jsou v odeslaných e-mailech', async ({
+  page,
+  freshDemo,
+}, testInfo) => {
   await signIn(page, freshDemo.manager)
   await openOrganizationMenu(page, testInfo)
   await page.getByRole('menuitem', { name: 'Upozornění a e-maily' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Upozornění a e-maily' })).toBeVisible()
-  const reminders = page.getByRole('region', { name: 'Upomínky ke schválení' })
-  await expect(reminders).toContainText('Žádná upomínka nečeká na schválení.')
+  const reminders = page.getByRole('region', { name: 'Upomínky', exact: true })
+  await expect(reminders).toContainText('Upomínky jsou vypnuté.')
+  await expect(reminders.getByRole('button')).toHaveCount(0)
 
-  // Byt 1C owes 7 000 Kč since October: the check proposes a reminder, nothing is sent yet.
-  await reminders.getByRole('button', { name: 'Zkontrolovat dlužníky teď' }).click()
-  await expect(page.getByRole('status')).toContainText('Navržené upomínky: 1.')
-  const proposal = reminders.getByRole('listitem').filter({ hasText: 'Byt 1C' })
-  await expect(proposal).toContainText('7 000 Kč')
-  await expect(proposal).toContainText('Ke schválení')
-  await expect(page.getByRole('region', { name: 'Odeslané e-maily' })).toContainText('Zatím žádný e-mail.')
+  // The owner switches them on; Byt 1C owes 7 000 Kč since October, so its reminder goes out.
+  const switchOn = page.getByRole('checkbox', { name: 'Upomínky dlužníkům' })
+  await expect(switchOn).not.toBeChecked()
+  await switchOn.click()
+  await expect(page.getByRole('status')).toContainText('Upomínky dlužníkům: zapnuto.')
+  await expect(page.getByLabel('Poslat upomínku po (dnech po splatnosti)')).toHaveValue('7')
   await expectAccessible(page)
-
-  // The overview points to it.
-  await page.goto('/prehled')
-  const row = page
-    .getByRole('table', { name: 'K vyřízení' })
-    .getByRole('row')
-    .filter({ hasText: 'Upomínka ke schválení' })
-  await expect(row).toContainText('Byt 1C')
-  await row.getByRole('link', { name: 'Vyřídit upomínku' }).click()
-
-  await proposal.getByRole('button', { name: 'Odeslat upomínku' }).click()
-  await expect(page.getByRole('status')).toContainText(
-    `Upomínka odešla na ${freshDemo.email('tereza.mala@example.test')}.`,
-  )
-  await expect(reminders).toContainText('Žádná upomínka nečeká na schválení.')
+  await reminders.getByRole('button', { name: 'Odeslat upomínky teď' }).click()
+  await expect(page.getByRole('status')).toContainText('Odeslané upomínky: 1.')
+  await expect(reminders).toContainText('Žádná upomínka nečeká.')
   const log = page.getByRole('table', { name: 'Odeslané e-maily' })
-  await expect(log.getByRole('row').filter({ hasText: 'Upomínka' })).toContainText('Odesláno')
+  const sent = log.getByRole('row').filter({ hasText: 'Upomínka' })
+  await expect(sent).toContainText(freshDemo.email('tereza.mala@example.test'))
+  await expect(sent).toContainText('Odesláno')
+
+  // The same debt gets no second reminder before the repeat interval.
+  await reminders.getByRole('button', { name: 'Odeslat upomínky teď' }).click()
+  await expect(page.getByRole('status')).toContainText('žádná upomínka neodešla')
 
   // The lease keeps the history.
   await log.getByRole('link', { name: /Byt 1C/ }).click()
   await expect(page.getByRole('region', { name: 'Upomínky' })).toContainText('Odesláno')
   await page.goBack()
-
-  // The same debt is not proposed again before the repeat interval.
-  await reminders.getByRole('button', { name: 'Zkontrolovat dlužníky teď' }).click()
-  await expect(page.getByRole('status')).toContainText('Žádná nová upomínka')
 
   // Own e-mails are each person's choice.
   const mine = page.getByRole('region', { name: 'Moje upozornění' })

@@ -31,7 +31,11 @@ const TENANT_SWITCHES: [OrgFlag, string, string][] = [
     'Nový mimořádný předpis',
     'Při vystavení jednorázového předpisu (vyúčtování, oprava). Měsíční předpisy e-mailem nechodí.',
   ],
-  ['reminders_enabled', 'Upomínky dlužníkům', 'Aplikace navrhne upomínku po splatnosti. Odejde až po vašem schválení.'],
+  [
+    'reminders_enabled',
+    'Upomínky dlužníkům',
+    'Nájemníkovi, který dluží déle než nastavenou lhůtu, odejde upomínka sama. Těsně před odesláním se znovu ověří, že pořád dluží.',
+  ],
 ]
 
 const MY_SWITCHES: [keyof MyNotifySettings, string, string][] = [
@@ -180,40 +184,43 @@ export function OrganizationNotifications() {
 
       <Section
         id="reminders"
-        title="Upomínky ke schválení"
-        description="Navrhuje je aplikace každý den podle dluhu po splatnosti. Nájemníkovi odejdou, až je odešlete."
+        title="Upomínky"
+        description={
+          s && !s.organization.reminders_enabled
+            ? 'Upomínky jsou vypnuté. Zapne je vlastník organizace v nastavení níže.'
+            : 'Odcházejí samy dlužníkům po splatnosti. Tady jsou jen ty, které neodešly a čekají na vás.'
+        }
       >
         {!reminders.data ? (
           <Skeleton className="h-16" />
-        ) : reminders.data.length === 0 ? (
-          <p className="text-muted-foreground">
-            {s && !s.organization.reminders_enabled
-              ? 'Upomínky jsou vypnuté. Zapne je vlastník organizace v nastavení níže.'
-              : 'Žádná upomínka nečeká na schválení.'}
-          </p>
+        ) : reminders.data.length === 0 && s?.organization.reminders_enabled ? (
+          <p className="text-muted-foreground">Žádná upomínka nečeká.</p>
         ) : null}
         {s?.organization.reminders_enabled && (
           <Button
             variant="secondary"
-            disabled={busy === 'propose'}
+            disabled={busy === 'run'}
             onClick={() =>
               void run(
-                'propose',
+                'run',
                 async () => {
-                  const { created } = await api<{ created: number }>(`${base}reminders/propose/`, { method: 'POST' })
-                  return created
-                    ? `Navržené upomínky: ${created}.`
-                    : 'Žádná nová upomínka, nikdo další nedluží déle než nastavenou lhůtu.'
+                  const { sent, held } = await api<{ sent: number; held: number }>(`${base}reminders/run/`, {
+                    method: 'POST',
+                  })
+                  if (!sent && !held) return 'Nikdo další nedluží déle než nastavenou lhůtu, žádná upomínka neodešla.'
+                  return [sent && `Odeslané upomínky: ${sent}.`, held && `Čekají na vás: ${held}.`]
+                    .filter(Boolean)
+                    .join(' ')
                 },
                 '',
               )
             }
           >
-            Zkontrolovat dlužníky teď
+            Odeslat upomínky teď
           </Button>
         )}
         {reminders.data && reminders.data.length > 0 && (
-          <ul className="divide-y" aria-label="Upomínky ke schválení">
+          <ul className="divide-y" aria-label="Upomínky, které čekají">
             {reminders.data.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="grid gap-0.5">
@@ -226,7 +233,7 @@ export function OrganizationNotifications() {
                   {r.note && <span className="text-sm text-danger-fg">{r.note}</span>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <ToneBadge tone={r.status === 'proposed' ? 'info' : 'danger'}>
+                  <ToneBadge tone={r.status === 'proposed' ? 'warning' : 'danger'}>
                     {r.status === 'sending' ? 'Nejasné, zda odešla' : r.status_label}
                   </ToneBadge>
                   {r.status === 'sending' ? (
@@ -239,7 +246,7 @@ export function OrganizationNotifications() {
                     </Button>
                   ) : (
                     <Button disabled={busy === r.id} onClick={() => reminderAction(r, 'send', 'Upomínka je vyřízená.')}>
-                      {r.status === 'failed' ? 'Odeslat znovu' : 'Odeslat upomínku'}
+                      {r.status === 'failed' ? 'Odeslat znovu' : 'Odeslat teď'}
                     </Button>
                   )}
                   <Button
@@ -343,7 +350,7 @@ export function OrganizationNotifications() {
             {s.organization.reminders_enabled && (
               <form onSubmit={saveDays} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <Field
-                  label="Navrhnout upomínku po (dnech po splatnosti)"
+                  label="Poslat upomínku po (dnech po splatnosti)"
                   name="reminder_after_days"
                   id="reminder_after_days"
                   type="number"

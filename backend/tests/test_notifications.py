@@ -268,102 +268,121 @@ def test_sent_emails_are_listed_per_organization(
 # Reminders -------------------------------------------------------------------------------------
 
 
-def test_reminders_are_proposed_once_after_the_grace_period(pilot):
-    p = pilot
-    overdue_rent(p, due=dt.date(2026, 12, 1))  # 5 days overdue: too early.
-    assert notify.propose_reminders(p["org"], TODAY) == 0
-    assert notify.propose_reminders(p["org"], dt.date(2026, 12, 8)) == 1
-    assert notify.propose_reminders(p["org"], dt.date(2026, 12, 9)) == 0  # One open reminder.
-    Organization.objects.filter(pk=p["org"].pk).update(reminders_enabled=False)
+def enable_reminders(p):
+    Organization.objects.filter(pk=p["org"].pk).update(reminders_enabled=True)
     p["org"].refresh_from_db()
-    Reminder.objects.all().delete()
-    assert notify.propose_reminders(p["org"], dt.date(2026, 12, 9)) == 0
 
 
-def test_send_rechecks_the_debt_and_waits_for_the_bank_queue(
+def test_reminders_are_off_by_default(pilot):
+    p = pilot
+    assert Organization(name="Nová").reminders_enabled is False
+    overdue_rent(p)
+    assert notify.run_reminders(p["org"], TODAY) == {"created": 0, "sent": 0, "held": 0}
+    assert notify.run_all(TODAY) == 0 and not Reminder.objects.exists()
+    run = p["client"].post(url(p, "notifications/reminders/run/"))
+    assert run.status_code == 409
+
+
+def test_reminders_go_out_by_themselves_after_the_grace_period(
     pilot, django_capture_on_commit_callbacks
 ):
     p = pilot
-    overdue_rent(p, due=dt.date(2026, 11, 15))
-    notify.propose_reminders(p["org"], TODAY)
+    enable_reminders(p)
+    overdue_rent(p, due=dt.date(2026, 12, 1))  # 5 days overdue: too early.
+    assert notify.run_reminders(p["org"], TODAY)["sent"] == 0
+    assert notify.run_reminders(p["org"], dt.date(2026, 12, 8)) == {
+        "created": 1,
+        "sent": 1,
+        "held": 0,
+    }
+    (message,) = to(JANA)
+    assert message.subject.startswith("Upomínka") and "28\u00a0000\u00a0Kč" in message.body
     reminder = Reminder.objects.get()
-    send_url = url(p, f"notifications/reminders/{reminder.pk}/send/")
+    assert reminder.status == "sent" and reminder.decided_by is None
+    assert SentEmail.objects.filter(kind="reminder", lease=p["lease"]).count() == 1
+    # The job runs every hour: within the repeat interval nothing more, after it again.
+    assert notify.run_all(dt.date(2026, 12, 9)) == 0
+    assert notify.run_reminders(p["org"], dt.date(2026, 12, 21))["sent"] == 1
+    assert len(to(JANA)) == 2
+    # Switched off: nothing more.
+    Organization.objects.filter(pk=p["org"].pk).update(reminders_enabled=False)
+    p["org"].refresh_from_db()
+    assert notify.run_reminders(p["org"], dt.date(2027, 1, 30))["created"] == 0
 
+
+def test_run_rechecks_the_debt_and_waits_for_the_bank_queue(pilot):
+    p = pilot
+    enable_reminders(p)
+    overdue_rent(p)
     # A payment suggested for this lease waits in Ke kontrole: the reminder waits too.
     tx, _ = bank.ingest(notice(p["org"].inbound_address, message_id="<r1@x>", ref="61", sign=False))
-    assert tx.suggested_lease is None
     tx.suggested_lease = p["lease"]
     tx.save()
-    waiting = p["client"].post(send_url)
-    assert waiting.status_code == 409 and "Platby a banka" in waiting.data["detail"]
+    assert notify.run_reminders(p["org"], TODAY) == {"created": 1, "sent": 0, "held": 1}
+    held = Reminder.objects.get()
+    assert held.status == "proposed" and "Platby a banka" in held.note and not to(JANA)
+    listed = p["client"].get(url(p, "notifications/reminders/?open=1")).data
+    assert [r["id"] for r in listed] == [str(held.pk)]
+    kinds = [i["kind"] for i in p["client"].get(url(p, "overview/")).data["worklist"]]
+    assert "reminder" in kinds
+
+    # The manager records the payment as rent: the next run finds no debt.
     tx.status = "ignored"
     tx.save()
-
-    sent = p["client"].post(send_url)
-    assert sent.status_code == 200 and sent.data["status"] == "sent"
-    (message,) = to(JANA)
-    assert message.subject.startswith("Upomínka") and "28 000 Kč" in message.body
-    assert SentEmail.objects.filter(kind="reminder").count() == 1
-    assert p["client"].post(send_url).status_code == 409
-    # Within the repeat interval no new proposal; after it, a new one.
-    assert notify.propose_reminders(p["org"], dt.date(2026, 12, 15)) == 0
-    assert notify.propose_reminders(p["org"], dt.date(2026, 12, 21)) == 1
-
-
-def test_paid_meanwhile_is_not_sent_and_dismiss(pilot, django_capture_on_commit_callbacks):
-    p = pilot
-    overdue_rent(p)
-    notify.propose_reminders(p["org"], TODAY)
-    reminder = Reminder.objects.get()
     Payment.objects.create(
         organization=p["org"], lease=p["lease"], received_on=TODAY, amount=28_000_00
     )
-    data = p["client"].post(url(p, f"notifications/reminders/{reminder.pk}/send/")).data
-    assert data["status"] == "paid" and not to(JANA)
-
-    Payment.objects.all().delete()
-    notify.propose_reminders(p["org"], TODAY)
-    second = Reminder.objects.get(status="proposed")
-    listed = p["client"].get(url(p, "notifications/reminders/?open=1")).data
-    assert [r["id"] for r in listed] == [str(second.pk)]
-    data = p["client"].post(url(p, f"notifications/reminders/{second.pk}/dismiss/")).data
-    assert data["status"] == "dismissed"
-    kinds = [i["kind"] for i in p["client"].get(url(p, "overview/")).data["worklist"]]
-    assert "reminder" not in kinds
-    # The lease detail shows the whole history, newest first.
+    assert notify.run_reminders(p["org"], TODAY)["sent"] == 0
+    assert Reminder.objects.get().status == "paid" and not to(JANA)
+    # The lease detail shows the history.
     history = p["client"].get(url(p, f"notifications/reminders/?lease={p['lease'].pk}")).data
-    assert {r["status"] for r in history} == {"paid", "dismissed"} and len(history) == 2
+    assert [r["status"] for r in history] == ["paid"]
+
+
+def test_run_now_button(pilot, django_capture_on_commit_callbacks):
+    p = pilot
+    enable_reminders(p)
+    overdue_rent(p)
+    data = p["client"].post(url(p, "notifications/reminders/run/")).data
+    assert data == {"created": 1, "sent": 1, "held": 0} and len(to(JANA)) == 1
 
 
 def test_failed_and_unclear_reminders_wait_for_the_manager(pilot):
     p = pilot
+    enable_reminders(p)
     overdue_rent(p)
-    notify.propose_reminders(p["org"], TODAY)
-    reminder = Reminder.objects.get()
     with patch("mailing.EmailMultiAlternatives.send", side_effect=OSError("SMTP down")):
-        data = p["client"].post(url(p, f"notifications/reminders/{reminder.pk}/send/")).data
-    assert data["status"] == "failed" and "SMTP down" in data["note"]
+        assert notify.run_reminders(p["org"], TODAY)["sent"] == 0
+    reminder = Reminder.objects.get()
+    assert reminder.status == "failed" and "SMTP down" in reminder.note
+    # Not retried by the job (the mail server may have taken it after all).
+    assert notify.run_reminders(p["org"], TODAY) == {"created": 0, "sent": 0, "held": 0}
     kinds = [i["kind"] for i in p["client"].get(url(p, "overview/")).data["worklist"]]
     assert "reminder" in kinds
+    # The manager sends it again, or dismisses it.
+    data = p["client"].post(url(p, f"notifications/reminders/{reminder.pk}/send/")).data
+    assert data["status"] == "sent"
     # An unclear outcome (the process died while sending) is confirmed by hand, not resent.
     Reminder.objects.filter(pk=reminder.pk).update(status="sending")
     data = p["client"].post(url(p, f"notifications/reminders/{reminder.pk}/mark-sent/")).data
     assert data["status"] == "sent"
+    Reminder.objects.filter(pk=reminder.pk).update(status="failed")
+    data = p["client"].post(url(p, f"notifications/reminders/{reminder.pk}/dismiss/")).data
+    assert data["status"] == "dismissed"
 
 
 @pytest.mark.django_db(transaction=True)
-def test_two_managers_approving_at_once_send_one_reminder(pilot):
+def test_two_runs_at_once_send_one_reminder(pilot):
     p = pilot
+    enable_reminders(p)
     overdue_rent(p)
-    notify.propose_reminders(p["org"], TODAY)
-    reminder = Reminder.objects.get()
-    results = []
+    errors = []
 
     def run():
         try:
-            results.append(notify.send_reminder(reminder, p["user"]).status)
-        except notify.ReminderError:
-            results.append("conflict")
+            notify.run_reminders(p["org"], TODAY)
+        except Exception as exc:  # pragma: no cover - surfaced below
+            errors.append(exc)
         finally:
             connection.close()
 
@@ -372,12 +391,14 @@ def test_two_managers_approving_at_once_send_one_reminder(pilot):
         t.start()
     for t in threads:
         t.join()
-    assert sorted(results) == ["conflict", "conflict", "sent"]
+    assert not errors
+    assert Reminder.objects.get().status == "sent"
     assert len(to(JANA)) == 1
 
 
-def test_tenant_without_email_gets_no_proposal(pilot):
+def test_tenant_without_email_gets_no_reminder(pilot):
     p = pilot
+    enable_reminders(p)
     Tenant.objects.filter(pk=p["tenant"].pk).update(email="")
     overdue_rent(p)
-    assert notify.propose_reminders(p["org"], TODAY) == 0
+    assert notify.run_reminders(p["org"], TODAY)["created"] == 0

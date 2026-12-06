@@ -348,11 +348,36 @@ def propose_reminders(organization, today: dt.date) -> int:
     return created
 
 
-def propose_all(today: dt.date) -> int:
+def run_reminders(organization, today: dt.date) -> dict:
+    """Reminders switched on: propose for the debtors and send right away (#44, no approval).
+
+    A reminder held back (a payment for the lease waits in the bank queue) stays waiting with
+    the reason and is tried again on the next run. Failed or unclear ones wait for a manager.
+    """
+    created = propose_reminders(organization, today)
+    sent = held = 0
+    waiting = Reminder.objects.filter(
+        organization=organization, status=Reminder.Status.PROPOSED
+    ).values_list("pk", flat=True)
+    for pk in list(waiting):
+        try:
+            reminder = send_reminder(Reminder(pk=pk), None)
+        except ReminderError as exc:
+            Reminder.objects.filter(pk=pk, status=Reminder.Status.PROPOSED).update(
+                note=str(exc)[:300]
+            )
+            held += 1
+            continue
+        sent += reminder.status == Reminder.Status.SENT
+    return {"created": created, "sent": sent, "held": held}
+
+
+def run_all(today: dt.date) -> int:
     from organizations.models import Organization
 
     return sum(
-        propose_reminders(org, today) for org in Organization.objects.filter(reminders_enabled=True)
+        run_reminders(org, today)["sent"]
+        for org in Organization.objects.filter(reminders_enabled=True)
     )
 
 
@@ -366,7 +391,10 @@ def _pending_bank_payment(lease) -> bool:
 
 
 def send_reminder(reminder: Reminder, user) -> Reminder:
-    """The manager approves: re-check the debt, then send. Never sent twice by itself."""
+    """Re-check the debt, then send (the daily run, or a manager resending a failed one).
+
+    Never sent twice by itself: `user` is None for the automatic run.
+    """
     from ledger import services as ledger
     from mailing import send as send_mail
 
@@ -390,7 +418,7 @@ def send_reminder(reminder: Reminder, user) -> Reminder:
         if _pending_bank_payment(lease):
             raise ReminderError(
                 "Ve frontě Platby a banka čeká platba navržená k této smlouvě. "
-                "Nejdřív ji vyřiďte, upomínka zatím počká."
+                "Upomínka počká, dokud ji nevyřídíte."
             )
         if not lease.tenant.email:
             raise ReminderError("Nájemník nemá e-mail.")

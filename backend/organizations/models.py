@@ -23,7 +23,7 @@ class Organization(models.Model):
     # Notifications (#44). E-mails to tenants the owner allows; a tenant can still opt out.
     notify_tenant_payment_received = models.BooleanField("nájemníkům: platba přijata", default=True)
     notify_tenant_extra_charge = models.BooleanField("nájemníkům: mimořádný předpis", default=True)
-    reminders_enabled = models.BooleanField("upomínky dlužníkům", default=True)
+    reminders_enabled = models.BooleanField("upomínky dlužníkům", default=False)
     reminder_after_days = models.PositiveSmallIntegerField(
         "upomínka po splatnosti (dny)", default=7
     )

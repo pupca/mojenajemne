@@ -59,7 +59,7 @@ class Reminder(models.Model):
     id = uuid_pk()
 
     class Status(models.TextChoices):
-        PROPOSED = "proposed", "Ke schválení"
+        PROPOSED = "proposed", "Čeká na odeslání"
         SENDING = "sending", "Odesílá se"  # Left so only when the outcome is unclear.
         SENT = "sent", "Odesláno"
         FAILED = "failed", "Chyba odeslání"

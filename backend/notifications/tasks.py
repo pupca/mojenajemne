@@ -5,6 +5,6 @@ from . import services
 
 
 @shared_task
-def propose_reminders() -> int:
-    """Daily: reminder proposals for leases in debt past the grace period. Idempotent."""
-    return services.propose_all(timezone.localdate())
+def send_reminders() -> int:
+    """Hourly: reminders to debtors past the grace period, sent at once. Idempotent."""
+    return services.run_all(timezone.localdate())

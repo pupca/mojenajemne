@@ -48,6 +48,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='organization',
             name='reminders_enabled',
-            field=models.BooleanField(default=True, verbose_name='upomínky dlužníkům'),
+            field=models.BooleanField(default=False, verbose_name='upomínky dlužníkům'),
         ),
     ]
