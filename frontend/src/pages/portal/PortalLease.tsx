@@ -121,7 +121,7 @@ function LeaseNav({ base, toSign }: { base: string; toSign: number }) {
   )
 }
 
-/** Přehled: what waits for the tenant first, then whom to call, the lease and the last payments. */
+/** Přehled: what waits for the tenant first, then the lease, the last payments and, last, whom to ask. */
 function Overview() {
   const { lease, base, toSign, sign, pay, version } = usePortalLease()
   const { data: payments } = useApi<PortalPage<PortalPayment>>(`${base}payments/?page=1&v=${version}`)
@@ -233,8 +233,6 @@ function Overview() {
         </ActionCard>
       )}
 
-      <LandlordPanel landlord={lease.landlord} />
-
       <Panel aria-labelledby="lease-heading" className="space-y-3">
         <h2 id="lease-heading" className="font-display text-lg font-bold">
           Vaše smlouva
@@ -307,6 +305,8 @@ function Overview() {
       </Panel>
 
       <NotificationsPanel base={base} />
+
+      <LandlordPanel landlord={lease.landlord} />
     </>
   )
 }
