@@ -21,6 +21,9 @@ import type { Tenant } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useSubmit } from '../lib/useSubmit'
 import { useSession } from '../session'
+import { formatDate } from '../lib/format'
+import { TenantContractFields } from '../components/TenantContractFields'
+import { type ContractDetails, ID_KIND_LABEL, detailsPayload } from '../lib/tenantDetails'
 
 export function TenantDetail() {
   const { organization } = useSession()
@@ -126,6 +129,8 @@ export function TenantDetail() {
         </ul>
       </Panel>
 
+      <ContractDetailsPanel tenant={tenant} />
+
       {tenant.note && (
         <Panel aria-labelledby="note-heading">
           <h2 id="note-heading" className="font-display text-lg font-bold">
@@ -164,6 +169,7 @@ function EditTenantDialog({
   onDone: (msg: string) => void
 }) {
   const { busy, error, errors, run } = useSubmit(onDone)
+  const [details, setDetails] = useState<ContractDetails>(() => detailsOf(tenant))
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
@@ -171,18 +177,24 @@ function EditTenantDialog({
     run(async () => {
       await api(url, {
         method: 'PATCH',
-        json: { name: text('name'), email: text('email'), phone: text('phone'), note: text('note') },
+        json: {
+          name: text('name'),
+          email: text('email'),
+          phone: text('phone'),
+          note: text('note'),
+          ...detailsPayload(details),
+        },
       })
       return 'Údaje nájemníka jsou uložené.'
     })
   }
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
         <form onSubmit={submit} noValidate className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Upravit nájemníka</DialogTitle>
-            <DialogDescription>Kontaktní údaje a poznámka viditelná jen správcům.</DialogDescription>
+            <DialogDescription>Kontaktní údaje, údaje do smlouvy a poznámka. Vidí je jen správci.</DialogDescription>
           </DialogHeader>
           {error && <Notice tone="danger">{error}</Notice>}
           <Field label="Jméno a příjmení" name="name" id="edit-name" defaultValue={tenant.name} error={errors.name} />
@@ -202,6 +214,15 @@ function EditTenantDialog({
             defaultValue={tenant.phone}
             error={errors.phone}
           />
+          <fieldset className="grid gap-3">
+            <legend className="mb-3 font-semibold">Údaje do smlouvy (nepovinné)</legend>
+            <TenantContractFields
+              idPrefix="edit"
+              value={details}
+              onChange={(patch) => setDetails((d) => ({ ...d, ...patch }))}
+              error={(field) => errors[field]}
+            />
+          </fieldset>
           <div className="grid gap-1.5">
             <Label htmlFor="edit-note">Interní poznámka</Label>
             <Textarea id="edit-note" name="note" defaultValue={tenant.note} />
@@ -217,5 +238,47 @@ function EditTenantDialog({
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function detailsOf(t: Tenant): ContractDetails {
+  return {
+    birth_date: t.birth_date ?? '',
+    id_kind: t.id_kind ?? '',
+    id_number: t.id_number ?? '',
+    permanent_address: t.permanent_address,
+    delivery_address: t.delivery_address,
+    vat_payer: t.vat_payer,
+  }
+}
+
+/** What goes into the lease contract; only managers see it. */
+function ContractDetailsPanel({ tenant }: { tenant: Tenant }) {
+  const rows: [string, string][] = []
+  if (tenant.id_kind && tenant.id_number) rows.push([ID_KIND_LABEL[tenant.id_kind], tenant.id_number])
+  if (tenant.birth_date) rows.push(['Datum narození', formatDate(tenant.birth_date)])
+  if (tenant.permanent_address) rows.push(['Trvalé bydliště', tenant.permanent_address])
+  if (tenant.delivery_address) rows.push(['Adresa pro doručování', tenant.delivery_address])
+  if (rows.length) rows.push(['Plátce DPH', tenant.vat_payer ? 'ano' : 'ne'])
+  return (
+    <Panel aria-labelledby="contract-details-heading">
+      <h2 id="contract-details-heading" className="font-display text-lg font-bold">
+        Údaje do smlouvy
+      </h2>
+      {rows.length ? (
+        <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
+          {rows.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="tabular">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-2 text-muted-foreground">
+          Zatím nevyplněné. Doklad, datum narození a adresy doplníte v „Upravit údaje“.
+        </p>
+      )}
+    </Panel>
   )
 }

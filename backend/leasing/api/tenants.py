@@ -1,5 +1,7 @@
 """Tenants and their portal invitations."""
 
+import re
+
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import action
@@ -20,6 +22,40 @@ from .common import (
     missing_contact_fields,
 )
 
+DETAIL_FIELDS = [
+    "birth_date",
+    "id_kind",
+    "id_number",
+    "permanent_address",
+    "delivery_address",
+    "vat_payer",
+]
+# Shown only in the tenant's detail, not in lists.
+SENSITIVE_FIELDS = ["birth_date", "id_kind", "id_number"]
+
+
+def clean_identity(attrs: dict, instance=None) -> dict:
+    """Rodné číslo in the form 123456/7890; a document number needs its kind."""
+    kind = attrs.get("id_kind", getattr(instance, "id_kind", ""))
+    number = attrs.get("id_number", getattr(instance, "id_number", "")).strip()
+    if not number:
+        if "id_number" in attrs or "id_kind" in attrs:
+            attrs["id_kind"], attrs["id_number"] = "", ""
+        return attrs
+    if not kind:
+        raise serializers.ValidationError(
+            {"id_kind": "Vyberte, jestli jde o rodné číslo, nebo pas."}
+        )
+    if kind == Tenant.IdKind.BIRTH_NUMBER:
+        digits = re.sub(r"[\s/]", "", number)
+        if not re.fullmatch(r"\d{9,10}", digits):
+            raise serializers.ValidationError(
+                {"id_number": "Rodné číslo má tvar 123456/7890 (9 nebo 10 číslic)."}
+            )
+        number = f"{digits[:6]}/{digits[6:]}"
+    attrs["id_kind"], attrs["id_number"] = kind, number
+    return attrs
+
 
 class TenantSerializer(serializers.ModelSerializer):
     leases = serializers.SerializerMethodField()
@@ -33,6 +69,7 @@ class TenantSerializer(serializers.ModelSerializer):
             "name",
             "email",
             "phone",
+            *DETAIL_FIELDS,
             "note",
             "leases",
             "outstanding",
@@ -52,7 +89,16 @@ class TenantSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Zadejte jméno a příjmení.")
         return value.strip()
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        view = self.context.get("view")
+        if view is not None and getattr(view, "action", None) == "list":
+            for key in SENSITIVE_FIELDS:
+                data.pop(key, None)
+        return data
+
     def validate(self, attrs):
+        attrs = clean_identity(attrs, self.instance)
         if self.instance is not None and self.instance.contact_for.exists():
             keys = ("email", "phone")
             merged = {key: attrs.get(key, getattr(self.instance, key)) for key in keys}
@@ -92,11 +138,22 @@ class NewTenantSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200)
     email = serializers.EmailField(required=False, allow_blank=True)
     phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    birth_date = serializers.DateField(required=False, allow_null=True)
+    id_kind = serializers.ChoiceField(
+        choices=Tenant.IdKind.choices, required=False, allow_blank=True
+    )
+    id_number = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    permanent_address = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    delivery_address = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    vat_payer = serializers.BooleanField(required=False)
 
     def validate_name(self, value):
         if not value.strip():
             raise serializers.ValidationError("Zadejte jméno a příjmení.")
         return value.strip()
+
+    def validate(self, attrs):
+        return clean_identity(attrs)
 
 
 class TenantViewSet(OrgModelViewSet):

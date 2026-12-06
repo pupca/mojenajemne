@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useBreadcrumbs } from '../components/Layout'
@@ -13,6 +14,8 @@ import { parseCzk } from '../lib/format'
 import type { ChargeRuleKind, Lease, Property, Tenant } from '../lib/types'
 import { PROPERTY_KINDS } from '../components/domain'
 import { useSession } from '../session'
+import { TenantContractFields } from '../components/TenantContractFields'
+import { type ContractDetails, detailsPayload, emptyDetails } from '../lib/tenantDetails'
 
 const RULE_KINDS: [ChargeRuleKind, string][] = [
   ['rent', 'Nájemné'],
@@ -31,9 +34,9 @@ function nextMonthIso() {
   return new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleDateString('sv-SE')
 }
 
-type Person = { id: number; name: string; email: string; phone: string }
+type Person = { id: number; name: string; email: string; phone: string; details: ContractDetails }
 let nextPersonId = 1
-const person = (): Person => ({ id: nextPersonId++, name: '', email: '', phone: '' })
+const person = (): Person => ({ id: nextPersonId++, name: '', email: '', phone: '', details: emptyDetails() })
 
 /** New tenant: the person (or an existing one), then the property and the lease terms. */
 export function TenantNew() {
@@ -46,6 +49,7 @@ export function TenantNew() {
   const [tenants, setTenants] = useState<Tenant[]>([])
   const [tenantMode, setTenantMode] = useState<'new' | 'existing'>(presetTenant ? 'existing' : 'new')
   const [people, setPeople] = useState<Person[]>(() => [person()])
+  const [openDetails, setOpenDetails] = useState<Set<number>>(() => new Set())
   const [properties, setProperties] = useState<Property[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [propertyMode, setPropertyMode] = useState<'existing' | 'new'>('existing')
@@ -105,7 +109,7 @@ export function TenantNew() {
     else
       payload.new_tenants = people
         .filter((p, i) => i === 0 || p.name.trim())
-        .map((p) => ({ name: p.name.trim(), email: p.email.trim(), phone: p.phone.trim() }))
+        .map((p) => ({ name: p.name.trim(), email: p.email.trim(), phone: p.phone.trim(), ...detailsPayload(p.details) }))
     if (propertyMode === 'existing') payload.property = (form.get('property') as string) || undefined
     else
       payload.new_property = {
@@ -219,6 +223,36 @@ export function TenantNew() {
                   ) : (
                     <span className="hidden w-10 sm:block" />
                   )}
+                  <Collapsible
+                    className="sm:col-span-4"
+                    // Opens by itself when the server finds a mistake inside.
+                    open={openDetails.has(p.id) || Object.keys(errors).some((k) => k.startsWith(`new_tenants.${i}.`) && !/\.(name|email|phone)$/.test(k))}
+                    onOpenChange={(open) =>
+                      setOpenDetails((s) => {
+                        const next = new Set(s)
+                        if (open) next.add(p.id)
+                        else next.delete(p.id)
+                        return next
+                      })
+                    }
+                  >
+                    <CollapsibleTrigger asChild>
+                      <Button type="button" variant="ghost" size="sm" className="group -ml-2 text-muted-foreground">
+                        <ChevronRight aria-hidden="true" className="transition-transform group-data-[state=open]:rotate-90" />
+                        Údaje do smlouvy (nepovinné)
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="pt-3">
+                      <TenantContractFields
+                        idPrefix={`person-${p.id}`}
+                        value={p.details}
+                        onChange={(patch) =>
+                          setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, details: { ...x.details, ...patch } } : x)))
+                        }
+                        error={(field) => errors[`new_tenants.${i}.${field}`]}
+                      />
+                    </CollapsibleContent>
+                  </Collapsible>
                 </li>
               ))}
               <li>
