@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError, api } from '../lib/api'
 import { formatCzk, formatDate, parseCzk } from '../lib/format'
-import type { Listing, PropertyDetail, PropertyPhoto } from '../lib/types'
+import type { Listing, Property, PropertyDetail, PropertyPhoto } from '../lib/types'
 import { useSubmit } from '../lib/useSubmit'
 import { Field, Notice, Panel, ToneBadge } from './app-ui'
 
@@ -27,7 +27,7 @@ export function PropertyParameters({
   url,
   onSaved,
 }: {
-  prop: PropertyDetail
+  prop: Property
   url: string
   onSaved: (m: string) => void
 }) {
@@ -82,7 +82,7 @@ function ParametersDialog({
   onDone,
 }: {
   open: boolean
-  prop: PropertyDetail
+  prop: Property
   url: string
   onClose: () => void
   onDone: (m: string) => void
