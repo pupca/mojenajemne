@@ -35,6 +35,16 @@ def current_lease(prop: Property, today: dt.date) -> Lease | None:
     return next((lease for lease in prop.leases.all() if is_current(lease, today)), None)
 
 
+def upcoming_lease(prop: Property, today: dt.date) -> Lease | None:
+    """The nearest started lease that begins after today (#46): the property is promised."""
+    future = [
+        lease
+        for lease in prop.leases.all()
+        if lease.status == Lease.Status.ACTIVE and lease.start_date > today
+    ]
+    return min(future, key=lambda lease: lease.start_date, default=None)
+
+
 def occupancy(prop: Property, today: dt.date) -> str:
     if prop.status == Property.Status.INACTIVE:
         return "inactive"

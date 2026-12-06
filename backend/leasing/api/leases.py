@@ -4,7 +4,7 @@ import secrets
 from contextlib import contextmanager
 
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Q
 from django.utils.text import slugify
 from rest_framework import mixins, serializers, status
 from rest_framework.decorators import action
@@ -33,6 +33,10 @@ from .common import (
 )
 from .properties import NewPropertySerializer
 from .tenants import CoTenantSerializer, NewTenantSerializer
+
+
+def _cz(value) -> str:
+    return f"{value.day}. {value.month}. {value.year}"
 
 
 class InitialRuleSerializer(serializers.Serializer):
@@ -222,6 +226,7 @@ class LeaseSerializer(serializers.ModelSerializer):
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end < start:
             raise serializers.ValidationError({"end_date": "Konec nesmí být před začátkem."})
+        self._validate_free(attrs, start, end)
         if self.instance is not None and "deposit" in attrs:
             raise serializers.ValidationError(
                 {"deposit": "Jistotu existující smlouvy upravte v části Jistota."}
@@ -239,6 +244,30 @@ class LeaseSerializer(serializers.ModelSerializer):
                 {"status": "Stav se mění spuštěním nájmu, ne úpravou smlouvy."}
             )
         return attrs
+
+    def _validate_free(self, attrs, start, end):
+        """One property, one lease at a time (#46): a second lease must not overlap another."""
+        prop = attrs.get("property", getattr(self.instance, "property", None))
+        if prop is None or start is None:
+            return
+        others = Lease.objects.filter(property=prop).exclude(status=Lease.Status.ENDED)
+        if self.instance is not None:
+            others = others.exclude(pk=self.instance.pk)
+        others = others.filter(Q(end_date__isnull=True) | Q(end_date__gte=start))
+        if end is not None:
+            others = others.filter(start_date__lte=end)
+        clash = others.select_related("tenant").order_by("start_date").first()
+        if clash is not None:
+            until = f" do {_cz(clash.end_date)}" if clash.end_date else ""
+            raise serializers.ValidationError(
+                {
+                    "start_date": (
+                        f"{prop.name} je v tu dobu pronajaté: {clash.tenant.name} "
+                        f"od {_cz(clash.start_date)}{until}. Upravte termín, nebo u té "
+                        "smlouvy nastavte konec."
+                    )
+                }
+            )
 
     def _validate_contact(self, attrs):
         """The app writes to the tenant: an e-mail and a phone are required."""

@@ -101,6 +101,8 @@ export type Property = {
   status: 'active' | 'inactive'
   occupancy: Occupancy
   current_lease: LeaseSummary | null
+  /** The nearest started lease beginning after today (#46). */
+  upcoming_lease: LeaseSummary | null
   /** Decimal as a string, e.g. "54.0". */
   area: string | null
   layout: string
