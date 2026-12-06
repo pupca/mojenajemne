@@ -158,34 +158,65 @@ def lease_detail(request, lease_id):
 
 
 def _statement(lease: Lease) -> list[dict]:
-    """Per month, newest first: the charges with their status, and the payments received then.
+    """Per month, newest first: the charges with their status, and the payments that paid them.
 
-    The ledger counts payments towards the oldest charges (`paid`); `payments` only says what
-    arrived in that month, so a month with a payment and no charge gets a row of its own (#103).
+    Like the ledger, payments pay the oldest charges first (#103): a payment shows under each
+    month it covered, with the part that went there (`amount`) and its full sum (`total`).
+    So December's rent paid in November sits under December, a late payment under its month.
+    What exceeds all charges stays with the newest month; without charges, a month of its own.
     """
-    rows = {row["period"]: {**row, "payments": []} for row in ledger.monthly_history(lease)}
+    rows = [{**row, "payments": []} for row in ledger.monthly_history(lease)]
+    by_due = sorted(rows, key=lambda r: (r["due_date"], r["period"]))
+    open_ = [[row, row["charged"]] for row in by_due]  # Row and what is still unpaid.
     received = Payment.objects.filter(lease=lease, cancelled_at__isnull=True).order_by(
-        "-received_on", "-id"
+        "received_on", "id"
     )
-    for payment in received:
-        key = month_start(payment.received_on)
-        row = rows.setdefault(
-            key,
+    alone: dict = {}
+
+    def show(row, payment, amount):
+        row["payments"].insert(
+            0,
             {
-                "period": key,
-                "due_date": None,
-                "charged": 0,
-                "paid": 0,
-                "remaining": 0,
-                "status": None,
-                "items": [],
-                "payments": [],
+                "id": payment.id,
+                "received_on": payment.received_on,
+                "amount": amount,
+                "total": payment.amount,
             },
         )
-        row["payments"].append(
-            {"id": payment.id, "received_on": payment.received_on, "amount": payment.amount}
-        )
-    return [rows[key] for key in sorted(rows, reverse=True)]
+
+    for payment in received:
+        left = payment.amount
+        while left and open_:
+            row, unpaid = open_[0]
+            part = min(left, unpaid)
+            if part:
+                show(row, payment, part)
+            left -= part
+            if part == unpaid:
+                open_.pop(0)
+            else:
+                open_[0][1] -= part
+        if not left:
+            continue
+        if by_due:
+            row = by_due[-1]
+        else:
+            month = month_start(payment.received_on)
+            row = alone.get(month)
+            if row is None:
+                row = alone[month] = {
+                    "period": month,
+                    "due_date": None,
+                    "charged": 0,
+                    "paid": 0,
+                    "remaining": 0,
+                    "status": None,
+                    "items": [],
+                    "payments": [],
+                }
+                rows.append(row)
+        show(row, payment, left)
+    return sorted(rows, key=lambda r: r["period"], reverse=True)
 
 
 @api_view(["GET"])

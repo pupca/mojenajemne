@@ -37,32 +37,63 @@ def pay(p, day, amount, **extra):
     )
 
 
-def test_months_carry_their_charges_and_payments(pilot):
+def test_payments_show_under_the_months_they_paid(pilot):
     p = pilot
+    charge(p, dt.date(2026, 9, 15))  # Period October.
     charge(p, dt.date(2026, 10, 15))  # Period November.
     charge(p, dt.date(2026, 11, 15))  # Period December.
-    pay(p, dt.date(2026, 9, 20), 28_000_00)  # Ahead of time: a month without a charge.
-    pay(p, dt.date(2026, 11, 10), 10_000_00)
+    pay(p, dt.date(2026, 9, 12), 18_000_00)  # October in two parts.
+    pay(p, dt.date(2026, 9, 24), 10_000_00)
+    pay(p, dt.date(2026, 11, 5), 28_000_00)  # November, late.
     pay(
         p, dt.date(2026, 11, 12), 5_000_00, cancelled_at=timezone.now(), cancel_reason="Omyl"
     )  # Not counted.
+    pay(p, dt.date(2026, 11, 13), 30_000_00)  # December, and 2 000 more.
 
     data = tenant(p).get(f"/api/portal/leases/{p['lease'].pk}/history/").json()
     months = {row["period"]: row for row in data["results"]}
-    assert list(months) == ["2026-12-01", "2026-11-01", "2026-09-01"]
+    assert list(months) == ["2026-12-01", "2026-11-01", "2026-10-01"]
 
-    december, november, september = months.values()
-    assert (december["charged"], december["paid"], december["payments"]) == (
-        28_000_00,
-        10_000_00,
-        [],
-    )
+    def shown(month):
+        return [(pm["received_on"], pm["amount"], pm["total"]) for pm in month["payments"]]
+
+    december, november, october = months.values()
+    assert shown(october) == [
+        ("2026-09-24", 10_000_00, 10_000_00),
+        ("2026-09-12", 18_000_00, 18_000_00),
+    ]
+    assert shown(november) == [("2026-11-05", 28_000_00, 28_000_00)]
+    # December's rent paid in November sits under December, the overpayment with it.
+    assert shown(december) == [
+        ("2026-11-13", 2_000_00, 30_000_00),
+        ("2026-11-13", 28_000_00, 30_000_00),
+    ]
     assert [i["label"] for i in december["items"]] == ["Nájemné"]
-    # The November payment shows in November, the month it arrived.
-    assert [pm["amount"] for pm in november["payments"]] == [10_000_00]
-    assert november["paid"] == 28_000_00 and november["status"] == "paid"
-    assert september["status"] is None and september["items"] == []
-    assert [pm["received_on"] for pm in september["payments"]] == ["2026-09-20"]
+
+
+def test_a_payment_covering_two_months_shows_under_both(pilot):
+    p = pilot
+    charge(p, dt.date(2026, 10, 15))
+    charge(p, dt.date(2026, 11, 15))
+    pay(p, dt.date(2026, 10, 10), 40_000_00)
+
+    data = tenant(p).get(f"/api/portal/leases/{p['lease'].pk}/history/").json()
+    december, november = data["results"]
+    assert [pm["amount"] for pm in november["payments"]] == [28_000_00]
+    assert [pm["amount"] for pm in december["payments"]] == [12_000_00]
+    assert december["paid"] == 12_000_00
+
+
+def test_payments_without_charges_get_their_own_months(pilot):
+    p = pilot
+    pay(p, dt.date(2026, 9, 20), 3_000_00)
+    pay(p, dt.date(2026, 8, 2), 2_000_00)
+
+    data = tenant(p).get(f"/api/portal/leases/{p['lease'].pk}/history/").json()
+    assert [(r["period"], r["status"], len(r["payments"])) for r in data["results"]] == [
+        ("2026-09-01", None, 1),
+        ("2026-08-01", None, 1),
+    ]
 
 
 def test_another_tenant_gets_nothing(pilot, outsider):

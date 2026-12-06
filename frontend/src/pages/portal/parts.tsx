@@ -49,15 +49,15 @@ export type PayTarget = {
 export function PayDialog({ target, onClose }: { target: PayTarget | null; onClose: () => void }) {
   return (
     <Dialog open={target !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-xl">
         {target && (
           <>
             <DialogHeader>
               <DialogTitle>{target.title}</DialogTitle>
               <DialogDescription>Zadejte platbu ve své bance, nebo naskenujte QR kód.</DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
-              <dl className="divide-y sm:order-last">
+            <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+              <dl className="min-w-0 divide-y sm:order-last">
                 {target.account && <PayRow label="Účet" value={target.account} />}
                 {target.variableSymbol && <PayRow label="Variabilní symbol" value={target.variableSymbol} />}
                 <PayRow label="Částka" value={formatCzk(target.amount)} />
@@ -113,10 +113,10 @@ export function ActionCard({
 export function PayRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="flex items-center justify-between gap-2 py-2">
+    <div className="py-2">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="flex items-center gap-2 font-semibold tabular">
-        {value}
+      <dd className="flex items-center justify-between gap-2 font-semibold tabular">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{value}</span>
         <Button
           variant="ghost"
           size="sm"

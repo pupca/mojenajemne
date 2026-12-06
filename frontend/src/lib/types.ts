@@ -478,7 +478,8 @@ export type PortalHistoryRow = Omit<HistoryRow, 'status' | 'due_date'> & {
   /** Null for a month with payments only. */
   status: MonthStatus | null
   due_date: string | null
-  payments: PortalPayment[]
+  /** The payments that paid this month, oldest charges first; `amount` is the part used here. */
+  payments: (PortalPayment & { total: number })[]
 }
 
 export type PortalPayment = { id: string; received_on: string; amount: number }

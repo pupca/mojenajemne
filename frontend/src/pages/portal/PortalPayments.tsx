@@ -23,7 +23,7 @@ export function PortalPaymentsPage() {
           Platby po měsících
         </h2>
         <p className="text-sm text-muted-foreground">
-          Platby se započítávají na nejstarší nezaplacené předpisy. Rozbalte měsíc pro podrobnosti.
+          Platba je u měsíce, na který jste platili. Rozbalte měsíc pro podrobnosti.
         </p>
       </div>
       {data?.count === 0 && <p className="p-4 text-muted-foreground">Zatím žádné předpisy ani platby.</p>}
@@ -71,14 +71,22 @@ export function PortalPaymentsPage() {
                       </div>
                     )}
                     <div>
-                      <h3 className="font-semibold">Přijaté platby v tomto měsíci</h3>
+                      <h3 className="font-semibold">Přijaté platby</h3>
                       {month.payments.length === 0 ? (
                         <p className="text-muted-foreground">Žádné.</p>
                       ) : (
                         <ul className="mt-1 space-y-1">
                           {month.payments.map((p) => (
-                            <li key={p.id} className="flex justify-between gap-2 tabular">
-                              <span>{formatDate(p.received_on)}</span>
+                            <li key={`${p.id}-${p.amount}`} className="flex justify-between gap-2 tabular">
+                              <span>
+                                {formatDate(p.received_on)}
+                                {p.amount !== p.total && (
+                                  <span className="text-muted-foreground">
+                                    {' '}
+                                    · část platby <Amount value={p.total} />
+                                  </span>
+                                )}
+                              </span>
                               <Amount value={p.amount} />
                             </li>
                           ))}
