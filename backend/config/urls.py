@@ -32,6 +32,9 @@ platform.register("organizations", admin_api.OrganizationViewSet, basename="admi
 platform.register("users", admin_api.UserViewSet, basename="admin-user")
 platform.register("audit", admin_api.AuditViewSet, basename="admin-audit")
 
+platform_org = SimpleRouter()
+platform_org.register("members", admin_api.OrganizationMemberViewSet, basename="admin-member")
+
 lease = SimpleRouter()
 lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")
 lease.register("amendments", leasing_api.AmendmentViewSet, basename="lease-amendment")
@@ -47,6 +50,7 @@ urlpatterns = [
     # Only the Google redirect and callback; allauth's own pages (signup, password) stay off.
     path("accounts/", include(google_urlpatterns)),
     path("api/admin/", include(platform.urls)),
+    path("api/admin/organizations/<uuid:org_id>/", include(platform_org.urls)),
     path("api/auth/csrf/", org_api.csrf),
     path("api/auth/login/", org_api.login_view),
     path("api/auth/logout/", org_api.logout_view),

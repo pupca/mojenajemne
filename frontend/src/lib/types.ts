@@ -607,6 +607,11 @@ export type AdminOrganization = {
   last_login: string | null
 }
 
+export type AdminOrganizationDetail = AdminOrganization & {
+  inbound_address: string
+  settings: OrganizationNotifySettings
+}
+
 export type AdminUser = {
   id: string
   email: string

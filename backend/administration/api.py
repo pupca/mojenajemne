@@ -4,17 +4,22 @@ Everyone else gets 404, as if the section did not exist.
 """
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Count, Max, Q
-from rest_framework import permissions, serializers, status, viewsets
+from django.shortcuts import get_object_or_404
+from rest_framework import mixins, permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from leasing.models import Lease, Tenant
+from notifications.api import ORG_FIELDS, OrganizationSettingsSerializer
+from organizations import members
+from organizations.members_api import InviteSerializer, MemberSerializer, RoleSerializer
 from organizations.models import Membership, Organization
 
 from . import impersonation
-from .models import AuditEntry
+from .models import AuditEntry, record
 
 
 class IsSuperadmin(permissions.BasePermission):
@@ -29,42 +34,214 @@ class AdminViewSet(viewsets.ViewSet):
     permission_classes = [IsSuperadmin]
 
 
+def _sized(orgs):
+    return orgs.annotate(
+        n_properties=Count("properties", distinct=True),
+        n_leases=Count("leases", filter=~Q(leases__status=Lease.Status.DRAFT), distinct=True),
+        n_tenants=Count("tenants", distinct=True),
+        last_login=Max("memberships__user__last_login"),
+    ).prefetch_related("memberships__user")
+
+
+def _summary(o: Organization) -> dict:
+    return {
+        "id": o.pk,
+        "name": o.name,
+        "created_at": o.created_at,
+        "owners": sorted(
+            m.user.email or m.user.username
+            for m in o.memberships.all()
+            if m.role == Membership.Role.OWNER
+        ),
+        "members": len(o.memberships.all()),
+        "properties": o.n_properties,
+        "leases": o.n_leases,
+        "tenants": o.n_tenants,
+        "last_login": o.last_login,
+    }
+
+
+def _shown(value) -> str:
+    if isinstance(value, bool):
+        return "ano" if value else "ne"
+    return str(value)
+
+
+class CreateOrganizationSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=200)
+    owner_email = serializers.CharField(max_length=254)
+    owner_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+
+
+class UpdateOrganizationSerializer(OrganizationSettingsSerializer):
+    name = serializers.CharField(max_length=200, required=False)
+
+
 class OrganizationViewSet(AdminViewSet):
-    """All organizations with their size and when someone from them last signed in."""
+    """All organizations; the detail with its settings; founding one with its first owner (#90)."""
 
     def list(self, request):
-        orgs = (
-            Organization.objects.annotate(
-                n_properties=Count("properties", distinct=True),
-                n_leases=Count(
-                    "leases", filter=~Q(leases__status=Lease.Status.DRAFT), distinct=True
-                ),
-                n_tenants=Count("tenants", distinct=True),
-                last_login=Max("memberships__user__last_login"),
+        return Response([_summary(o) for o in _sized(Organization.objects.order_by("name"))])
+
+    def _detail(self, pk):
+        org = _sized(Organization.objects.filter(pk=pk)).first()
+        if org is None:
+            raise NotFound()
+        return {
+            **_summary(org),
+            "inbound_address": org.inbound_address,
+            "settings": {f: getattr(org, f) for f in ORG_FIELDS},
+        }
+
+    def retrieve(self, request, pk=None):
+        return Response(self._detail(pk))
+
+    def create(self, request):
+        data = CreateOrganizationSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        name = data.validated_data["name"].strip()
+        if not name:
+            return Response({"name": ["Zadejte název."]}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            with transaction.atomic():
+                org = Organization.objects.create(name=name)
+                owner = members.invite(
+                    org,
+                    request.user,
+                    data.validated_data["owner_email"],
+                    data.validated_data["owner_name"],
+                    Membership.Role.OWNER,
+                    send=False,
+                )
+                record(
+                    AuditEntry.Action.CREATE_ORGANIZATION,
+                    actor=request.user,
+                    target_user=owner.user,
+                    organization=org,
+                    detail=f"{org.name}, vlastník {owner.user.email}",
+                    request=request,
+                )
+        except members.MemberError as exc:
+            field = "owner_email" if exc.field == "email" else exc.field
+            return Response({field: [str(exc)]}, status=status.HTTP_400_BAD_REQUEST)
+        members.send_invitation(owner, request.user)  # After the commit.
+        return Response(self._detail(org.pk), status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request, pk=None):
+        org = get_object_or_404(Organization, pk=pk)
+        data = UpdateOrganizationSerializer(data=request.data, partial=True)
+        data.is_valid(raise_exception=True)
+        changes = dict(data.validated_data)
+        if "name" in changes:
+            changes["name"] = changes["name"].strip()
+            if not changes["name"]:
+                return Response({"name": ["Zadejte název."]}, status=status.HTTP_400_BAD_REQUEST)
+        changed = {k: v for k, v in changes.items() if getattr(org, k) != v}
+        if changed:
+            detail = ", ".join(
+                f"{Organization._meta.get_field(k).verbose_name}: "
+                f"{_shown(getattr(org, k))} → {_shown(v)}"
+                for k, v in changed.items()
             )
-            .prefetch_related("memberships__user")
-            .order_by("name")
+            with transaction.atomic():
+                for key, value in changed.items():
+                    setattr(org, key, value)
+                org.save(update_fields=list(changed))
+                record(
+                    AuditEntry.Action.UPDATE_ORGANIZATION,
+                    actor=request.user,
+                    organization=org,
+                    detail=detail,
+                    request=request,
+                )
+        return Response(self._detail(org.pk))
+
+
+class OrganizationMemberViewSet(
+    mixins.ListModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet
+):
+    """/api/admin/organizations/<id>/members/: the owner's member actions, for a superadmin."""
+
+    permission_classes = [IsSuperadmin]
+    serializer_class = MemberSerializer
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)  # Permission first: 404 for non-superadmins.
+        self.organization = get_object_or_404(Organization, pk=kwargs["org_id"])
+
+    def get_queryset(self):
+        return (
+            Membership.objects.filter(organization=self.organization)
+            .select_related("user", "organization")
+            .order_by("user__first_name", "user__last_name", "user__email")
         )
-        return Response(
-            [
-                {
-                    "id": o.pk,
-                    "name": o.name,
-                    "created_at": o.created_at,
-                    "owners": sorted(
-                        m.user.email or m.user.username
-                        for m in o.memberships.all()
-                        if m.role == Membership.Role.OWNER
-                    ),
-                    "members": len(o.memberships.all()),
-                    "properties": o.n_properties,
-                    "leases": o.n_leases,
-                    "tenants": o.n_tenants,
-                    "last_login": o.last_login,
-                }
-                for o in orgs
-            ]
+
+    def _audit(self, action_, membership, detail=""):
+        record(
+            action_,
+            actor=self.request.user,
+            target_user=membership.user,
+            organization=self.organization,
+            detail=detail,
+            request=self.request,
         )
+
+    def _error(self, exc: members.MemberError) -> Response:
+        return Response({exc.field: [str(exc)]}, status=status.HTTP_400_BAD_REQUEST)
+
+    def create(self, request, *args, **kwargs):
+        data = InviteSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                membership = members.invite(
+                    self.organization, request.user, **data.validated_data, send=False
+                )
+                self._audit(
+                    AuditEntry.Action.INVITE_MEMBER, membership, membership.get_role_display()
+                )
+        except members.MemberError as exc:
+            return self._error(exc)
+        members.send_invitation(membership, request.user)
+        return Response(self.get_serializer(membership).data, status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request, *args, **kwargs):
+        data = RoleSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        membership = self.get_object()
+        before = membership.get_role_display()
+        try:
+            with transaction.atomic():
+                membership = members.change_role(
+                    membership, request.user, data.validated_data["role"]
+                )
+                self._audit(
+                    AuditEntry.Action.CHANGE_ROLE,
+                    membership,
+                    f"{before} → {membership.get_role_display()}",
+                )
+        except members.MemberError as exc:
+            return self._error(exc)
+        return Response(self.get_serializer(membership).data)
+
+    def destroy(self, request, *args, **kwargs):
+        membership = self.get_object()
+        try:
+            with transaction.atomic():
+                self._audit(
+                    AuditEntry.Action.REMOVE_MEMBER, membership, membership.get_role_display()
+                )
+                members.remove(membership, request.user)
+        except members.MemberError as exc:
+            return self._error(exc)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    def resend(self, request, *args, **kwargs):
+        membership = self.get_object()
+        members.send_invitation(membership, request.user)
+        self._audit(AuditEntry.Action.RESEND_INVITE, membership)
+        return Response(self.get_serializer(membership).data)
 
 
 class UserViewSet(AdminViewSet):
