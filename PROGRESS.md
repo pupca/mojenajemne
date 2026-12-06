@@ -12,7 +12,12 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Administrace: stav úloh a nasazená verze** (#95; větev `admin-system`, čeká na merge, **nenasazeno**). Tím je správa platformy #90–#95 hotová. Další krok: nasazení nahromaděných změn (na pokyn zadavatele), pak #116 (nestabilní e2e).
+- **6. prosince 2026 — Nestabilní e2e testy** (#116; větev `e2e-flaky`, čeká na merge). Další krok: správa dat organizací v Administraci (#119–#122, začít #121 Smlouvy), nasazení nahromaděných změn na pokyn zadavatele.
+  - Kořenová příčina: `useApi` přijal odpověď, která dorazila poslední, ne odpověď na poslední požadavek. Při hledání za psaní (Administrace → Uživatelé) přepsal pomalejší nefiltrovaný seznam už vyfiltrovaný výsledek (běh 1: 51 řádků místo 2). Stejně se mohl projevit při `reload()` po akci. Oprava: `useApi` počítá požadavky a starší odpovědi i chyby zahodí (`frontend/src/lib/useApi.ts`).
+  - Zbylé selhání (1× z 5 běhů, mobile, kontrola přepínače hned po `page.reload()`): DOM byl správný, ale stránka přes 3 s nepřekreslovala ani nespouštěla skripty (záznam obrazovky bez snímků, členové v DOM pořád jako skeleton, ačkoli odpověď přišla). Při 4 workerech a nebalených modulech Vite je to zahlcení, ne chyba aplikace. `expect` má teď timeout 10 s (`playwright.config.ts`).
+  - *Ověření*: regresní e2e „hledání: pomalejší starší odpověď nepřepíše výsledek (#116)“ v `platform-admin.spec.ts` zdrží nefiltrovaný seznam o 1,5 s; bez opravy selže (5 řádků místo 1), s opravou prochází. Celá sada `npx playwright test` 5× za sebou: 74 passed v každém běhu.
+
+- **6. prosince 2026 — Administrace: stav úloh a nasazená verze** (#95; větev `admin-system`, mergnuto v PR #118, **nenasazeno**). Tím je správa platformy #90–#95 hotová. Další krok: nasazení nahromaděných změn (na pokyn zadavatele), pak #116 (nestabilní e2e).
   - `administration.TaskStatus` (migrace `administration.0006`): jeden řádek na úlohu – poslední začátek, konec, úspěch, výsledek, chyba a počet chyb za sebou. Zapisuje dekorátor `administration.jobs.tracked` (pod `@shared_task`, jména úloh v Celery zůstávají); chyba záznamu nikdy nerozbije úlohu, chyba úlohy se zapíše a vyhodí dál. Použito u `generate_current_month`, `send_reminders`, `fetch_notices`.
   - `settings.APP_VERSION` = `IMAGE_TAG` (git SHA, `deploy.sh` ho už dává do `.env` kontejneru), `APP_REPOSITORY_URL` pro odkaz na commit.
   - API `GET /api/admin/system/` (jen superadmin): verze, odkaz na commit a úlohy z `CELERY_BEAT_SCHEDULE` s intervalem a stavem `ok` / `failing` (poslední běh chybou) / `stale` (poslední úspěch starší než 3 intervaly) / `never`.

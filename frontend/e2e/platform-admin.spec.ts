@@ -308,3 +308,18 @@ test('administrace: systém – verze a plánované úlohy', async ({ page, demo
     await expect(tasks.getByRole('row').filter({ hasText: label })).toContainText(every)
   await expectAccessible(page)
 })
+
+test('hledání: pomalejší starší odpověď nepřepíše výsledek (#116)', async ({ page, demo }) => {
+  // The first, unfiltered list answers late, after the search: the page must keep the search result.
+  await page.route(/\/api\/admin\/users\/\?q=$/, async (route) => {
+    const response = await route.fetch()
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.fulfill({ response })
+  })
+  await signIn(page, demo.email('platforma@example.test'), '/admin/uzivatele')
+  await page.getByLabel('Hledat podle e-mailu nebo jména').fill(demo.manager)
+  const rows = page.getByRole('table', { name: 'Uživatelé' }).getByRole('row')
+  await expect(rows).toHaveCount(2)
+  await page.waitForTimeout(2000) // The delayed answer has arrived by now.
+  await expect(rows).toHaveCount(2)
+})

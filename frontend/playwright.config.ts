@@ -7,6 +7,9 @@ import { BACKEND_DIR, BACKEND_URL, BASE_URL, PYTHON, backendEnv } from './e2e/en
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
+  // Four workers against the Vite dev server load ~100 unbundled modules per navigation; under that
+  // load the page can stop rendering for a few seconds after a reload (#116), longer than the default 5 s.
+  expect: { timeout: 10_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
   use: {
