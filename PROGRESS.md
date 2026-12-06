@@ -1,6 +1,6 @@
 # Stav projektu
 
-**Stav k 6. prosinci 2026** — Do `main` jsou sloučené PR #1–#56 a produkce běží na `b1d316c` po resetu databáze a souborů (#49). V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné.
+**Stav k 6. prosinci 2026** — Do `main` jsou mergnuté PR #1–#75 a produkce běží na `d5f90f2` (nasazeno 6. 12., běh 47592660734: backend, frontend, docker, e2e, production prošly; migrace `leasing.0003` aplikovaná, index `lease_variable_symbol_unique` v databázi). V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné. Po nasazení čeká na ruční ověření: QR v bankovní aplikaci (#68), náhled PDF v portálu (#65).
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
@@ -12,41 +12,41 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Jedinečný variabilní symbol a „Vygenerovat“** (#63; větev `unique-vs`, nenasazeno).
+- **6. prosince 2026 — Jedinečný variabilní symbol a „Vygenerovat“** (#63; větev `unique-vs`, nasazeno v d5f90f2).
   - `Lease`: omezení `lease_variable_symbol_unique` (organizace + VS bez úvodních nul, prázdný VS nevadí; migrace `leasing.0003`). `LeaseSerializer` odmítne VS jiné smlouvy organizace u pole VS; souběžné uložení zachytí databáze a vrátí stejnou chybu. `GET /api/orgs/<org>/leases/variable-symbol/` vrátí náhodné šestimístné číslo (100000–999999) volné v organizaci.
   - UI: `VariableSymbolField` s tlačítkem „Vygenerovat“ v průvodci novým nájemníkem a v úpravě smlouvy.
   - Formát frontendu vrácen do stylu projektu (viz LEARNINGS), přidán `frontend/.prettierrc.json`.
   - Produkce před nasazením (read-only přes SSM): 1 smlouva, žádné duplicitní VS, migrace projde.
   - *Ověření*: `tests/test_variable_symbol.py` (duplicita i s úvodními nulami, úprava na cizí VS, vlastní VS, prázdné, jiná organizace, omezení v databázi, souběh, generátor přeskočí obsazené číslo), `uv run pytest` prošlo. `e2e/lease-edit.spec.ts` (chyba u duplicitního VS, „Vygenerovat“ vyplní šest číslic), `npx playwright test` → 38 passed.
-- **6. prosince 2026 — Portál bez záložek, stránkování po 10** (#69; větev `portal-layout`, nenasazeno).
+- **6. prosince 2026 — Portál bez záložek, stránkování po 10** (#69; větev `portal-layout`, nasazeno v d5f90f2).
   - API portálu: nové `leases/<id>/history/` a `leases/<id>/payments/`, `documents/` vrací stránku `{results, count, page, pages}` (10 na stránku, nejnovější první, `?page=`; mimo rozsah nejbližší existující stránka) a `to_sign` se všemi dokumenty k podpisu. Detail smlouvy už `history` ani `payments` nevrací.
   - `PortalLease.tsx`: sekce „Předpisy a platby“ (předpisy a přijaté platby, každé se stránkováním) a pod ní „Dokumenty“; ovládání „Novější“ / „Starší“ se zobrazí jen u víc než 10 položek.
   - *Ověření*: `tests/test_portal.py::test_portal_lists_page_by_ten` (12 plateb → 2 stránky, pořadí, stránka mimo rozsah, 11 dokumentů), upravené testy portálu a podpisu, `uv run pytest` prošlo. `e2e/signing.spec.ts` „portál stránkuje dokumenty po deseti“ (11 souborů → 10 + 1, axe) a portál bez záložek, `npx playwright test` → 38 passed. Screenshot mobilu zkontrolovaný.
-- **6. prosince 2026 — Skrytí dokumentu před nájemníkem a volba při nahrání** (#72; větev `document-visibility`, nenasazeno).
+- **6. prosince 2026 — Skrytí dokumentu před nájemníkem a volba při nahrání** (#72; větev `document-visibility`, nasazeno v d5f90f2).
   - Chyba: portál ukazoval každý dokument, který nájemník podepisoval (i podepsaný nebo odmítnutý), bez ohledu na `published`, takže „Nevidí“ v aplikaci neplatilo.
   - `portal/api.py` `_documents`: zveřejněné dokumenty a navíc jen dokument s otevřenou žádostí o podpis pro tohoto nájemníka. `signing.services.request_signature` dokument zveřejní, `LeaseDocumentSerializer.validate_published` odmítne skrytí během čekání na podpis (400). Nahrání bez parametru `published` dokument zveřejní, `published=0` ne.
   - UI: v dialogu „Nahrát dokumenty“ zaškrtávátko „Zveřejnit nájemníkovi v portálu“ (výchozí zapnuto, při vyžádání podpisu vždy zapnuto). V menu dokumentu čekajícího na podpis je „Skrýt půjde po podpisu“ neaktivní. Dialog nahrání se na mobilu posouvá (tlačítko bylo mimo obrazovku).
   - *Ověření*: `tests/test_signing.py::test_hidden_signed_document_is_not_in_the_portal` (vyžádání zveřejní, skrytí při čekání → 400, po podpisu skrytí odebere dokument ze seznamu i stažení → 404), upravené `test_portal.py` a `test_documents.py`, `uv run pytest` prošlo. `e2e/documents.spec.ts` (nahrání bez zveřejnění → „Nevidí“) a `e2e/signing.spec.ts` (neaktivní skrytí), `npx playwright test` → 36 passed.
-- **6. prosince 2026 — QR v portálu i bez dluhu** (#66; větev `portal-qr-monthly`, nenasazeno).
+- **6. prosince 2026 — QR v portálu i bez dluhu** (#66; větev `portal-qr-monthly`, nasazeno v d5f90f2).
   - `portal/api.py`: při dluhu QR na dlužnou částku, bez dluhu na součet aktuálních měsíčních položek. API vrací `qr_for` (`outstanding` / `monthly`) a `qr_amount`. Bez účtu, s neplatným účtem nebo bez položek QR není.
   - Portál: popisek „QR na dlužnou částku“ / „QR na měsíční platbu“ a řádek „Částka“ podle QR.
   - *Ověření*: `tests/test_portal.py::test_portal_qr_for_the_debt_else_the_monthly_payment` (bez dluhu 28 000 Kč měsíčně, po předpisu a částečné platbě dluh, bez účtu nic), `uv run pytest` prošlo. `e2e/signing.spec.ts` kontroluje QR v portálu, `npx playwright test` → 36 passed.
-- **6. prosince 2026 — Oprava QR platby** (#68; větev `qr-spd-header`, nenasazeno).
+- **6. prosince 2026 — Oprava QR platby** (#68; větev `qr-spd-header`, nasazeno v d5f90f2).
   - `core/bank.py` `spayd()`: hlavička `SPD*1.0*` místo chybného `SPA*1.0*`, `MSG` bez diakritiky a vícenásobných mezer (nejvýš 60 znaků). Platí pro QR v portálu i v detailu smlouvy.
   - *Ověření*: nový `tests/test_spayd.py` (rozbor řetězce podle SPAYD: hlavička, klíče, IBAN, `AM` na dvě desetinná místa, `DT`, ASCII zpráva), opravený `test_pilot.py`, `uv run pytest` prošlo. Načtení v bankovní aplikaci čeká na nasazení.
-- **6. prosince 2026 — Náhled PDF v portálu v produkci** (#65; větev `pdf-frame-header`, nenasazeno).
+- **6. prosince 2026 — Náhled PDF v portálu v produkci** (#65; větev `pdf-frame-header`, nasazeno v d5f90f2).
   - Caddy (`frontend/Caddyfile`, `security_headers`) nastavuje `?X-Frame-Options "DENY"` jen odpovědím bez vlastní hlavičky, takže soubor k podpisu si ponechá `SAMEORIGIN` z backendu.
   - *Ověření*: `frontend/check-caddy-headers.sh` na `caddy:2-alpine` se stejným blokem hlaviček a testovacím backendem: `/api/frame` → `SAMEORIGIN`, `/api/plain` a statický soubor → `DENY`. Se starou konfigurací skript selže (`DENY`). `caddy validate` celého Caddyfile → `Valid configuration`. Skript běží v CI jobu `docker`. Náhled v produkci se ověří po nasazení.
-- **6. prosince 2026 — Datum narození z rodného čísla** (#62; větev `birth-date-from-rc`, nenasazeno).
+- **6. prosince 2026 — Datum narození z rodného čísla** (#62; větev `birth-date-from-rc`, nasazeno v d5f90f2).
   - Server (`leasing/api/tenants.py`, `birth_date_from_rc`): ženy +50 k měsíci, od 2004 i +20 (+70). Devět číslic znamená 1900–1953, deset číslic 54–99 → 19xx a 00–53 → 20xx. Datum doplní, když chybí. Rodné číslo bez platného data odmítne.
   - Formulář (`lib/tenantDetails.ts`, `birthDateFromRc`, `withBirthDate`): po dopsání rodného čísla vyplní datum narození. Ručně zadané jiné datum nepřepíše.
   - *Ověření*: `uv run pytest` prošlo (parametrizované případy 1953–2004, ženy, +20/+70, nemožná data, ruční datum zůstane, průvodce). `e2e/tenant-details.spec.ts` (vyplnění data po zadání RČ v úpravě) a celá sada `npx playwright test` → 36 passed.
-- **6. prosince 2026 — Údaje nájemníka do smlouvy** (#59; větev `tenant-details`, nenasazeno).
+- **6. prosince 2026 — Údaje nájemníka do smlouvy** (#59; větev `tenant-details`, nasazeno v c991e2f).
   - `Tenant`: `birth_date`, `id_kind` (rodné číslo / pas), `id_number`, `permanent_address`, `delivery_address`, `vat_payer` (migrace `leasing.0002`). Vše nepovinné. Rodné číslo se ukládá jako `123456/7890` (9 nebo 10 číslic), číslo bez druhu dokladu se odmítne, prázdné číslo smaže i druh. Seznam nájemníků nevrací `birth_date`, `id_kind` ani `id_number`.
   - UI: v průvodci u každé osoby rozbalovací „Údaje do smlouvy (nepovinné)“ (s chybou se rozbalí sám), v „Upravit údaje“ stejná pole (`components/TenantContractFields.tsx`, `lib/tenantDetails.ts`), v detailu nájemníka panel „Údaje do smlouvy“.
   - *Ověření*: `uv run pytest` prošlo (nové `tests/test_tenant_details.py`: uložení a normalizace, citlivé údaje mimo seznam, kontrola dokladu, pas beze změny, průvodce s údaji u obou osob a chybou u spolunájemníka). Nový `e2e/tenant-details.spec.ts` (pas v průvodci, chybné a správné rodné číslo v úpravě, seznam bez dokladu, axe) a celá sada `npx playwright test` → 36 passed.
   - *Další krok*: vyplňovat údaje do generované smlouvy, až vznikne šablona smlouvy.
-- **6. prosince 2026 — Kontakt je první nájemník, e-mail a telefon povinné** (#58; větev `contact-required`, nenasazeno).
+- **6. prosince 2026 — Kontakt je první nájemník, e-mail a telefon povinné** (#58; větev `contact-required`, nasazeno v c991e2f).
   - API: `contact` je jen ke čtení, `PATCH` s ním vrátí 400. Kontaktem je první nájemník ze seznamu (`tenants[0]` nebo `new_tenants[0]`), `tenant_list` ho uvádí první. Ten musí mít e-mail i telefon: průvodce vrátí chybu u pole prvního nájemníka, evidovaný nájemník bez údajů nejde dát na první místo. Úprava nájemníka, který je kontaktem, nedovolí údaje smazat. Pravidlo je v `leasing/api/common.py` (`missing_contact_fields`).
   - UI: v průvodci jsou u prvního nájemníka „E-mail“ a „Telefon“ povinné, u spolunájemníků „(nepovinné)“. V detailu smlouvy už není výběr kontaktní osoby, jen jméno, telefon a e-mail. Telefony doplněné v demo datech a ve fixture `pilot`.
   - *Ověření*: `uv run pytest` → 141 passed (přepsané `tests/test_lease_contact.py`: pořadí určuje kontakt, `contact` v PATCH 400, chyby u `new_tenants.0.email/phone`, evidovaný nájemník bez telefonu jen jako spolunájemník, úprava kontaktu). `npx tsc -b`, `npm run lint`; `npx playwright test` → 34 passed (v `lease-forms.spec.ts` chyba telefonu a dokončení po doplnění).
@@ -61,38 +61,38 @@
   - `add_member` má `--create-organization NÁZEV` (opakovatelné, existující organizaci podle názvu jen použije) a `--staff`.
   - *Ověření*: `tests/test_add_member.py` (vlastník a obě organizace s různými adresami, druhý běh nic nezdvojí, nejednoznačné zadání odmítne). Zkouška na lokální databázi `mojenajemne_reset`: `seed_demo` (3 uživatelé, 2 organizace, 4 smlouvy) → `dropdb --force`/`createdb` → `migrate` → `add_member` 2× → 1 uživatel (staff), 2 organizace, 2 vlastníci, 0 smluv, `migrate --check` čisté. `bash -n reset.sh` a kontrola argumentů (bez `--yes-delete-everything` skončí kódem 2). Mazání S3 a běh na serveru jsou neověřené do resetu.
   - *Výsledek*: reset proběhl 6. 12., viz záznam „Reset produkce“.
-- **6. prosince 2026 — Refaktoring: rozdělené `leasing/api.py` a `LeaseDetail.tsx`** (#53, část #49; větev `refactor-split-modules`, nenasazeno).
+- **6. prosince 2026 — Refaktoring: rozdělené `leasing/api.py` a `LeaseDetail.tsx`** (#53, část #49; větev `refactor-split-modules`, nasazeno).
   - `leasing/api.py` (1066 řádků) je balíček `leasing/api/`: `common.py` (org pole, obsazenost, `Conflict`, základní viewsety), `properties.py`, `tenants.py`, `leases.py` (smlouvy, předpisová pravidla, dodatky), `lease_documents.py` (dokumenty a podpisy). `leasing.api.X` zůstává přes `__init__.py`. Největší soubor má 390 řádků.
   - `LeaseDetail.tsx` (632 řádků → 196) rozdělený do `components/LeaseHistory.tsx`, `LeasePayments.tsx`, `LeaseChargeForms.tsx`, `LeaseDraftPanel.tsx`.
   - Dvojí `_base()` v `portal/invites.py` a `organizations/members.py` nahradilo `mailing.app_url(path)`.
   - *Ověření*: seznam URL (resolver, 177 rout včetně tříd a akcí) je shodný s `main`. `uv run pytest` prošlo, `ruff` čistý, `npx tsc -b` a `npm run lint` bez chyb, `npx playwright test` → 34 passed.
   - *Další krok*: příkaz pro založení účtu a organizací a runbook resetu produkce (#49).
-- **6. prosince 2026 — Úklid mrtvého kódu před resetem produkce** (#52, část #49; větev `cleanup-dead-code`, nenasazeno).
+- **6. prosince 2026 — Úklid mrtvého kódu před resetem produkce** (#52, část #49; větev `cleanup-dead-code`, nasazeno).
   - Smazané: `reset_to_uuid` (nahradí ho reset produkce), endpoint `GET /api/orgs/<org>/income/` a `ledger.services.income_by_month` (frontend je nevolal, jen `test_pilot`), nepoužité `ui/field.tsx` a `ui/select.tsx`, zbytečné exporty typů v `lib/types.ts` a `NewTenantButton`, nepoužitý import v `e2e/lease.spec.ts`.
   - Audit: vulture nad backendem bez mrtvých funkcí (zbytek jsou DRF akce, signály, adaptéry). `npx knip` hlásí už jen exporty generovaných `src/components/ui/*` a `site/site.css` (statický web), ty zůstávají.
   - *Ověření*: `uv run pytest` prošlo, `ruff` čistý, `npx tsc -b` a `npm run lint` bez chyb, `npx playwright test` → 34 passed.
   - *Další krok*: refaktoring (#53), pak příkaz pro založení účtu a organizací a runbook resetu (#49).
-- **6. prosince 2026 — Koncept a spuštění nájmu, Očekáváno jen z předpisů, spolehlivé vystavování** (#41, #43; větev `ocekavane-predpisy`, nenasazeno).
+- **6. prosince 2026 — Koncept a spuštění nájmu, Očekáváno jen z předpisů, spolehlivé vystavování** (#41, #43; větev `ocekavane-predpisy`, nasazeno).
   - *Vystavování*: úloha `generate-monthly-charges` běží podle hodin (`crontab(minute=5)`), ne „24 h od startu beat“. Beat drží stav v `/tmp`, takže se po každém nasazení interval začínal znovu a úloha v provozu nikdy neproběhla (log beat 6. 12.: jen `fetch-bank-notices`, v produkci 0 předpisů).
   - *Koncept a spuštění*: průvodce zakládá koncept (volba „Spustit nájem hned“ výchozí vypnutá). `GET/POST …/leases/<id>/start/` (`ledger.services.start_preview`, `start_lease`): náhled a spuštění vystaví měsíce od začátku nájmu do příštího (`past: false` vynechá uplynulé). Stav smlouvy úpravou změnit nejde. Detail konceptu má panel „Koncept smlouvy“ a dialog s náhledem předpisů a volbou „Vystavit i uplynulé měsíce“. Aktivní smlouva založená přes API, nebo nové pravidlo u aktivní smlouvy, vystaví hned, co má existovat (`issue_due`).
   - *Přehled*: `expected` = jen vystavené předpisy splatné v měsíci, `expected_by_period` (rozpad „Za leden · 25 000 Kč“), `missing`/`missing_leases` místo dřívějšího dopočtu `planned`. Karta upozorní na chybějící předpis.
   - *Ověření*: `uv run pytest` → 137 passed (nové `tests/test_lease_start.py`: 6. 12. → prosinec 1. 12. + leden 15. 12., od 1. 10. → říjen až leden, bez uplynulých jen prosinec a leden, pozdější začátek čeká, API včetně 409 při opakování a 400 při změně stavu, plán crontab). Nové e2e `lease-start.spec.ts` (desktop i mobil, axe dialogu). Vzhled karty, panelu a dialogu zkontrolovaný v prohlížeči.
-- **6. prosince 2026 — Nestabilní axe kontrast v `bank.spec.ts`** (PR #47, nenasazeno).
+- **6. prosince 2026 — Nestabilní axe kontrast v `bank.spec.ts`** (PR #47, nasazeno v d5f90f2).
   - Na stránce Platby se hláška o výsledku (např. „Avízo je načtené…“) zobrazila dřív, než se znovu načetly seznamy, a tlačítka byla do té doby zakázaná (`opacity-50`). Test po hlášce spustil axe, během kontroly se tlačítka povolila a axe je změřil v půlce přechodu průhlednosti (kontrast 3,07 a 2,31). Teď se hláška nastaví až po načtení seznamů (`frontend/src/pages/Bank.tsx`).
   - *Ověření*: před opravou 1 selhání z 10–15 opakování (`npx playwright test e2e/bank.spec.ts --project desktop --repeat-each 15`), po opravě 40/40 na desktopu a 20/20 na mobilu, celá sada 32 passed, lint a `tsc` čisté.
-- **6. prosince 2026 — UUID identifikátory** (PR #45, nenasazeno).
+- **6. prosince 2026 — UUID identifikátory** (PR #45, nasazeno v d5f90f2).
   - Všech 16 modelů aplikace má primární klíč UUIDv7 (`config/ids.py`: 74 náhodných bitů, začátek je čas vzniku, takže řazení podle `id` dál znamená pořadí vzniku, na kterém stojí např. pořadí podepisujících nebo předpisů se stejnou splatností). Uživatelé Django (`auth.User`) zůstávají celočíselní, v URL ani API se neobjevují.
   - Migrace všech pěti aplikací přegenerované od `0001_initial` (zachované `BtreeGistExtension`). URL `<uuid:…>`, ID od klienta (`order` u fotek, `?lease=` u plateb, `lease` při zápisu avíza) přes `parse_id`: neplatné ID je 404/400, ne chyba 500. Frontend: ID jsou řetězce.
   - `reset_to_uuid` byl jednorázový převod; po rozhodnutí resetovat produkci (#49) smazán v #52.
   - *Ověření*: `uv run pytest` → vše prošlo (nové `tests/test_ids.py`: verze 7 a rostoucí pořadí 5000 ID, řazení podle vzniku, neplatná ID v URL a parametrech → 404 / prázdný seznam, avízo s neplatnou smlouvou → 400). `makemigrations --check` bez změn. `npx playwright test` → 31 passed, 1 nestabilní axe kontrast v `bank.spec.ts` (stejně jako na `main`, při opakování 9 z 10 prošlo). `reset_to_uuid` vyzkoušený na vývojové databázi se starým schématem: 2 organizace s adresami pro avíza a 3 členství zachované, druhý běh nic nedělá, `migrate --check` čisté.
   - *Nasazení*: resetem produkce v #49 (čeká na pokyn).
 
-- **5. prosince 2026 — Skutečná IP adresa za Caddy** (PR #39, nenasazeno).
+- **5. prosince 2026 — Skutečná IP adresa za Caddy** (PR #39, nasazeno v d5f90f2).
   - Příznak v provozu: záznam o podpisu ukazoval IP `172.18.0.6` (kontejner Caddy). `client_ip` četl `REMOTE_ADDR`; stejně tak limity přihlášení v allauth, takže všichni návštěvníci sdíleli jeden limit.
   - Oprava: při `DJANGO_BEHIND_PROXY=1` (v provozu nastaveno) bere `signing.api.client_ip` poslední položku `X-Forwarded-For` a `ALLAUTH_TRUSTED_PROXY_COUNT = 1`.
   - *Ověření*: `tests/test_client_ip.py` (za proxy poslední položka, podvržená dřívější položka se ignoruje, bez proxy se hlavička nečte), `uv run pytest` → 124 passed. Lokálně `caddy:2-alpine` s `reverse_proxy` a ozvěnou hlaviček: podvržené `X-Forwarded-For: 6.6.6.6` Caddy nahradil adresou spojení.
   - *Čeká*: po nasazení podepsat zkušební dokument a zkontrolovat, že se ukáže veřejná IP. Podpisy uložené před opravou mají v záznamu IP Caddy.
-- **5. prosince 2026 — HTML šablony e-mailů** (PR #38, nenasazeno).
+- **5. prosince 2026 — HTML šablony e-mailů** (PR #38, nasazeno v d5f90f2).
   - Nová aplikace `backend/mailing/`: `Email` (oslovení, odstavce, jedno tlačítko, poznámky, preheader, organizace) se vykreslí společnou HTML šablonou (tabulky a inline styly kvůli Outlooku, barvy z DESIGN.md, logo, tlačítko s odkazem i pod ním, patička s webem a zásadami) a textovou alternativou. `b()` zvýrazní hodnotu tučně; veškerý text se escapuje.
   - Na šablonu převedeno všech pět e-mailů: pozvánka do organizace, pozvánka do portálu (i s dokumentem k podpisu), obnova hesla, upozornění na dokument k podpisu, podepsané PDF v příloze.
   - `manage.py email_preview --out DIR` vykreslí všechny e-maily s vymyšlenými daty v transakci, která se vrátí, nic neodešle.

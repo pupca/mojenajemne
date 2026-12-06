@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — Skript přes SSM skončil po prvním `docker compose exec`
+
+- **Příznak** — Kontrolní skript poslaný přes SSM (`echo $B64 | base64 -d | bash`) vypsal jen výstup prvního příkazu, další příkazy neproběhly a chyba nebyla žádná.
+- **Příčina** — skript čte bash ze stdin a `docker compose exec -T` si zbytek stdin vezme pro sebe.
+- **Prevence** — v takto posílaném skriptu dávej `docker compose exec -T … </dev/null` (nebo skript ulož do souboru a spusť `bash soubor`).
+- **Důkaz** — kontrola po nasazení `d5f90f2`: s `</dev/null` proběhly všechny příkazy.
+
 ### 6. prosince 2026 — Prettier bez konfigurace přeformátoval celé soubory
 
 - **Příznak** — PR #73 a #74 změnily stovky řádků v `LeaseDocuments.tsx`, `PortalLease.tsx` a `types.ts`: dvojité uvozovky a středníky místo stylu projektu.
