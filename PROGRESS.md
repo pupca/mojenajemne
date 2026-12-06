@@ -12,7 +12,12 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Kontakt na pronajímatele v portálu a v e-mailech** (#101; větev `landlord-contact`, čeká na merge, **nenasazeno**).
+- **6. prosince 2026 — Portál: přestavba na Přehled, Platby a Dokumenty** (#103; větev `portal-redesign`, čeká na merge, **nenasazeno**). Další krok: nastavení nájemníka mimo hlavní stránku #102 (panel upozornění je zatím dole na Přehledu, odkazy `#upozorneni` z e-mailů fungují).
+  - Backend: portálová `history/` vrací měsíce s `payments` přijatými v daném měsíci (`_statement` v `portal/api.py`), měsíc jen s platbou má řádek se `status: null`.
+  - Frontend: `pages/portal/PortalLease.tsx` (rozvržení, kontext smlouvy, navigace `LeaseNav`, Přehled), `PortalPayments.tsx`, `PortalDocuments.tsx`, sdílené `parts.tsx` (`PayDialog`, `ActionCard`, `SignDialog`, `LandlordPanel`, `Pager`, …). Trasa `/portal/:leaseId/*`. Podpisový dialog bere dokument z obnoveného seznamu k podpisu (podpis dalšího nájemníka po nájemníkovi).
+  - *Ověření*: `tests/test_portal_statement.py` (měsíce s předpisy a platbami, storno se nepočítá, měsíc jen s platbou, cizí nájemník 404). `pytest` → 241 passed, ruff čistý, lint bez chyb. E2E upravené `signing.spec.ts` (nový test přehled → zaplatit → platby → dokumenty, podpis a stránkování na stránce Dokumenty) a `deposits.spec.ts` (Zaplatit jistotu s QR v dialogu); `npx playwright test` → 56 passed (desktop i mobil). Přehled, dialog Zaplatit a Platby prohlédnuté v lokálním portálu na mobilu.
+
+- **6. prosince 2026 — Kontakt na pronajímatele v portálu a v e-mailech** (#101; mergnuto v PR #108, **nenasazeno**).
   - `organizations/landlord.py`: `card()` (profil a kontakty označené „ukázat nájemníkům“; bez profilu a kontaktů e-mail prvního vlastníka), `reply_to()`, `footer()`, `address_tenant()`. `mailing.Email` má `reply_to` a `contact`; šablony e-mailu mají v patičce „Na tento e-mail můžete odpovědět, odpověď dostane …“ a kontakty (HTML escapované). Zapojeno do e-mailů nájemníkům: platba přijata, mimořádný předpis, upomínka, pozvánka a žádost o podpis, podepsaný dokument. E-maily správcům beze změny.
   - Portál: `landlord` v detailu smlouvy (`portal/api.py`), karta „Váš pronajímatel“ (`LandlordPanel` v `PortalLease.tsx`) s odkazy `tel:` a `mailto:` místo věty „Dotazy … řešte s pronajímatelem.“ Umístění karty dořeší přestavba portálu #103.
   - *Ověření*: `tests/test_landlord_contact.py` (karta jen se zveřejněnými kontakty, záloha na e-mail vlastníka, Reply-To a patička v textu i HTML, pořadí záloh Reply-To, escapování jména, e-maily správcům bez Reply-To). `pytest` → 239 passed, ruff čistý. E2E `landlord.spec.ts` rozšířený o kartu v portálu nájemníka (odkazy, axe), `npx playwright test` → 56 passed. Karta prohlédnutá v lokálním portálu na mobilu.

@@ -14,6 +14,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from core.bank import BankAccountError, spayd
+from core.dates import month_start
 from leasing.models import ChargeRule, Lease, LeaseDocument
 from ledger import services as ledger
 from ledger.models import Payment
@@ -156,11 +157,42 @@ def lease_detail(request, lease_id):
     )
 
 
+def _statement(lease: Lease) -> list[dict]:
+    """Per month, newest first: the charges with their status, and the payments received then.
+
+    The ledger counts payments towards the oldest charges (`paid`); `payments` only says what
+    arrived in that month, so a month with a payment and no charge gets a row of its own (#103).
+    """
+    rows = {row["period"]: {**row, "payments": []} for row in ledger.monthly_history(lease)}
+    received = Payment.objects.filter(lease=lease, cancelled_at__isnull=True).order_by(
+        "-received_on", "-id"
+    )
+    for payment in received:
+        key = month_start(payment.received_on)
+        row = rows.setdefault(
+            key,
+            {
+                "period": key,
+                "due_date": None,
+                "charged": 0,
+                "paid": 0,
+                "remaining": 0,
+                "status": None,
+                "items": [],
+                "payments": [],
+            },
+        )
+        row["payments"].append(
+            {"id": payment.id, "received_on": payment.received_on, "amount": payment.amount}
+        )
+    return [rows[key] for key in sorted(rows, reverse=True)]
+
+
 @api_view(["GET"])
 def history(request, lease_id):
-    """Charges per month, newest first, a page at a time."""
+    """Months with their charges and received payments, newest first, a page at a time."""
     lease = _lease(request.user, lease_id)
-    return Response(_page(request, ledger.monthly_history(lease)))
+    return Response(_page(request, _statement(lease)))
 
 
 @api_view(["GET"])

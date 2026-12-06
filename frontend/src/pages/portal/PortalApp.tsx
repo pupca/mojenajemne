@@ -27,10 +27,10 @@ export function PortalApp() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl space-y-4 p-4 pb-12">
+      <main className="mx-auto max-w-3xl space-y-4 p-4 pb-28 sm:pb-12">
         <Routes>
           <Route path="/portal" element={<PortalHome />} />
-          <Route path="/portal/:leaseId" element={<PortalLease />} />
+          <Route path="/portal/:leaseId/*" element={<PortalLease />} />
           <Route path="*" element={<Navigate to="/portal" replace />} />
         </Routes>
       </main>

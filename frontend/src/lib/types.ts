@@ -473,7 +473,13 @@ export type PortalPage<T> = {
   pages: number
 }
 
-export type PortalHistoryRow = HistoryRow
+/** A month of the portal history (#103): its charges and the payments received in it. */
+export type PortalHistoryRow = Omit<HistoryRow, 'status' | 'due_date'> & {
+  /** Null for a month with payments only. */
+  status: MonthStatus | null
+  due_date: string | null
+  payments: PortalPayment[]
+}
 
 export type PortalPayment = { id: string; received_on: string; amount: number }
 
