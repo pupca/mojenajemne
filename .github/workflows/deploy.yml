@@ -37,7 +37,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run python manage.py makemigrations --check --dry-run
         env: { DJANGO_DEBUG: "1" }
-      - run: uv run pytest
+      # Coverage (#128): the report in the log and as a summary of the run.
+      - run: uv run pytest --cov --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY"
 
   frontend:
     runs-on: ubuntu-latest
@@ -86,6 +87,15 @@ jobs:
       - name: Playwright + axe (390 and 1440 px)
         working-directory: frontend
         run: npx playwright test --trace off
+        env: { COVERAGE: "1" }
+      # Frontend coverage from the e2e tests (#128, frontend/e2e/coverage.ts).
+      - name: Coverage summary
+        working-directory: frontend
+        run: cat coverage/e2e/coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/e2e/
       - if: always()
         uses: actions/upload-artifact@v4
         with:

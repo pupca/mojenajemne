@@ -2,6 +2,8 @@
 import { execFileSync } from 'node:child_process'
 import AxeBuilder from '@axe-core/playwright'
 import { test as base, expect, type Page, type TestInfo } from '@playwright/test'
+import MCR from 'monocart-coverage-reports'
+import { COVERAGE, coverageOptions } from './coverage'
 import { BACKEND_DIR, DEMO_PASSWORD, PYTHON, backendEnv } from './env'
 
 export type Demo = {
@@ -30,7 +32,7 @@ function seed(ns: string): Demo {
   return { ns, email, manager: email('spravce@pilot.test'), ...ids }
 }
 
-export const test = base.extend<{ freshDemo: Demo }, { demo: Demo }>({
+export const test = base.extend<{ freshDemo: Demo; jsCoverage: void }, { demo: Demo }>({
   demo: [
     // Playwright requires the (empty) fixtures object pattern here.
     // eslint-disable-next-line no-empty-pattern
@@ -43,6 +45,22 @@ export const test = base.extend<{ freshDemo: Demo }, { demo: Demo }>({
   freshDemo: async ({ demo }, provide, testInfo) => {
     await provide(seed(`${demo.ns}-${testInfo.testId.slice(0, 8)}-${testInfo.repeatEachIndex}-${testInfo.retry}`))
   },
+  /** With COVERAGE=1, the test page's JS coverage goes to the e2e coverage report (e2e/coverage.ts). */
+  jsCoverage: [
+    async ({ page }, provide) => {
+      if (!COVERAGE) return provide()
+      const start = () => page.coverage.startJSCoverage({ resetOnNavigation: false })
+      const save = async () => void (await MCR(coverageOptions).add(await page.coverage.stopJSCoverage()))
+      // A full page load drops the previous document's counts in V8, so save them first.
+      const { goto, reload } = page
+      page.goto = async (...args) => (await save(), await start(), goto.apply(page, args))
+      page.reload = async (...args) => (await save(), await start(), reload.apply(page, args))
+      await start()
+      await provide()
+      await save()
+    },
+    { auto: true },
+  ],
 })
 
 /** A name suffix unique within the worker's namespace, also across --repeat-each and retries. */

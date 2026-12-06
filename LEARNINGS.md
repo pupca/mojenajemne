@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — Pokrytí z Playwright ztratí kód před `page.goto`
+
+- **Příznak** — V pokrytí frontendu z e2e testů měl `AdminLeaseLedger.tsx` jen 16 % řádků, ačkoli `admin-ledger.spec.ts` jeho komponenty vykreslí. Ani spuštění jen tohoto specu nepomohlo (15 z 92 řádků).
+- **Příčina** — `page.coverage.stopJSCoverage()` vrátí počty jen pro dokument, který je otevřený. Test na konci přejde přes `page.goto('/admin/audit')`, takže počty z předchozího načtení stránky se ztratí i při `resetOnNavigation: false`. Zůstane jen kód, který proběhl při importu modulu.
+- **Prevence** — Fixture `jsCoverage` (`frontend/e2e/fixtures.ts`) před každým `page.goto` a `page.reload` pokrytí uloží a začne měřit znovu.
+- **Ověření** — #128: stejný spec s touto úpravou má 85 z 92 řádků.
+
 ### 6. prosince 2026 — Dvě session na jednom stroji si navzájem shodí testy
 
 - **Příznak** — `pytest` skončil chybami `database "test_mojenajemne" already exists` a `is being accessed by other users` u všech testů, i když kód byl v pořádku.

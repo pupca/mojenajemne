@@ -6,6 +6,8 @@ import { BACKEND_DIR, BACKEND_URL, BASE_URL, PYTHON, backendEnv } from './e2e/en
 // (e2e/fixtures.ts), which lets tests run in parallel. See README, "E2E testy".
 export default defineConfig({
   testDir: './e2e',
+  // Coverage with COVERAGE=1 (#128, e2e/coverage.ts).
+  globalSetup: './e2e/coverage-setup.ts',
   timeout: 30_000,
   // Four workers against the Vite dev server load ~100 unbundled modules per navigation; under that
   // load the page can stop rendering for a few seconds after a reload (#116), longer than the default 5 s.

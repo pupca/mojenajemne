@@ -22,6 +22,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "pytest-django>=4.14.0",
     "ruff>=0.17.6",
 ]
@@ -30,6 +31,26 @@ dev = [
 DJANGO_SETTINGS_MODULE = "config.test_settings"
 python_files = ["tests.py", "test_*.py"]
 addopts = "-q"
+
+# Coverage on request: `uv run pytest --cov` (see README, "Pokrytí testy").
+[tool.coverage.run]
+source = ["."]
+omit = [
+    "*/migrations/*",
+    "tests/*",
+    "manage.py",
+    "config/test_settings.py",
+    # Development commands, exercised by the e2e suite and by hand.
+    "*/management/commands/seed_demo.py",
+    "*/management/commands/e2e_db.py",
+    "*/management/commands/email_preview.py",
+    "*/management/commands/ingest_bank_notice.py",
+]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = true
+sort = "cover"
 
 [tool.ruff]
 line-length = 100

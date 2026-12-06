@@ -107,6 +107,17 @@ npx playwright test e2e/signing.spec.ts --project desktop   # jen jeden spec, p�
 
 Snímky obrazovky se ukládají do `frontend/test-results/`. Kompletní sadu všech obrazovek pro revizi návrhu (1440 a 390 px) uloží `e2e/screens.spec.ts` do `frontend/test-results/screens/`. Komponenty UI jsou ze shadcn/ui (`frontend/components.json`). Další přidáš příkazem `cd frontend && npx shadcn@latest add <komponenta>`.
 
+#### Pokrytí testy
+
+```sh
+cd backend && uv run pytest --cov              # po souborech, seřazeno od nejméně pokrytých
+cd frontend && COVERAGE=1 npx playwright test  # pokrytí frontendu z e2e testů
+```
+
+- Backend měří coverage.py (`pytest-cov`, nastavení v `backend/pyproject.toml`). Migrace, testy a vývojové příkazy (`seed_demo`, `e2e_db`, `email_preview`, `ingest_bank_notice`) se nepočítají.
+- Frontend nemá unit testy. Pokrytí se sbírá z e2e testů: Chromium (V8) zaznamená pokrytí stránky `page` každého testu a přes source mapy Vite ho přiřadí souborům v `src/` (`frontend/e2e/coverage.ts`). Před každým `page.goto` a `page.reload` se pokrytí uloží, protože úplné načtení stránky v V8 smaže počty předchozího dokumentu. Stránky z dalších kontextů (např. portál nájemníka v `browser.newContext()`) se nepočítají. Souhrn se vypíše na konci a HTML report je v `frontend/coverage/e2e/index.html`.
+- Workflow `deploy` vypíše oba souhrny v přehledu běhu a HTML report frontendu přiloží jako artefakt `frontend-coverage`. Minimální hranice zatím není.
+
 ### Nasazení
 
 Pull requesty se slučují do `main` po místním ověření, CI na nich neběží. Kontroly (backend, frontend, E2E, Docker) spouští až push do větve `deploy`:

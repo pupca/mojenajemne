@@ -10,6 +10,7 @@ media/
 staticfiles/
 .pytest_cache/
 coverage/
+.coverage
 test-results/
 playwright-report/
 .mail/
