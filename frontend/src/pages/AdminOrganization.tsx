@@ -4,7 +4,7 @@
  * Every change goes to the audit on the server.
  */
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Building2, ChevronLeft, PauseCircle } from 'lucide-react'
 import {
   Dialog,
@@ -21,6 +21,7 @@ import { formatDateTime } from '../lib/format'
 import type { AdminOrganizationDetail, OrganizationNotifySettings } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useSubmit } from '../lib/useSubmit'
+import { AdminLeasesSection } from './AdminLease'
 import { InviteButton, MembersTable } from './OrganizationMembers'
 import { Switch, TENANT_SWITCHES } from './OrganizationNotifications'
 
@@ -99,7 +100,9 @@ export function AdminOrganizationDetailPage() {
   const url = `/api/admin/organizations/${orgId}/`
   const { data: org, error, reload } = useApi<AdminOrganizationDetail>(url)
   const [inviting, setInviting] = useState(false)
-  const [message, setMessage] = useState('')
+  // A lease deleted on its own page (#121) comes back here with a message.
+  const { state } = useLocation() as { state: { message?: string } | null }
+  const [message, setMessage] = useState(state?.message ?? '')
   const [saveError, setSaveError] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -201,6 +204,8 @@ export function AdminOrganizationDetailPage() {
               }}
             />
           </section>
+
+          <AdminLeasesSection orgId={org.id} />
 
           <Panel aria-labelledby="notify-heading" className="space-y-3">
             <div>
