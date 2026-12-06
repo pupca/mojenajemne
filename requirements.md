@@ -72,7 +72,7 @@ Správce může být členem více organizací. Oprávnění na serveru vždy ov
 | Platba ke smlouvě | Přijatá platba se po identifikaci váže ke smlouvě, ne ke konkrétnímu předpisu. Nepřiřazená platba čeká ve frontě. Viz rozhodnutí o saldu výše. |
 | Dokument, vyúčtování a audit | Dokumenty ke smlouvě (typ, volitelná vazba na dodatek, příznak zveřejnění nájemníkovi) s verzemi, podklady a vydané vyúčtování, audit změn předpisů, alokací, dokumentů a doručování. |
 
-Počítej částky v haléřích nebo pomocí databázového desetinného typu. VS uchovávej jako text. Normalizuj české účty včetně předčíslí a kódu banky, s podporou českého IBAN. U smluv bez VS může správce přidat unikátní platební referenci pro budoucí platby a zveřejnit ji v portálu. Stávající platby bez VS musí systém umět zpracovat podle účtu plátce nebo ručně.
+Počítej částky v haléřích nebo pomocí databázového desetinného typu. VS uchovávej jako text. VS je v organizaci jedinečný (porovnává se bez úvodních nul, stejně jako při párování plateb); smlouvu s VS jiné smlouvy organizace nejde uložit, prázdný VS je povolený. U pole VS je tlačítko „Vygenerovat“, které vyplní náhodné šestimístné číslo volné v organizaci (rozhodnutí zadavatele 6. 12. 2026, #63). Normalizuj české účty včetně předčíslí a kódu banky, s podporou českého IBAN. U smluv bez VS může správce přidat unikátní platební referenci pro budoucí platby a zveřejnit ji v portálu. Stávající platby bez VS musí systém umět zpracovat podle účtu plátce nebo ručně.
 
 ## Dodatky a změny smlouvy
 

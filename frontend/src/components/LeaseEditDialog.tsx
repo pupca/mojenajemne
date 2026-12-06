@@ -12,6 +12,7 @@ import { ApiError, api } from '../lib/api'
 import type { Lease } from '../lib/types'
 import { useSubmit } from '../lib/useSubmit'
 import { Button, Field, Notice } from './app-ui'
+import { VariableSymbolField } from './VariableSymbolField'
 
 type Props = {
   orgId: string
@@ -37,6 +38,7 @@ export function LeaseEditDialog({ orgId, lease, open, onClose, onSaved }: Props)
         ) : (
           <EditForm
             url={url}
+            orgId={orgId}
             lease={lease}
             onCancel={close}
             onDelete={() => setDeleting(true)}
@@ -61,12 +63,14 @@ function Hint({ id, children }: { id: string; children: string }) {
 
 function EditForm({
   url,
+  orgId,
   lease,
   onCancel,
   onDelete,
   onSaved,
 }: {
   url: string
+  orgId: string
   lease: Lease
   onCancel: () => void
   onDelete: () => void
@@ -147,11 +151,9 @@ function EditForm({
         </Hint>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Variabilní symbol"
-          name="variable_symbol"
+        <VariableSymbolField
+          orgId={orgId}
           id="lease-vs"
-          inputMode="numeric"
           defaultValue={lease.variable_symbol}
           error={errors.variable_symbol}
         />

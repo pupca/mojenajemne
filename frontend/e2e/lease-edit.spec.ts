@@ -13,7 +13,12 @@ test('správce upraví dobu nájmu a platební údaje a smaže smlouvu bez histo
   await dialog.getByRole('button', { name: 'Uložit' }).click()
   await expect(dialog.getByText('Variabilní symbol může obsahovat jen číslice.')).toBeVisible()
   await expectAccessible(page)
-  await dialog.getByLabel('Variabilní symbol').fill('2026777')
+  // Another lease of the organization has this VS (#63).
+  await dialog.getByLabel('Variabilní symbol').fill('2024001')
+  await dialog.getByRole('button', { name: 'Uložit' }).click()
+  await expect(dialog.getByText('Tento variabilní symbol už má jiná smlouva. Vygenerujte jiný.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Vygenerovat' }).click()
+  await expect(dialog.getByLabel('Variabilní symbol')).toHaveValue(/^[1-9]\d{5}$/)
   await dialog.getByLabel('Den splatnosti').fill('20')
   await dialog.getByRole('button', { name: 'Uložit' }).click()
   await expect(page.getByText('Smlouva je uložená.')).toBeVisible()

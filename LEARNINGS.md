@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — Prettier bez konfigurace přeformátoval celé soubory
+
+- **Příznak** — PR #73 a #74 změnily stovky řádků v `LeaseDocuments.tsx`, `PortalLease.tsx` a `types.ts`: dvojité uvozovky a středníky místo stylu projektu.
+- **Příčina** — frontend neměl konfiguraci Prettieru a `npx prettier --write` použil výchozí styl.
+- **Prevence** — `frontend/.prettierrc.json` (`singleQuote`, bez `semi`, `printWidth` 120). Tyto volby reprodukují původní soubory beze změny. Prettier spouštěj jen na soubory, které měníš, a zkontroluj `git diff --stat`.
+- **Důkaz** — `npx prettier --single-quote --no-semi --print-width 120` nad verzí `67bcca7` souborů `LeaseDocuments.tsx` a `types.ts` → 0 změněných řádků. Formát vrácen v PR k #63.
+
 ### 6. prosince 2026 — QR platba s hlavičkou SPA banka odmítla
 
 - **Příznak** — Bankovní aplikace hlásí u QR z portálu „Načítaný QR kód je nevalidní nebo neobsahuje informace pro domácí nebo SEPA platbu“.

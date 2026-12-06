@@ -183,6 +183,15 @@ class Lease(models.Model):
                 condition=Q(end_date__isnull=True) | Q(end_date__gte=F("start_date")),
                 name="lease_end_after_start",
             ),
+            # One VS per organization, compared without leading zeros like the bank matching
+            # (banking.services._vs); empty is allowed (#63).
+            models.UniqueConstraint(
+                F("organization"),
+                Func(F("variable_symbol"), models.Value("0"), function="LTRIM"),
+                condition=~Q(variable_symbol=""),
+                name="lease_variable_symbol_unique",
+                violation_error_message="Tento variabilní symbol už má jiná smlouva.",
+            ),
         ]
 
     def __str__(self) -> str:
