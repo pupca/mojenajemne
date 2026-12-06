@@ -4,6 +4,12 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — QR platba s hlavičkou SPA banka odmítla
+
+- **Příznak** — Bankovní aplikace hlásí u QR z portálu „Načítaný QR kód je nevalidní nebo neobsahuje informace pro domácí nebo SEPA platbu“.
+- **Příčina** — `core/bank.py` skládal `SPA*1.0*…` místo `SPD*1.0*…` (SPAYD, qr-platba.cz). Test měl stejnou chybu přímo v očekávaném řetězci, takže ji potvrzoval.
+- **Prevence** — Formáty pro cizí aplikace testuj proti specifikaci (hlavička, povolené klíče, tvar hodnot), ne jen proti výstupu vlastního kódu. Zprávu do QR posílej bez diakritiky.
+- **Důkaz** — `backend/tests/test_spayd.py`; ověření v bance po nasazení (#68).
 ### 6. prosince 2026 — Caddy přepisoval X-Frame-Options z backendu
 
 - **Příznak** — Náhled PDF v dialogu podpisu v portálu se v produkci nezobrazí (ikona chyby v `<iframe>`), lokálně funguje.

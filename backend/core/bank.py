@@ -1,6 +1,7 @@
 """Czech bank account numbers, IBAN and the QR payment string (SPAYD / QR Platba)."""
 
 import re
+import unicodedata
 
 _ACCOUNT = re.compile(r"^(?:(\d{1,6})-)?(\d{2,10})/(\d{4})$")
 _WEIGHTS = [6, 3, 7, 9, 10, 5, 8, 4, 2, 1]
@@ -47,15 +48,20 @@ def spayd(
     message: str = "",
     due_date=None,
 ) -> str:
-    """Build the QR Platba string, e.g. SPA*1.0*ACC:CZ..*AM:8000.00*CC:CZK*X-VS:123."""
-    parts = ["SPA", "1.0", f"ACC:{czech_account_to_iban(account)}"]
+    """Build the QR Platba string (SPAYD 1.0, qr-platba.cz), e.g.
+    SPD*1.0*ACC:CZ..*AM:8000.00*CC:CZK*MSG:Najem Byt 2B*X-VS:123.
+
+    The header is SPD (#68: SPA was refused by every bank app). The message is plain ASCII:
+    some banks cannot read diacritics in it."""
+    parts = ["SPD", "1.0", f"ACC:{czech_account_to_iban(account)}"]
     if amount_halere > 0:
         parts.append(f"AM:{amount_halere // 100}.{amount_halere % 100:02d}")
     parts.append("CC:CZK")
     if due_date:
         parts.append(f"DT:{due_date:%Y%m%d}")
     if message:
-        clean = message.replace("*", " ")[:60]
+        ascii_only = unicodedata.normalize("NFKD", message).encode("ascii", "ignore").decode()
+        clean = " ".join(ascii_only.replace("*", " ").split())[:60]
         parts.append(f"MSG:{clean}")
     if variable_symbol:
         parts.append(f"X-VS:{variable_symbol}")

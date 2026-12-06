@@ -12,6 +12,9 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Oprava QR platby** (#68; větev `qr-spd-header`, nenasazeno).
+  - `core/bank.py` `spayd()`: hlavička `SPD*1.0*` místo chybného `SPA*1.0*`, `MSG` bez diakritiky a vícenásobných mezer (nejvýš 60 znaků). Platí pro QR v portálu i v detailu smlouvy.
+  - *Ověření*: nový `tests/test_spayd.py` (rozbor řetězce podle SPAYD: hlavička, klíče, IBAN, `AM` na dvě desetinná místa, `DT`, ASCII zpráva), opravený `test_pilot.py`, `uv run pytest` prošlo. Načtení v bankovní aplikaci čeká na nasazení.
 - **6. prosince 2026 — Náhled PDF v portálu v produkci** (#65; větev `pdf-frame-header`, nenasazeno).
   - Caddy (`frontend/Caddyfile`, `security_headers`) nastavuje `?X-Frame-Options "DENY"` jen odpovědím bez vlastní hlavičky, takže soubor k podpisu si ponechá `SAMEORIGIN` z backendu.
   - *Ověření*: `frontend/check-caddy-headers.sh` na `caddy:2-alpine` se stejným blokem hlaviček a testovacím backendem: `/api/frame` → `SAMEORIGIN`, `/api/plain` a statický soubor → `DENY`. Se starou konfigurací skript selže (`DENY`). `caddy validate` celého Caddyfile → `Valid configuration`. Skript běží v CI jobu `docker`. Náhled v produkci se ověří po nasazení.
