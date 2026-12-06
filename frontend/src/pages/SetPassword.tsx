@@ -16,7 +16,7 @@ export function SetPassword({ uid, token }: { uid: string; token: string }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    document.title = 'Nastavení hesla · Moje nájemné'
+    document.title = 'Nastavení hesla · MojeNajemne.cz'
     api<{ email: string }>('/api/auth/password/check/', { method: 'POST', json: { uid, token } })
       .then((r) => setEmail(r.email))
       .catch((e) => setInvalid(e instanceof ApiError ? e.message : 'Odkaz se nepodařilo ověřit.'))
@@ -78,7 +78,7 @@ export function ForgotPassword() {
   const [sent, setSent] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    document.title = 'Zapomenuté heslo · Moje nájemné'
+    document.title = 'Zapomenuté heslo · MojeNajemne.cz'
   }, [])
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

@@ -12,6 +12,12 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Nové logo a název MojeNajemne.cz** (#40; větev `logo`, čeká na merge, **nenasazeno**). Zadavatel vybral z pěti návrhů variantu B (dům s fajfkou) a název psaný dohromady s .cz.
+  - Značka: `BrandMark` a `Logo` v `components/Layout.tsx` (aplikace, administrace, portál, přihlášení), `public/favicon.svg`, `apple-touch-icon.png`, `logo-mark.png` (hlavička e-mailu, URL ze `SITE_BASE_URL`). Veřejný web (`site/*.html`) má stejnou značku v hlavičce.
+  - Název „Moje nájemné“ → „MojeNajemne.cz“ v titulcích, e-mailech (hlavička, texty, odesílatel `DEFAULT_FROM_EMAIL`), podpisové stránce PDF a na webu. DESIGN.md (značka), requirements.md (název).
+  - Odesílatel v produkci se bere z SSM (`infra/terraform/parameters.tf`); změní se až po `terraform apply`, do té doby chodí jako „Moje nájemné“.
+  - *Ověření*: `uv run pytest` → 221 passed, ruff čistý, `tsc -b` a lint bez chyb, e2e → 54 passed (desktop i mobil). Hlavička aplikace a veřejného webu prohlédnutá v lokálním prohlížeči.
+
 - **6. prosince 2026 — Přihlásit se jako: bez omezení** (navazuje na #88; větev `impersonation-unrestricted`, **nenasazeno**). Rozhodnutí zadavatele: přepnutí slouží hlavně k testování, superadmin má umět všechno. Zrušené `deny_if_impersonating` (podpis správce i nájemníka, odmítnutí, heslo); pruh zůstává bez věty o blokaci, audit přepnutí a zachování `last_login` beze změny. *Ověření*: `tests/test_impersonation.py::test_after_switching_everything_works_like_for_the_user` (nájemník podepíše v portálu, obnova hesla projde, správce dokončí podpis), `uv run pytest`, e2e `platform-admin.spec.ts`.
 
 - **6. prosince 2026 — Přihlásit se jako uživatel z administrace** (#88; větev `impersonation`, čeká na merge, **nenasazeno**; #96 a #89 mergnuté v PR #97).

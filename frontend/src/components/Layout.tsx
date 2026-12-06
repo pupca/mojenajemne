@@ -2,9 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import {
   Building2,
+  Home,
   Check,
   ChevronsUpDown,
-  Home,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -51,13 +51,35 @@ import {
 } from '@/components/ui/sidebar'
 import { useSession } from '../session'
 
+/** The brand mark (#40): a house with a tick, "rent in order". Same drawing as public/favicon.svg. */
+export function BrandMark({ className = 'size-8' }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 48" className={`shrink-0 ${className}`}>
+      <rect width="48" height="48" rx="12" className="fill-brand" />
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="text-brand-foreground"
+      >
+        <path d="M12 23.5 24 13.5l12 10V35a1.5 1.5 0 0 1-1.5 1.5h-21A1.5 1.5 0 0 1 12 35Z" />
+        <path d="m18.6 27.4 3.9 3.9 7.2-7.6" />
+      </g>
+    </svg>
+  )
+}
+
+/** MojeNajemne.cz, written together (#40). */
 export function Logo({ className = '' }: { className?: string }) {
   return (
-    <span className={`flex items-center gap-2 font-display text-lg font-extrabold ${className}`}>
-      <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-brand-foreground">
-        <Home aria-hidden="true" className="size-4.5" strokeWidth={2.5} />
+    <span className={`flex items-center gap-2 font-display text-lg font-extrabold tracking-tight ${className}`}>
+      <BrandMark />
+      <span>
+        <span className="font-semibold text-muted-foreground">Moje</span>Najemne
+        <span className="text-brand-foreground">.cz</span>
       </span>
-      Moje nájemné
     </span>
   )
 }
@@ -82,9 +104,7 @@ const MAIN_NAV: NavItem[] = [
   { to: '/najemnici', label: 'Nájemníci', icon: Users, also: ['/smlouvy'] },
   { to: '/platby', label: 'Platby a banka', icon: Landmark },
 ]
-const LATER_NAV = [
-  { label: 'Vyúčtování', icon: Receipt },
-]
+const LATER_NAV = [{ label: 'Vyúčtování', icon: Receipt }]
 
 export function NavMenu({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
