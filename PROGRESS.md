@@ -12,6 +12,11 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Podpis dalšího nájemníka pod účtem nájemníka** (#80; větev `co-tenant-signing`, čeká na merge, **nenasazeno**).
+  - `Signer`: role `co_tenant` a odkaz `co_tenant` na `LeaseCoTenant`; `tenant` je účet, pod kterým podepisuje (migrace `signing.0002`). `request_signature(..., co_tenants=None)`: vybraní další nájemníci (výchozí všichni, cizí id → 400). V multipartu prázdná hodnota znamená nikoho.
+  - Portál: `next_signer` (nejdřív nájemník, pak další nájemníci), `sign/` a `decline/` berou `signer`. Další nájemník podepíše až po nájemníkovi (jinak 409), cizí nebo neplatné id → 403. Ověření je „portál nájemníka, společný účet smlouvy“. Podepsané PDF jde jen nájemníkovi a správci. Připomenutí a položka „Čeká na nájemníka“ v přehledu platí, dokud nepodepíšou všichni nájemníci.
+  - UI: výběr „Podepisují také další nájemníci“ při vyžádání podpisu (dialog dokumentu i nahrání). Dialog v portálu po podpisu nájemníka zůstane otevřený pro dalšího nájemníka („Podpis dalšího nájemníka: …“, „Podepsat za …“). Role „Další nájemník“ v seznamu podepisujících a na stránce „Podpisy“ jako nájemce.
+  - *Ověření*: `tests/test_co_tenant_signing.py` (výběr a cizí id, pořadí, neplatné id, `to_sign`, připomenutí, přehled, ověření a IP, PDF a příjemci e-mailu, výchozí všichni, odmítnutí dalším nájemníkem, nahrání bez dalších nájemníků). `uv run pytest` prošlo, `ruff check` čisté, `makemigrations --check` bez změn. `e2e/signing.spec.ts` „nájemnice podepíše v portálu za sebe i za dalšího nájemníka“ (axe). `npx playwright test` → 40 passed.
 - **6. prosince 2026 — Jeden nájemník na smlouvě, další nájemníci jako údaje smlouvy** (#78; větev `co-tenants`, čeká na merge, **nenasazeno**).
   - Model: `Lease.tenant` (povinný FK, `PROTECT`) místo M2M `tenants` a pole `contact`. Nový `LeaseCoTenant` (jméno, nepovinně e-mail, telefon a údaje do smlouvy, pořadí). `Lease.tenant_names` = nájemník a další nájemníci.
   - API: `tenant` / `new_tenant` (právě jedno při založení, `new_tenant` jen při založení), `tenant_detail`, `co_tenants` (při zápisu nahradí celý seznam, bez něj zůstane). Přehledy a souhrny vrací `tenant: {id, name}`. Portál, podpis a pozvánky pracují jen s `lease.tenant`. Seznam nájemníků další nájemníky neobsahuje.

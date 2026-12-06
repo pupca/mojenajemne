@@ -1,5 +1,7 @@
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
   Dialog,
@@ -245,5 +247,39 @@ function CoTenantsForm({
         </Button>
       </DialogFooter>
     </form>
+  )
+}
+
+/** Which co-tenants sign a document too: in the tenant's portal account, after the tenant (#80). */
+export function CoTenantSigners({
+  idPrefix,
+  coTenants,
+  value,
+  onChange,
+}: {
+  idPrefix: string
+  coTenants: CoTenant[]
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
+  if (!coTenants.length) return null
+  return (
+    <fieldset className="space-y-1">
+      <legend className="text-sm text-muted-foreground">
+        Podepisují také další nájemníci, v portálu nájemníka po něm:
+      </legend>
+      {coTenants.map((c) => (
+        <div key={c.id} className="flex min-h-11 items-center gap-2">
+          <Checkbox
+            id={`${idPrefix}-co-tenant-${c.id}`}
+            checked={value.includes(c.id)}
+            onCheckedChange={(v) => onChange(v === true ? [...value, c.id] : value.filter((id) => id !== c.id))}
+          />
+          <Label htmlFor={`${idPrefix}-co-tenant-${c.id}`} className="text-base font-normal">
+            {c.name}
+          </Label>
+        </div>
+      ))}
+    </fieldset>
   )
 }

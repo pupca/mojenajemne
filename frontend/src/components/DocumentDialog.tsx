@@ -15,9 +15,10 @@ import { Button, Field, Notice, ToneBadge } from './app-ui'
 import { ApiError, api } from '../lib/api'
 import { formatDate, formatDateTime } from '../lib/format'
 import { fileSize, signatureBadge } from '../lib/documents'
-import type { Lease, LeaseDocument, Signature } from '../lib/types'
+import { CoTenantSigners } from './LeasePeople'
+import type { CoTenant, Lease, LeaseDocument, Signature } from '../lib/types'
 
-const ROLE = { tenant: 'Nájemník', landlord: 'Pronajímatel' } as const
+const ROLE = { tenant: 'Nájemník', co_tenant: 'Další nájemník', landlord: 'Pronajímatel' } as const
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -62,6 +63,7 @@ export function DocumentDialog({
   document: doc,
   url,
   contact,
+  coTenants,
   onClose,
   onChanged,
   startWithRequest = false,
@@ -69,6 +71,7 @@ export function DocumentDialog({
   document: LeaseDocument | null
   url: string
   contact: Lease['tenant_detail']
+  coTenants: CoTenant[]
   onClose: () => void
   onChanged: () => Promise<void> | void
   /** Open straight on the signature request (the "Vyžádat podpis" button in the table). */
@@ -76,6 +79,10 @@ export function DocumentDialog({
 }) {
   const [mode, setMode] = useState<Mode>(startWithRequest ? 'request' : 'idle')
   const [signNow, setSignNow] = useState(false)
+  // Who is left out; everyone else signs, also co-tenants added while this stays mounted.
+  const [excluded, setExcluded] = useState<string[]>([])
+  const chosen = coTenants.map((c) => c.id).filter((id) => !excluded.includes(id))
+  const setChosen = (ids: string[]) => setExcluded(coTenants.map((c) => c.id).filter((id) => !ids.includes(id)))
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -117,7 +124,7 @@ export function DocumentDialog({
   const badge = signatureBadge(signature)
   const isPdf = doc?.content_type === 'application/pdf'
   const pendingLandlord = signature?.signers.some((s) => s.role === 'landlord' && s.status === 'pending')
-  const pendingTenant = signature?.signers.some((s) => s.role === 'tenant' && s.status === 'pending')
+  const pendingTenant = signature?.signers.some((s) => s.role !== 'landlord' && s.status === 'pending')
 
   return (
     <Dialog open={doc !== null} onOpenChange={(o) => !o && close()}>
@@ -206,6 +213,7 @@ export function DocumentDialog({
                     podpisu vznikne podepsané PDF se stránkou podpisů a záznamem o podpisu, přijde všem e-mailem a
                     původní verze už nepůjde stáhnout.
                   </p>
+                  <CoTenantSigners idPrefix="sign" coTenants={coTenants} value={chosen} onChange={setChosen} />
                   <div className="flex min-h-11 items-center gap-2">
                     <Checkbox id="sign-now" checked={signNow} onCheckedChange={(v) => setSignNow(v === true)} />
                     <Label htmlFor="sign-now" className="text-base font-normal">
@@ -221,7 +229,7 @@ export function DocumentDialog({
                           signNow
                             ? `Dokument jste podepsali a žádost o podpis je odeslaná na ${contact?.email}.`
                             : `Žádost o podpis je odeslaná na ${contact?.email}.`,
-                          { sign_now: signNow },
+                          { sign_now: signNow, co_tenants: chosen },
                         )
                       }
                     >

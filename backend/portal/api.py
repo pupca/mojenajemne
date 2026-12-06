@@ -115,9 +115,10 @@ def lease_detail(request, lease_id):
             "documents_to_sign": _documents(lease, request.user)
             .filter(
                 signature_requests__status=SignatureRequest.Status.PENDING,
-                signature_requests__signers__role=Signer.Role.TENANT,
+                signature_requests__signers__tenant__user=request.user,
                 signature_requests__signers__status=Signer.Status.PENDING,
             )
+            .distinct()
             .count(),
         }
     )
@@ -169,13 +170,22 @@ def _signature(document: LeaseDocument, user) -> dict | None:
         ),
         None,
     )
+    # The tenant signs first, then each co-tenant in the same account (#80).
+    following = (
+        signing.pending_tenant_signer(request, user) if request.status == "pending" else None
+    )
     return {
         "method": request.method,
         "status": request.status,
         "status_label": request.get_status_display(),
         "completed_at": request.completed_at,
         "signed_on": request.signed_on,
-        "my_status": mine.status if mine else None,
+        "my_status": "pending" if following else (mine.status if mine else None),
+        "next_signer": (
+            {"id": following.id, "name": following.name, "role": following.role}
+            if following
+            else None
+        ),
         "signers": [
             {"name": s.name, "role": s.role, "status": s.status, "signed_at": s.signed_at}
             for s in signers
@@ -254,7 +264,13 @@ def sign(request, lease_id, document_id):
     if pending is None:
         return Response({"detail": "Dokument nečeká na váš podpis."}, status=409)
     try:
-        signing.sign_as_tenant(pending, request.user, client_ip(request), user_agent(request))
+        signing.sign_as_tenant(
+            pending,
+            request.user,
+            client_ip(request),
+            user_agent(request),
+            request.data.get("signer") or None,
+        )
     except signing.SigningError as exc:
         return Response({"detail": str(exc)}, status=exc.status)
     document.refresh_from_db()
@@ -271,7 +287,14 @@ def decline(request, lease_id, document_id):
     if pending is None:
         return Response({"detail": "Dokument nečeká na váš podpis."}, status=409)
     try:
-        signing.decline(pending, request.user, reason, client_ip(request), user_agent(request))
+        signing.decline(
+            pending,
+            request.user,
+            reason,
+            client_ip(request),
+            user_agent(request),
+            request.data.get("signer") or None,
+        )
     except signing.SigningError as exc:
         return Response({"detail": str(exc)}, status=exc.status)
     return Response(_document_data(document, request.user), status=status.HTTP_200_OK)

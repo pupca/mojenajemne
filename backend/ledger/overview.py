@@ -155,7 +155,9 @@ def _document_items(organization_id: int, user, today: dt.date) -> list[dict]:
         document = request.document
         signers = [s for s in request.signers.all() if s.status == Signer.Status.PENDING]
         mine = any(s.role == Signer.Role.LANDLORD and s.user_id == user.pk for s in signers)
-        tenant = next((s for s in signers if s.role == Signer.Role.TENANT), None)
+        tenant = next(
+            (s for s in signers if s.role in (Signer.Role.TENANT, Signer.Role.CO_TENANT)), None
+        )
         extra = {"document": document.id, "label": document.title}
         if mine:
             items.append(_item("sign_me", document.lease.property, document.lease, **extra))

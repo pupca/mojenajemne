@@ -175,6 +175,10 @@ class LeaseDocumentViewSet(
                         sign_now,
                         client_ip(request),
                         user_agent(request),
+                        # Multipart: the chosen co-tenants, absent = all of them (#80).
+                        request.data.getlist("co_tenants")
+                        if "co_tenants" in request.data
+                        else None,
                     )
         except signing.SigningError as exc:
             document.file.storage.delete(document.file.name)
@@ -209,13 +213,21 @@ class LeaseDocumentViewSet(
 
     @action(detail=True, methods=["post"], url_path="signature")
     def request_signature(self, request, *args, **kwargs):
-        """Ask the lease contact and the manager to sign the PDF; with sign_now the manager
-        signs right away."""
+        """Ask the lease tenant (and co-tenants) and the manager to sign the PDF; with sign_now
+        the manager signs right away."""
         document = self.get_object()
         sign_now = request.data.get("sign_now") is True
+        co_tenants = request.data.get("co_tenants")  # Ids; absent = all co-tenants (#80).
+        if co_tenants is not None and not isinstance(co_tenants, list):
+            return Response({"co_tenants": "Očekává se seznam."}, status=400)
         return self._signature_action(
             lambda: signing.request_signature(
-                document, request.user, sign_now, client_ip(request), user_agent(request)
+                document,
+                request.user,
+                sign_now,
+                client_ip(request),
+                user_agent(request),
+                co_tenants,
             )
         )
 

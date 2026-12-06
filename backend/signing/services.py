@@ -1,10 +1,12 @@
 """Signature workflow. Every state change runs in a transaction with the request row locked.
 
 The tenant signs in the portal and the manager in the app; being logged in is the
-confirmation. The contact person gets portal access automatically with the first request.
+confirmation. The tenant gets portal access automatically with the first request. Chosen
+co-tenants sign after the tenant in the same portal account (#80).
 """
 
 import hashlib
+import uuid
 
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -86,11 +88,17 @@ def signed_copy(document: LeaseDocument) -> SignatureRequest | None:
 
 @transaction.atomic
 def request_signature(
-    document: LeaseDocument, user, sign_now: bool = False, ip=None, user_agent: str = ""
+    document: LeaseDocument,
+    user,
+    sign_now: bool = False,
+    ip=None,
+    user_agent: str = "",
+    co_tenants: list | None = None,
 ) -> SignatureRequest:
-    """Both parties always sign: the lease contact in the portal, the manager in the app.
+    """Both parties always sign: the lease tenant in the portal, the manager in the app.
 
-    With sign_now the manager signs right away, so only the tenant's signature remains.
+    co_tenants are the ids of the lease's co-tenants who sign too (None = all of them); they
+    sign in the tenant's portal account. With sign_now the manager signs right away.
     """
     document = LeaseDocument.objects.select_for_update().get(pk=document.pk)
     if document.extension != "pdf":
@@ -103,6 +111,12 @@ def request_signature(
     except pdf.UnreadablePdf as exc:
         raise SigningError(f"{exc} K podpisu nahrajte běžné PDF bez hesla.", 400) from exc
     contact = document.lease.tenant
+    people = list(document.lease.co_tenants.all())
+    if co_tenants is not None:
+        wanted = {str(pk) for pk in co_tenants if pk}  # "" in a form = nobody
+        if wanted - {str(c.pk) for c in people}:
+            raise SigningError("Vybraný další nájemník ke smlouvě nepatří.", 400)
+        people = [c for c in people if str(c.pk) in wanted]
     if not contact.email:
         raise SigningError("Nájemník smlouvy nemá e-mail. Doplňte ho v jeho detailu.", 400)
     if not document.published:  # The tenant reads and later keeps what they signed (#72).
@@ -122,6 +136,14 @@ def request_signature(
         email=contact.email,
         notified_at=timezone.now(),
     )
+    for person in people:  # No e-mail of their own: everything goes to the tenant.
+        Signer.objects.create(
+            request=request,
+            role=Signer.Role.CO_TENANT,
+            tenant=contact,
+            co_tenant=person,
+            name=person.name,
+        )
     landlord = Signer.objects.create(
         request=request,
         role=Signer.Role.LANDLORD,
@@ -141,9 +163,11 @@ def remind(request: SignatureRequest) -> None:
     request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
     if request.status != SignatureRequest.Status.PENDING:
         raise SigningError("Žádost už není otevřená.")
-    signer = request.signers.filter(role=Signer.Role.TENANT, status=Signer.Status.PENDING).first()
-    if signer is None:
-        raise SigningError("Nájemník už podepsal.")
+    if not request.signers.filter(
+        role__in=[Signer.Role.TENANT, Signer.Role.CO_TENANT], status=Signer.Status.PENDING
+    ).exists():
+        raise SigningError("Nájemníci už podepsali.")
+    signer = request.signers.get(role=Signer.Role.TENANT)
     signer.notified_at = timezone.now()
     signer.save(update_fields=["notified_at"])
     transaction.on_commit(lambda: _notify_tenant(signer))
@@ -232,11 +256,42 @@ def _send_signed(title: str, content: bytes, recipients: list[str], organization
     )
 
 
-def _tenant_signer(request: SignatureRequest, user) -> Signer:
-    signer = request.signers.select_for_update().filter(role=Signer.Role.TENANT).first()
-    if signer is None or signer.tenant is None or signer.tenant.user_id != user.pk:
+def _tenant_signer(request: SignatureRequest, user, signer_id=None) -> Signer:
+    """The tenant (signer_id None) or a co-tenant signing in this portal account."""
+    signers = request.signers.select_for_update().filter(
+        role__in=[Signer.Role.TENANT, Signer.Role.CO_TENANT], tenant__user=user
+    )
+    if signer_id is None:
+        signer = signers.filter(role=Signer.Role.TENANT).first()
+    else:
+        try:
+            signer = signers.filter(pk=uuid.UUID(str(signer_id))).first()
+        except ValueError:
+            signer = None
+    if signer is None:
         raise SigningError("Tento dokument podepisuje jiná osoba.", 403)
+    if (
+        signer.role == Signer.Role.CO_TENANT
+        and signers.filter(role=Signer.Role.TENANT, status=Signer.Status.PENDING).exists()
+    ):
+        raise SigningError("Nejdřív dokument podepište za sebe.")
     return signer
+
+
+def pending_tenant_signer(request: SignatureRequest, user) -> Signer | None:
+    """Whose signature the portal asks for next: the tenant first, then the co-tenants."""
+    signers = [
+        s
+        for s in request.signers.all()
+        if s.role in (Signer.Role.TENANT, Signer.Role.CO_TENANT)
+        and s.tenant
+        and s.tenant.user_id == user.pk
+        and s.status == Signer.Status.PENDING
+    ]
+    return min(signers, key=lambda s: (s.role != Signer.Role.TENANT, s.pk), default=None)
+
+
+CO_TENANT_VERIFIED = "portál nájemníka, společný účet smlouvy"
 
 
 def _mark(request, signer, user, verified_by: str, ip, user_agent: str) -> SignatureRequest:
@@ -269,17 +324,24 @@ def sign_as_landlord(request: SignatureRequest, user, ip, user_agent: str) -> Si
 
 
 @transaction.atomic
-def sign_as_tenant(request: SignatureRequest, user, ip, user_agent: str) -> SignatureRequest:
+def sign_as_tenant(
+    request: SignatureRequest, user, ip, user_agent: str, signer_id=None
+) -> SignatureRequest:
     request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
-    signer = _tenant_signer(request, user)
-    verified = f"přihlášení do portálu nájemníka ({user.email or user.get_username()})"
+    signer = _tenant_signer(request, user, signer_id)
+    if signer.role == Signer.Role.CO_TENANT:
+        verified = CO_TENANT_VERIFIED
+    else:
+        verified = f"přihlášení do portálu nájemníka ({user.email or user.get_username()})"
     return _mark(request, signer, user, verified, ip, user_agent)
 
 
 @transaction.atomic
-def decline(request: SignatureRequest, user, reason: str, ip, user_agent: str) -> None:
+def decline(
+    request: SignatureRequest, user, reason: str, ip, user_agent: str, signer_id=None
+) -> None:
     request = SignatureRequest.objects.select_for_update().get(pk=request.pk)
-    signer = _tenant_signer(request, user)
+    signer = _tenant_signer(request, user, signer_id)
     _check_open(request, signer)
     signer.status = Signer.Status.DECLINED
     signer.declined_at = timezone.now()
