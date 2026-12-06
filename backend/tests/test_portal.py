@@ -128,18 +128,21 @@ def test_portal_documents_are_the_published_ones(pilot, jana, django_capture_on_
     url = f"/api/orgs/{p['org'].pk}/leases/{p['lease'].pk}/documents/"
     hidden = (
         p["client"]
-        .post(url, {"file": SimpleUploadedFile("interni.pdf", synthetic_pdf())}, format="multipart")
+        .post(
+            url,
+            {"file": SimpleUploadedFile("interni.pdf", synthetic_pdf()), "published": "0"},
+            format="multipart",
+        )
         .data
     )
     shown = (
         p["client"]
         .post(
-            url,
-            {"file": SimpleUploadedFile("protokol.pdf", synthetic_pdf()), "published": "1"},
-            format="multipart",
+            url, {"file": SimpleUploadedFile("protokol.pdf", synthetic_pdf())}, format="multipart"
         )
         .data
     )
+    assert (hidden["published"], shown["published"]) == (False, True)
     portal = f"/api/portal/leases/{p['lease'].pk}/documents/"
     assert [d["id"] for d in client.get(portal).json()] == [shown["id"]]
     assert client.get(f"{portal}{hidden['id']}/file/").status_code == 404

@@ -112,16 +112,16 @@ def lease_detail(request, lease_id):
 
 
 def _documents(lease: Lease, user):
-    """Published documents plus those this tenant was asked to sign (not cancelled requests)."""
-    asked = Q(
+    """What the manager published, plus a document waiting for this tenant's signature (#72).
+
+    Requesting a signature publishes the document; the second condition only keeps an open
+    request readable. A signed or declined document the manager hid stays hidden.
+    """
+    waiting = Q(
         signature_requests__signers__tenant__user=user,
-        signature_requests__status__in=[
-            SignatureRequest.Status.PENDING,
-            SignatureRequest.Status.COMPLETED,
-            SignatureRequest.Status.DECLINED,
-        ],
+        signature_requests__status=SignatureRequest.Status.PENDING,
     )
-    return LeaseDocument.objects.filter(lease=lease).filter(Q(published=True) | asked).distinct()
+    return LeaseDocument.objects.filter(lease=lease).filter(Q(published=True) | waiting).distinct()
 
 
 def _signature(document: LeaseDocument, user) -> dict | None:

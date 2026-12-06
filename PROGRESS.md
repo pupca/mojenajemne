@@ -12,6 +12,11 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Skrytí dokumentu před nájemníkem a volba při nahrání** (#72; větev `document-visibility`, nenasazeno).
+  - Chyba: portál ukazoval každý dokument, který nájemník podepisoval (i podepsaný nebo odmítnutý), bez ohledu na `published`, takže „Nevidí“ v aplikaci neplatilo.
+  - `portal/api.py` `_documents`: zveřejněné dokumenty a navíc jen dokument s otevřenou žádostí o podpis pro tohoto nájemníka. `signing.services.request_signature` dokument zveřejní, `LeaseDocumentSerializer.validate_published` odmítne skrytí během čekání na podpis (400). Nahrání bez parametru `published` dokument zveřejní, `published=0` ne.
+  - UI: v dialogu „Nahrát dokumenty“ zaškrtávátko „Zveřejnit nájemníkovi v portálu“ (výchozí zapnuto, při vyžádání podpisu vždy zapnuto). V menu dokumentu čekajícího na podpis je „Skrýt půjde po podpisu“ neaktivní. Dialog nahrání se na mobilu posouvá (tlačítko bylo mimo obrazovku).
+  - *Ověření*: `tests/test_signing.py::test_hidden_signed_document_is_not_in_the_portal` (vyžádání zveřejní, skrytí při čekání → 400, po podpisu skrytí odebere dokument ze seznamu i stažení → 404), upravené `test_portal.py` a `test_documents.py`, `uv run pytest` prošlo. `e2e/documents.spec.ts` (nahrání bez zveřejnění → „Nevidí“) a `e2e/signing.spec.ts` (neaktivní skrytí), `npx playwright test` → 36 passed.
 - **6. prosince 2026 — QR v portálu i bez dluhu** (#66; větev `portal-qr-monthly`, nenasazeno).
   - `portal/api.py`: při dluhu QR na dlužnou částku, bez dluhu na součet aktuálních měsíčních položek. API vrací `qr_for` (`outstanding` / `monthly`) a `qr_amount`. Bez účtu, s neplatným účtem nebo bez položek QR není.
   - Portál: popisek „QR na dlužnou částku“ / „QR na měsíční platbu“ a řádek „Částka“ podle QR.

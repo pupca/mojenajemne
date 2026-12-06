@@ -28,6 +28,9 @@ test('správce nahraje dokument ke smlouvě, zveřejní ho, stáhne a smaže', a
     { name: `${title}.pdf`, mimeType: 'application/pdf', buffer: PDF },
     { name: 'podvrh.pdf', mimeType: 'application/pdf', buffer: Buffer.from('<html></html>') },
   ])
+  // Visible to the tenant by default (#72); this one starts hidden.
+  await expect(upload.getByLabel('Zveřejnit nájemníkovi v portálu')).toBeChecked()
+  await upload.getByLabel('Zveřejnit nájemníkovi v portálu').uncheck()
   await expectAccessible(page)
   await upload.getByRole('button', { name: 'Nahrát', exact: true }).click()
   // The failed file stays in the dialog, the good one is already in the table.
@@ -37,6 +40,7 @@ test('správce nahraje dokument ke smlouvě, zveřejní ho, stáhne a smaže', a
 
   const item = panel.getByRole('row').filter({ hasText: title })
   await expect(item).toContainText('Předávací protokol')
+  await expect(item).toContainText('Nevidí')
   await item.getByRole('button', { name: `Akce pro ${title}` }).click()
   const href = await page.getByRole('menuitem', { name: 'Stáhnout' }).getAttribute('href')
   await page.keyboard.press('Escape')

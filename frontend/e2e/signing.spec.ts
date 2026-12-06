@@ -105,6 +105,10 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   await dialog.getByRole('button', { name: 'Zavřít' }).first().click()
   await expect(item).toContainText('Čeká na podpis · 0 z 2')
   await expect(item.getByRole('button', { name: `Vyžádat podpis: ${title}` })).toHaveCount(0)
+  // While the tenant signs, the document stays visible to her (#72).
+  await item.getByRole('button', { name: `Akce pro ${title}` }).click()
+  await expect(page.getByRole('menuitem', { name: 'Skrýt půjde po podpisu' })).toBeDisabled()
+  await page.keyboard.press('Escape')
 
   // The tenant logs into the portal (a fresh context, not the manager's session).
   const tenantContext = await browser.newContext({ viewport: page.viewportSize() })

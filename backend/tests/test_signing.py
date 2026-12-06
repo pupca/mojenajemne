@@ -173,7 +173,7 @@ def test_decline_remind_and_cancel(pilot, doc, django_capture_on_commit_callback
     assert data["signature"]["status"] == "declined" and data["locked"] is False
     assert data["signature"]["signers"][0]["decline_reason"] == "Chybí garáž."
 
-    # A new request after the decline; cancelling it hides the unpublished document again.
+    # A new request after the decline; cancelling it leaves the document open again.
     request(p, doc, django_capture_on_commit_callbacks)
     data = p["client"].post(doc_url(p, doc, "signature/cancel/")).data
     assert data["signature"]["status"] == "declined"  # The cancelled one is not shown.
@@ -293,3 +293,28 @@ def test_signature_font_has_all_czech_letters():
     letters = "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ"
     cmap = TTFont(FONTS / "MsMadi-Regular.ttf").getBestCmap()
     assert [c for c in letters if ord(c) not in cmap] == []
+
+
+def test_hidden_signed_document_is_not_in_the_portal(
+    pilot, doc, django_capture_on_commit_callbacks
+):
+    """#72: hiding a signed document hides it from the tenant; while she signs it cannot."""
+    p = pilot
+    p["client"].patch(doc_url(p, doc), {"published": False}, format="json")
+    data = request(p, doc, django_capture_on_commit_callbacks, sign_now=True)
+    assert data["published"] is True  # Asking for a signature publishes it.
+
+    refused = p["client"].patch(doc_url(p, doc), {"published": False}, format="json")
+    assert refused.status_code == 400 and "čeká na podpis" in str(refused.data["published"])
+
+    tenant = tenant_client()
+    listing = f"/api/portal/leases/{p['lease'].pk}/documents/"
+    assert [d["id"] for d in tenant.get(listing).json()] == [doc["id"]]
+    response = tenant.post(portal_doc(p, doc, "sign/"), {"agree": True}, "application/json")
+    assert response.status_code == 200
+    assert tenant.get(listing).json()[0]["id"] == doc["id"]  # She keeps what she signed.
+
+    hidden = p["client"].patch(doc_url(p, doc), {"published": False}, format="json")
+    assert hidden.status_code == 200 and hidden.data["published"] is False
+    assert tenant.get(listing).json() == []
+    assert tenant.get(portal_doc(p, doc, "file/")).status_code == 404
