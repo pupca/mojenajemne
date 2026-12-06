@@ -294,3 +294,17 @@ test('administrace: avíza podle organizací, zdroj a opakované zpracování', 
         .first(),
     ).toBeVisible()
 })
+
+test('administrace: systém – verze a plánované úlohy', async ({ page, demo }) => {
+  await signIn(page, demo.email('platforma@example.test'), '/admin/system')
+  await expect(page.getByRole('heading', { level: 1, name: 'Systém' })).toBeVisible()
+  await expect(page.getByText('Vývojová verze (bez nasazeného commitu).')).toBeVisible()
+  const tasks = page.getByRole('table', { name: 'Plánované úlohy' })
+  for (const [label, every] of [
+    ['Vystavení předpisů', 'každou hodinu'],
+    ['Upomínky dlužníkům', 'každou hodinu'],
+    ['Stahování bankovních avíz', 'každou minutu'],
+  ])
+    await expect(tasks.getByRole('row').filter({ hasText: label })).toContainText(every)
+  await expectAccessible(page)
+})

@@ -1,9 +1,12 @@
 from celery import shared_task
 
+from administration.jobs import tracked
+
 from . import imap, inbox
 
 
 @shared_task
+@tracked
 def fetch_notices() -> dict[str, int]:
     """Every minute: new bank notices from the inbox directory (SES) and the mailbox (IMAP).
 

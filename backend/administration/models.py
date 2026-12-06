@@ -70,3 +70,24 @@ def record(action, *, actor=None, target_user=None, organization=None, detail=""
         detail=detail[:500],
         ip=client_ip(request) if request is not None else None,
     )
+
+
+class TaskStatus(models.Model):
+    """The last run of one scheduled task (#95): one row per task, updated after every run."""
+
+    task = models.CharField("úloha", max_length=100, primary_key=True)
+    last_started_at = models.DateTimeField("poslední začátek", null=True, blank=True)
+    last_finished_at = models.DateTimeField("poslední konec", null=True, blank=True)
+    last_ok = models.BooleanField("poslední běh v pořádku", default=True)
+    last_success_at = models.DateTimeField("poslední úspěch", null=True, blank=True)
+    last_result = models.CharField("výsledek", max_length=300, blank=True)
+    last_error_at = models.DateTimeField("poslední chyba", null=True, blank=True)
+    last_error = models.CharField("chyba", max_length=500, blank=True)
+    failures = models.PositiveIntegerField("chyb za sebou", default=0)
+
+    class Meta:
+        verbose_name = "stav úlohy"
+        verbose_name_plural = "stav plánovaných úloh"
+
+    def __str__(self) -> str:
+        return self.task

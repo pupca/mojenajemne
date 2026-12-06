@@ -12,7 +12,14 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Administrace: bankovní avíza napříč organizacemi** (#94; větev `admin-bank`, čeká na merge, **nenasazeno**). Další krok: #95 (stav úloh a nasazená verze).
+- **6. prosince 2026 — Administrace: stav úloh a nasazená verze** (#95; větev `admin-system`, čeká na merge, **nenasazeno**). Tím je správa platformy #90–#95 hotová. Další krok: nasazení nahromaděných změn (na pokyn zadavatele), pak #116 (nestabilní e2e).
+  - `administration.TaskStatus` (migrace `administration.0006`): jeden řádek na úlohu – poslední začátek, konec, úspěch, výsledek, chyba a počet chyb za sebou. Zapisuje dekorátor `administration.jobs.tracked` (pod `@shared_task`, jména úloh v Celery zůstávají); chyba záznamu nikdy nerozbije úlohu, chyba úlohy se zapíše a vyhodí dál. Použito u `generate_current_month`, `send_reminders`, `fetch_notices`.
+  - `settings.APP_VERSION` = `IMAGE_TAG` (git SHA, `deploy.sh` ho už dává do `.env` kontejneru), `APP_REPOSITORY_URL` pro odkaz na commit.
+  - API `GET /api/admin/system/` (jen superadmin): verze, odkaz na commit a úlohy z `CELERY_BEAT_SCHEDULE` s intervalem a stavem `ok` / `failing` (poslední běh chybou) / `stale` (poslední úspěch starší než 3 intervaly) / `never`.
+  - UI: `pages/AdminSystem.tsx`, položka „Systém“ v Administraci (`/admin/system`): nasazená verze, souhrnné upozornění a tabulka úloh.
+  - *Ověření*: `tests/test_admin_system.py` (404, verze a odkaz, jména úloh shodná s rozvrhem, zápis úspěchu, opakované chyby, návrat do pořádku, `stale`). `uv run pytest` zelený, ruff čistý, `makemigrations --check` beze změn. E2E `platform-admin.spec.ts` nový test (verze, tři úlohy s intervaly, axe), `npx playwright test` → 72 passed. Stránka prohlédnutá lokálně po ručním spuštění `generate_current_month`. Po nasazení ověřit, že úlohy v produkci hlásí „V pořádku“ a verze odpovídá nasazenému commitu.
+
+- **6. prosince 2026 — Administrace: bankovní avíza napříč organizacemi** (#94; větev `admin-bank`, mergnuto v PR #117, **nenasazeno**). Další krok: #95 (stav úloh a nasazená verze).
   - Nový model `banking.RejectedNotice` (migrace `banking.0004`, `administration.0005`): odmítnuté avízo z doručené pošty (`inbox.fetch`) i IMAP se zapíše jednou podle SHA-256 obsahu (`services.record_rejected`), s důvodem, předmětem, doménou odesílatele, organizací podle adresy a původní zprávou (do 1 M znaků). Ruční nahrání správcem se nezapisuje.
   - `services.reprocess(notice)`: znovu běžný `ingest` (deduplikace podle Message-ID a kódu transakce); úspěch označí vyřízené s odkazem na transakci, neúspěch uloží nový důvod. Obojí v auditu.
   - API `GET /api/admin/bank/` (organizace: poslední avízo, `stale` po 14 dnech, ke kontrole, neověřený podpis a odmítnutá za 30 dní; `unassigned`; odmítnutá, `?resolved=1` vyřízená), `GET …/<id>/source/` (audit „Zobrazení zdroje avíza“), `POST …/<id>/reprocess/`. Jen superadmin, jinak 404.

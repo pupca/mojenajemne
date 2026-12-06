@@ -33,6 +33,7 @@ platform.register("users", admin_api.UserViewSet, basename="admin-user")
 platform.register("audit", admin_api.AuditViewSet, basename="admin-audit")
 platform.register("emails", admin_api.EmailViewSet, basename="admin-email")
 platform.register("bank", admin_api.BankViewSet, basename="admin-bank")
+platform.register("system", admin_api.SystemViewSet, basename="admin-system")
 
 platform_org = SimpleRouter()
 platform_org.register("members", admin_api.OrganizationMemberViewSet, basename="admin-member")

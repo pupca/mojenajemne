@@ -677,6 +677,27 @@ export type AdminBank = {
   rejected: AdminRejectedNotice[]
 }
 
+export type AdminTaskState = 'ok' | 'failing' | 'stale' | 'never'
+
+export type AdminSystem = {
+  version: string
+  commit_url: string
+  tasks: {
+    key: string
+    task: string
+    label: string
+    interval: number
+    state: AdminTaskState
+    last_started_at: string | null
+    last_finished_at: string | null
+    last_success_at: string | null
+    last_result: string
+    last_error_at: string | null
+    last_error: string
+    failures: number
+  }[]
+}
+
 export type AuditEntry = {
   id: string
   created_at: string
