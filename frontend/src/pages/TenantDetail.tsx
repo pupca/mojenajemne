@@ -164,7 +164,7 @@ export function TenantDetail() {
   )
 }
 
-function EditTenantDialog({
+export function EditTenantDialog({
   open,
   tenant,
   url,
@@ -271,7 +271,7 @@ function detailsOf(t: Tenant): ContractDetails {
 }
 
 /** What goes into the lease contract; only managers see it. */
-function ContractDetailsPanel({ tenant }: { tenant: Tenant }) {
+export function ContractDetailsPanel({ tenant }: { tenant: Tenant }) {
   const rows: [string, string][] = []
   if (tenant.id_kind && tenant.id_number) rows.push([ID_KIND_LABEL[tenant.id_kind], tenant.id_number])
   if (tenant.birth_date) rows.push(['Datum narození', formatDate(tenant.birth_date)])

@@ -23,6 +23,7 @@ import { useApi } from '../lib/useApi'
 import { useSubmit } from '../lib/useSubmit'
 import { AdminLeasesSection } from './AdminLease'
 import { AdminPropertiesSection } from './AdminProperty'
+import { AdminTenantsSection } from './AdminTenant'
 import { InviteButton, MembersTable } from './OrganizationMembers'
 import { Switch, TENANT_SWITCHES } from './OrganizationNotifications'
 
@@ -208,6 +209,7 @@ export function AdminOrganizationDetailPage() {
 
           <AdminPropertiesSection orgId={org.id} />
           <AdminLeasesSection orgId={org.id} />
+          <AdminTenantsSection orgId={org.id} />
 
           <Panel aria-labelledby="notify-heading" className="space-y-3">
             <div>
