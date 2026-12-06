@@ -290,3 +290,17 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Plánované úlohy dávej na `crontab(...)` podle hodin, ne na interval delší než typická doba mezi nasazeními. Idempotentní úlohy pouštěj spíš častěji (vystavování předpisů každou hodinu). Ověř v logu beat řádek `Sending due task <název>`.
 - **Ověření** — `backend/tests/test_lease_start.py::test_charges_job_runs_by_the_clock`; log beat přes SSM (PROGRESS, #43).
 
+
+### 6. prosince 2026 — Starší odpověď přepíše novější data
+
+- **Příznak** — `platform-admin.spec.ts` občas čekal 2 řádky ve vyhledaných uživatelích a dostal 51; jindy náhodně různé testy po akci, která znovu načítá data.
+- **Příčina** — `useApi` ukládal každou odpověď, která přišla. Při hledání za psaní nebo opakovaném `reload()` může starší (pomalejší) požadavek doběhnout až po novějším a přepsat jeho výsledek.
+- **Prevence** — Načítání dat dělej přes `useApi`, který bere jen odpověď na poslední požadavek. Kde načítáš ručně v `useEffect`, zahoď výsledek po změně vstupu (příznak `cancelled` v úklidu efektu). V testu takové místo prověř zdržením starší odpovědi přes `page.route`.
+- **Ověření** — e2e „hledání: pomalejší starší odpověď nepřepíše výsledek (#116)“ v `frontend/e2e/platform-admin.spec.ts` (bez opravy selže).
+
+### 6. prosince 2026 — Zahlcený prohlížeč v e2e po `page.reload()`
+
+- **Příznak** — `expect(...).toBeChecked()` hned po `page.reload()` skončil „element(s) not found“ po 5 s, ačkoli trace ukazuje všechny odpovědi API včas a konečný DOM správný.
+- **Příčina** — Při 4 workerech nahrává Vite dev server ~100 nebalených modulů na každou navigaci; stránka pak několik sekund nekreslí ani nespouští skripty (záznam obrazovky bez snímků, React nezpracoval odpověď, která už přišla). Výchozí timeout `expect` 5 s nestačil.
+- **Prevence** — `expect.timeout` v `playwright.config.ts` je 10 s. Než sáhneš po zvýšení timeoutu, ověř v trace (`1-trace.network`, `screencast-frame`, poslední `frame-snapshot`), že data dorazila a chyba není v aplikaci.
+- **Ověření** — trace běhu 4 (#116), celá sada 5× za sebou po změně.
