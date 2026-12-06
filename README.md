@@ -1,4 +1,4 @@
-# Moje nájemné
+# MojeNajemne.cz
 
 **Nájmy, platby a smlouvy na jednom místě.** Cílová doména je **mojenajemne.cz**.
 

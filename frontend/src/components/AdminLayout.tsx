@@ -161,7 +161,7 @@ export function AdminLayout() {
   const current = ADMIN_NAV.find((item) => pathname.startsWith(item.to))
   useEffect(() => {
     const previous = document.title
-    document.title = `${current ? `${current.label} · ` : ''}Administrace · Moje nájemné`
+    document.title = `${current ? `${current.label} · ` : ''}Administrace · MojeNajemne.cz`
     return () => {
       document.title = previous
     }

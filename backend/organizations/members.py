@@ -37,12 +37,12 @@ def send_invitation(membership: Membership, inviter) -> None:
     who = inviter.get_full_name() or inviter.email
     role = membership.get_role_display().lower()
     paragraphs = [
-        f"{b(who)} vás zve do organizace {b(org.name)} v aplikaci Moje nájemné jako {role}.",
+        f"{b(who)} vás zve do organizace {b(org.name)} v aplikaci MojeNajemne.cz jako {role}.",
         "Budete v ní evidovat nemovitosti, nájemníky, smlouvy a platby.",
     ]
     notes = []
     if user.has_usable_password() or user.last_login:
-        action = Action("Otevřít Moje nájemné", app_url("/prehled"))
+        action = Action("Otevřít MojeNajemne.cz", app_url("/prehled"))
         paragraphs.append("Přihlaste se svým účtem, organizaci najdete v menu organizace.")
     else:
         action = Action("Nastavit heslo", password_link(user))

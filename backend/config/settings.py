@@ -1,4 +1,4 @@
-"""Django settings for Moje nájemné.
+"""Django settings for MojeNajemne.cz.
 
 Configuration comes from environment variables. Defaults are for local development only.
 """
@@ -203,7 +203,7 @@ EMAIL_BACKEND = os.environ.get(
     else "django.core.mail.backends.smtp.EmailBackend",
 )
 EMAIL_FILE_PATH = os.environ.get("EMAIL_FILE_PATH", str(BASE_DIR / ".mail"))
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Moje nájemné <noreply@mojenajemne.cz>")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "MojeNajemne.cz <noreply@mojenajemne.cz>")
 # Public address of the app, used in links sent by e-mail (signing links).
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:5173")
 # The public website (homepage, privacy policy), linked from the footer of every e-mail.

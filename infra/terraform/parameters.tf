@@ -20,7 +20,7 @@ locals {
     APP_DOMAIN                  = var.app_domain
     SITE_DOMAIN                 = var.site_domain
     APP_BASE_URL                = "https://${var.app_domain}"
-    DEFAULT_FROM_EMAIL          = "Moje nájemné <noreply@${var.mail_domain}>"
+    DEFAULT_FROM_EMAIL          = "MojeNajemne.cz <noreply@${var.mail_domain}>"
     DJANGO_EMAIL_BACKEND        = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_HOST                  = "email-smtp.${var.region}.amazonaws.com"
     EMAIL_PORT                  = "587"

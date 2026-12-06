@@ -172,6 +172,6 @@ class Command(BaseCommand):
             )
         (directory / "index.html").write_text(
             '<!doctype html><meta charset="utf-8"><title>E-maily</title>'
-            f"<h1>E-maily Moje nájemné</h1><ul>{''.join(links)}</ul>"
+            f"<h1>E-maily MojeNajemne.cz</h1><ul>{''.join(links)}</ul>"
         )
         self.stdout.write(f"{len(sent)} e-mailů v {directory.resolve()}/index.html")

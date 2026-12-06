@@ -42,7 +42,7 @@ function PortalHome() {
   const { data: leases, error } = useApi<PortalLeaseSummary[]>('/api/portal/leases/')
   const navigate = useNavigate()
   useEffect(() => {
-    document.title = 'Portál nájemníka · Moje nájemné'
+    document.title = 'Portál nájemníka · MojeNajemne.cz'
     if (leases?.length === 1) navigate(`/portal/${leases[0].id}`, { replace: true })
   }, [leases, navigate])
   if (error) return <Notice tone="danger">{error}</Notice>
