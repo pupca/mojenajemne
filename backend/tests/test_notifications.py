@@ -199,11 +199,12 @@ def test_settings_owner_and_manager(pilot, outsider, django_user_model):
     assert data["can_edit_organization"] is True
     response = p["client"].patch(
         settings_url + "update/",
-        {"organization": {"notify_tenant_extra_charge": False, "reminder_after_days": 10}},
+        {"organization": {"notify_tenant_payment_received": False, "reminder_after_days": 10}},
         format="json",
     )
     assert response.status_code == 200
-    assert response.data["organization"]["notify_tenant_extra_charge"] is False
+    assert response.data["organization"]["notify_tenant_payment_received"] is False
+    assert "notify_tenant_extra_charge" not in response.data["organization"]
     bad = p["client"].patch(
         settings_url + "update/", {"organization": {"reminder_after_days": 0}}, format="json"
     )

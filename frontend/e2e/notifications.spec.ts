@@ -43,18 +43,23 @@ test('upomínky: vypnuté ve výchozím stavu, po zapnutí odejdou samy a jsou v
   await expect(mine.getByRole('checkbox', { name: 'Platba připsána automaticky' })).toBeChecked()
 })
 
-test('nájemník si v portálu vypne e-maily, které organizace posílá', async ({ page, browser, freshDemo }) => {
+test('nájemník si v portálu vypne potvrzení platby, mimořádný předpis chodí vždy', async ({
+  page,
+  browser,
+  freshDemo,
+}) => {
   await signIn(page, freshDemo.manager, '/organizace/upozorneni')
   const tenantMails = page.getByRole('region', { name: 'E-maily nájemníkům' })
-  await tenantMails.getByRole('checkbox', { name: 'Nový mimořádný předpis' }).click()
-  await expect(page.getByRole('status')).toContainText('Nový mimořádný předpis: vypnuto.')
+  // Nobody can switch off the extra charge e-mail (6. 12. 2026).
+  await expect(tenantMails).toContainText('Mimořádný předpis (jednorázový předpis nebo počáteční dluh) chodí vždy')
+  await expect(tenantMails.getByRole('checkbox', { name: /mimořádný předpis/i })).toHaveCount(0)
 
   const context = await browser.newContext()
   const tenant = await context.newPage()
   await signIn(tenant, freshDemo.email('jana.novakova@example.test'), `/portal/${freshDemo.lease_2b}#upozorneni`)
   const panel = tenant.getByRole('region', { name: 'Upozornění e-mailem' })
   await expect(panel).toBeInViewport() // The link from e-mails scrolls to the settings.
-  await expect(panel.getByRole('checkbox')).toHaveCount(1) // The switched-off kind is not offered.
+  await expect(panel.getByRole('checkbox')).toHaveCount(1) // Only „Platba přijata“ can be switched off.
   const received = panel.getByRole('checkbox', { name: 'Platba přijata' })
   await expect(received).toBeChecked()
   await received.click()

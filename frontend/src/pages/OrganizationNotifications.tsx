@@ -15,21 +15,13 @@ import { useSession } from '../session'
 /** A reminder the server tried to send but the mail server refused. */
 class SendFailed extends Error {}
 
-type OrgFlag = keyof Pick<
-  OrganizationNotifySettings,
-  'notify_tenant_payment_received' | 'notify_tenant_extra_charge' | 'reminders_enabled'
->
+type OrgFlag = keyof Pick<OrganizationNotifySettings, 'notify_tenant_payment_received' | 'reminders_enabled'>
 
 const TENANT_SWITCHES: [OrgFlag, string, string][] = [
   [
     'notify_tenant_payment_received',
     'Platba přijata',
     'Nájemník dostane potvrzení, že jeho platba je připsaná, a kolik ještě zbývá.',
-  ],
-  [
-    'notify_tenant_extra_charge',
-    'Nový mimořádný předpis',
-    'Při vystavení jednorázového předpisu (vyúčtování, oprava). Měsíční předpisy e-mailem nechodí.',
   ],
   [
     'reminders_enabled',
@@ -324,8 +316,8 @@ export function OrganizationNotifications() {
         title="E-maily nájemníkům"
         description={
           owner
-            ? 'Platí pro celou organizaci. Nájemník si jednotlivé e-maily může v portálu vypnout.'
-            : 'Nastavuje vlastník organizace. Nájemník si jednotlivé e-maily může v portálu vypnout.'
+            ? 'Platí pro celou organizaci. Nájemník si „Platba přijata“ může v portálu vypnout. Mimořádný předpis (jednorázový předpis nebo počáteční dluh) chodí vždy, stejně jako dokumenty k podpisu.'
+            : 'Nastavuje vlastník organizace. Nájemník si „Platba přijata“ může v portálu vypnout. Mimořádný předpis (jednorázový předpis nebo počáteční dluh) chodí vždy, stejně jako dokumenty k podpisu.'
         }
       >
         {!s ? (

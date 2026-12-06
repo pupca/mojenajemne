@@ -13,7 +13,6 @@ from .models import Kind, Reminder, SentEmail
 
 ORG_FIELDS = [
     "notify_tenant_payment_received",
-    "notify_tenant_extra_charge",
     "reminders_enabled",
     "reminder_after_days",
     "reminder_repeat_days",
@@ -23,7 +22,6 @@ MINE_FIELDS = ["notify_bank_review", "notify_bank_auto", "notify_tenant_signed"]
 
 class OrganizationSettingsSerializer(serializers.Serializer):
     notify_tenant_payment_received = serializers.BooleanField(required=False)
-    notify_tenant_extra_charge = serializers.BooleanField(required=False)
     reminders_enabled = serializers.BooleanField(required=False)
     reminder_after_days = serializers.IntegerField(min_value=1, max_value=90, required=False)
     reminder_repeat_days = serializers.IntegerField(min_value=3, max_value=90, required=False)

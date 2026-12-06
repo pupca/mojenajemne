@@ -530,7 +530,6 @@ export type StartPreview = {
 
 export type OrganizationNotifySettings = {
   notify_tenant_payment_received: boolean
-  notify_tenant_extra_charge: boolean
   reminders_enabled: boolean
   reminder_after_days: number
   reminder_repeat_days: number

@@ -20,16 +20,11 @@ from .models import Kind, Reminder
 log = logging.getLogger(__name__)
 
 TENANT_KINDS = {
-    # kind: (organization switch, tenant switch or None when the tenant cannot opt out, label)
+    # kind: (organization switch, tenant switch, label for the portal)
     Kind.PAYMENT_RECEIVED: (
         "notify_tenant_payment_received",
         "notify_payment_received",
         "Platba přijata: potvrzení každé připsané platby",
-    ),
-    Kind.EXTRA_CHARGE: (
-        "notify_tenant_extra_charge",
-        None,  # An extra charge is money the tenant owes: it always goes out (6. 12. 2026).
-        "Mimořádný předpis: jednorázová platba nebo vyúčtování mimo měsíční nájem",
     ),
 }
 MANAGER_KINDS = {
@@ -80,9 +75,7 @@ def tenant_wants(lease, kind: str) -> bool:
     org_flag, tenant_flag, _ = TENANT_KINDS[kind]
     tenant = lease.tenant
     return bool(
-        tenant.email
-        and getattr(lease.organization, org_flag)
-        and (tenant_flag is None or getattr(tenant, tenant_flag))
+        tenant.email and getattr(lease.organization, org_flag) and getattr(tenant, tenant_flag)
     )
 
 
@@ -156,7 +149,8 @@ def payment_received(payment) -> None:
 def extra_charge(charge) -> None:
     """A one-off charge or the opening balance; the monthly charges are not announced."""
     lease = charge.lease
-    if charge.kind not in EXTRA_CHARGE_KINDS or not tenant_wants(lease, Kind.EXTRA_CHARGE):
+    # Money the tenant has to pay: always announced, nobody can switch it off (6. 12. 2026).
+    if charge.kind not in EXTRA_CHARGE_KINDS or not lease.tenant.email:
         return
 
     def send():
