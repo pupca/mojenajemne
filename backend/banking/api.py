@@ -48,6 +48,7 @@ class BankTransactionSerializer(serializers.ModelSerializer):
             "status_label",
             "suggested_lease",
             "reason",
+            "auto",
             "lease",
             "received_at",
             "decided_at",
@@ -124,6 +125,15 @@ class BankTransactionViewSet(
     def ignore(self, request, *args, **kwargs):
         try:
             tx = services.ignore(self.get_object(), request.user)
+        except services.BankError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return self._done(tx)
+
+    @action(detail=True, methods=["post"])
+    def unmatch(self, request, *args, **kwargs):
+        """Cancels the payment; the transaction waits in the queue to be credited elsewhere."""
+        try:
+            tx = services.unmatch(self.get_object(), request.user)
         except services.BankError as exc:
             return Response({"detail": str(exc)}, status=409)
         return self._done(tx)

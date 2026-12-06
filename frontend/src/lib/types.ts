@@ -20,6 +20,8 @@ export type BankTransaction = {
   status_label: string
   suggested_lease: LeaseRef | null
   reason: string
+  /** Credited by the matching rules without the manager (#77); `reason` says which rule. */
+  auto: boolean
   lease: LeaseRef | null
   received_at: string
   decided_at: string | null
@@ -135,6 +137,8 @@ export type Tenant = {
   permanent_address: string
   delivery_address: string
   vat_payer: boolean
+  /** The account the tenant pays from (#77), normalized; payments without a VS match by it. */
+  payment_account: string
   note: string
   leases: LeaseSummary[]
   outstanding: number

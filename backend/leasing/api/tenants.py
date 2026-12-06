@@ -8,6 +8,8 @@ from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from banking import accounts
+from core import bank
 from portal import invites
 
 from ..models import (
@@ -101,6 +103,7 @@ class TenantSerializer(serializers.ModelSerializer):
             "email",
             "phone",
             *DETAIL_FIELDS,
+            "payment_account",
             "note",
             "leases",
             "outstanding",
@@ -114,6 +117,18 @@ class TenantSerializer(serializers.ModelSerializer):
 
     def get_portal_status(self, obj) -> str:
         return invites.portal_status(obj)
+
+    def validate_payment_account(self, value):
+        value = value.strip()
+        if not value:
+            return ""
+        try:
+            bank.czech_account_to_iban(value)
+        except bank.BankAccountError as exc:
+            raise serializers.ValidationError(
+                f"{exc} Zadejte účet jako 19-2000145399/0800 nebo český IBAN."
+            ) from exc
+        return accounts.normalize(value)
 
     def validate_name(self, value):
         if not value.strip():
