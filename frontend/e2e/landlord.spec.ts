@@ -1,6 +1,10 @@
 import { expect, expectAccessible, openOrganizationMenu, signIn, test } from './fixtures'
 
-test('vlastník vyplní pronajímatele a kontaktní osoby', async ({ page, freshDemo }, testInfo) => {
+test('vlastník vyplní pronajímatele a kontaktní osoby, nájemník je vidí v portálu', async ({
+  page,
+  browser,
+  freshDemo,
+}, testInfo) => {
   await signIn(page, freshDemo.manager)
   await openOrganizationMenu(page, testInfo)
   await page.getByRole('menuitem', { name: 'Pronajímatel a kontakty' }).click()
@@ -54,4 +58,24 @@ test('vlastník vyplní pronajímatele a kontaktní osoby', async ({ page, fresh
   await page.getByRole('dialog').getByRole('button', { name: 'Smazat' }).click()
   await expect(page.getByText('Kontakt Karel Domovník je smazaný.')).toBeVisible()
   await expect(list.getByRole('listitem')).toHaveCount(1)
+
+  // The tenant: the landlord card with links to call or write.
+  const context = await browser.newContext()
+  const tenant = await context.newPage()
+  await signIn(tenant, freshDemo.email('jana.novakova@example.test'), `/portal/${freshDemo.lease_2b}`)
+  const card = tenant.getByRole('region', { name: 'Váš pronajímatel' })
+  await expect(card).toContainText('Pilot Reality s.r.o.')
+  await expect(card).toContainText('IČ 27450902')
+  await expect(card).toContainText('Pod Dvorem 12, 160 00 Praha 6')
+  await expect(card.getByRole('link', { name: '+420 777 000 111' })).toHaveAttribute('href', 'tel:+420777000111')
+  const petra = card.getByRole('list', { name: 'Kontaktní osoby' }).getByRole('listitem')
+  await expect(petra).toHaveCount(1)
+  await expect(petra).toContainText('Petra Správcová · správce')
+  await expect(petra.getByRole('link', { name: freshDemo.manager })).toHaveAttribute(
+    'href',
+    `mailto:${freshDemo.manager}`,
+  )
+  await expect(tenant.getByText('řešte s pronajímatelem')).toHaveCount(0)
+  await expectAccessible(tenant)
+  await context.close()
 })

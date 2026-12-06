@@ -48,6 +48,9 @@ class Email:
     organization: str = ""  # who the app writes for, in the footer
     greeting: str = "Dobrý den,"
     settings_url: str = ""  # "Nastavení upozornění" in the footer of optional e-mails
+    # E-mails to tenants (#101): replies go to the landlord, whose contacts are in the footer.
+    reply_to: str = ""
+    contact: list[str] = field(default_factory=list)
 
 
 def _html(text: str) -> str:
@@ -97,7 +100,9 @@ def send(
     from notifications.models import SentEmail
 
     text, html = render(email)
-    message = EmailMultiAlternatives(_plain(email.subject), text, None, to)
+    message = EmailMultiAlternatives(
+        _plain(email.subject), text, None, to, reply_to=[email.reply_to] if email.reply_to else None
+    )
     message.attach_alternative(html, "text/html")
     for attachment in attachments:
         message.attach(*attachment)

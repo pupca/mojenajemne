@@ -426,8 +426,20 @@ export type PortalLeaseSummary = {
   status_label: string
 }
 
+/** Váš pronajímatel (#101): the profile and the contacts shown to tenants. */
+export type PortalLandlord = {
+  kind: 'person' | 'company'
+  name: string
+  ico: string
+  dic: string
+  address: string
+  email: string
+  phone: string
+  contacts: { name: string; role: string; phone: string; email: string }[]
+}
 export type PortalLease = PortalLeaseSummary & {
   tenant_name: string
+  landlord: PortalLandlord
   due_day: number
   bank_account: string
   variable_symbol: string

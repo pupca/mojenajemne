@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — Dvě session na jednom stroji si navzájem shodí testy
+
+- **Příznak** — `pytest` skončil chybami `database "test_mojenajemne" already exists` a `is being accessed by other users` u všech testů, i když kód byl v pořádku.
+- **Příčina** — Session v jiném worktree (fork) pouštěla současně svou sadu. Obě používají stejnou lokální PostgreSQL a stejný název testovací databáze, e2e i stejné porty (8001, 5174).
+- **Prevence** — Před během testů zkontroluj, že jiná session netestuje (`pgrep -fl "pytest|chrome-headless-shell|runserver 127.0.0.1:8001"`), a počkej na ni. Paralelním sessions dej vědět, aby testy pouštěly po jedné.
+- **Ověření** — #101: po doběhnutí e2e ve forku stejný `pytest tests/test_landlord_contact.py` prošel (6 passed) bez změny kódu.
+
 ### 6. prosince 2026 — Soubor zkopírovaný do kontejneru backend nepřečte
 
 - **Příznak** — `docker compose cp /root/x.tsv backend:/tmp/` prošlo, ale `manage.py shell` v kontejneru skončil `PermissionError` a `rm` souboru `Operation not permitted`.

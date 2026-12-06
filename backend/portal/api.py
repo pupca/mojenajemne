@@ -18,6 +18,7 @@ from leasing.models import ChargeRule, Lease, LeaseDocument
 from ledger import services as ledger
 from ledger.models import Payment
 from notifications import services as notify
+from organizations import landlord
 from signing import services as signing
 from signing.api import client_ip, user_agent
 from signing.models import SignatureRequest, Signer
@@ -141,6 +142,8 @@ def lease_detail(request, lease_id):
             "qr_for": qr_for if qr else None,
             "qr_amount": qr_amount if qr else None,
             "deposit": _deposit(lease),
+            # Váš pronajímatel (#101): the profile and the contacts shown to tenants.
+            "landlord": landlord.card(lease.organization),
             "documents_to_sign": _documents(lease, request.user)
             .filter(
                 signature_requests__status=SignatureRequest.Status.PENDING,
