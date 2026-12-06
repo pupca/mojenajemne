@@ -13,6 +13,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from administration.impersonation import deny_if_impersonating
 from core.bank import BankAccountError, spayd
 from leasing.models import ChargeRule, Lease, LeaseDocument
 from ledger import services as ledger
@@ -284,6 +285,7 @@ def _pending_request(document: LeaseDocument) -> SignatureRequest | None:
 
 @api_view(["POST"])
 def sign(request, lease_id, document_id):
+    deny_if_impersonating(request, "podepsat dokument")
     document = _document(request, lease_id, document_id)
     if request.data.get("agree") is not True:
         return Response(
@@ -308,6 +310,7 @@ def sign(request, lease_id, document_id):
 
 @api_view(["POST"])
 def decline(request, lease_id, document_id):
+    deny_if_impersonating(request, "odmítnout podpis")
     document = _document(request, lease_id, document_id)
     reason = str(request.data.get("reason", "")).strip()
     if not reason:

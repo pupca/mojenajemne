@@ -5,13 +5,15 @@ Everyone else gets 404, as if the section did not exist.
 
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Max, Q
-from rest_framework import permissions, serializers, viewsets
+from rest_framework import permissions, serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from leasing.models import Lease, Tenant
 from organizations.models import Membership, Organization
 
+from . import impersonation
 from .models import AuditEntry
 
 
@@ -132,6 +134,20 @@ class UserViewSet(AdminViewSet):
                 ],
             }
         )
+
+    @action(detail=True, methods=["post"])
+    def impersonate(self, request, pk=None):
+        """Přihlásit se jako: the superadmin's session ends, the user's starts (#88)."""
+        from organizations.api import _me
+
+        target = get_user_model().objects.filter(pk=pk).first()
+        if target is None:
+            raise NotFound()
+        try:
+            impersonation.start(request, target)
+        except impersonation.ImpersonationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        return Response(_me(target, request))
 
 
 class AuditSerializer(serializers.ModelSerializer):

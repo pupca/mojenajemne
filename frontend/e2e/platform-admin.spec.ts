@@ -39,3 +39,45 @@ test('běžný správce administraci nevidí', async ({ page, demo }) => {
   const response = await page.request.get('/api/admin/organizations/')
   expect(response.status()).toBe(404)
 })
+
+test('přihlásit se jako správce a jako nájemník, s pruhem a návratem odhlášením', async ({ page, demo }) => {
+  const operator = demo.email('platforma@example.test')
+  async function switchTo(email: string) {
+    await signIn(page, operator, '/admin/uzivatele')
+    await page.getByLabel('Hledat podle e-mailu nebo jména').fill(email)
+    const users = page.getByRole('table', { name: 'Uživatelé' })
+    await expect(users.getByRole('row')).toHaveCount(2)
+    await users.getByRole('button', { name: 'Přihlásit se jako' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('Přepnutí se zapíše do auditu.')
+    await dialog.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
+  }
+
+  // The manager: their app, with the banner saying who switched.
+  await switchTo(demo.manager)
+  await expect(page).toHaveURL(/\/prehled$/)
+  const banner = page.getByRole('status').filter({ hasText: 'přes administraci' })
+  await expect(banner).toContainText('Petra Správcová')
+  await expect(banner).toContainText(operator)
+  await expect(page.getByRole('heading', { level: 1, name: 'Přehled' })).toBeVisible()
+  await expectAccessible(page)
+  // Back only by logging out.
+  await banner.getByRole('button', { name: 'Odhlásit se' }).click()
+  await expect(page.getByRole('button', { name: 'Přihlásit se', exact: true })).toBeVisible()
+
+  // The tenant: their portal, straight on their only lease.
+  await switchTo(demo.email('jana.novakova@example.test'))
+  await expect(page.getByRole('heading', { level: 1, name: 'Byt 2B' })).toBeVisible()
+  await expect(banner).toContainText('Jana Nováková')
+  await expectAccessible(page)
+
+  // The audit lists both switches (the platform audit is shared by parallel runs: only ours).
+  await banner.getByRole('button', { name: 'Odhlásit se' }).click()
+  await signIn(page, operator, '/admin/audit')
+  const audit = page.getByRole('table', { name: 'Audit' })
+  const ours = audit
+    .getByRole('row')
+    .filter({ hasText: 'Přihlášení jako uživatel' })
+    .filter({ has: page.getByRole('cell', { name: operator, exact: true }) })
+  await expect(ours).toHaveCount(2)
+})
