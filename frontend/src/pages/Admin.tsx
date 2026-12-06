@@ -23,6 +23,7 @@ import { ApiError, api } from '../lib/api'
 import { useApi } from '../lib/useApi'
 import { AdminBankPage } from './AdminBank'
 import { AdminEmailsPage } from './AdminEmails'
+import { AdminSystemPage } from './AdminSystem'
 import { AdminOrganizationDetailPage, CreateOrganizationButton } from './AdminOrganization'
 
 const ROLE = { owner: 'vlastník', manager: 'správce' } as const
@@ -478,6 +479,14 @@ export function AdminApp() {
           element={
             <Page title="Avíza" description="Bankovní avíza napříč organizacemi: zda chodí a co se nezpracovalo.">
               <AdminBankPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/admin/system"
+          element={
+            <Page title="Systém" description="Nasazená verze a plánované úlohy na pozadí.">
+              <AdminSystemPage />
             </Page>
           }
         />

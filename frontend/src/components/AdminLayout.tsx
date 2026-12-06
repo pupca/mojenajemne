@@ -9,6 +9,7 @@ import {
   History,
   Landmark,
   LogOut,
+  Gauge,
   Mail,
   ShieldCheck,
   Users,
@@ -47,6 +48,7 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/admin/uzivatele', label: 'Uživatelé', icon: Users },
   { to: '/admin/emaily', label: 'E-maily', icon: Mail },
   { to: '/admin/aviza', label: 'Avíza', icon: Landmark },
+  { to: '/admin/system', label: 'Systém', icon: Gauge },
   { to: '/admin/audit', label: 'Audit', icon: History },
 ]
 

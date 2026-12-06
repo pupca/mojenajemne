@@ -671,3 +671,71 @@ class BankViewSet(AdminViewSet):
         notice, tx = reprocess(self._get(pk), request.user, request)
         notice.refresh_from_db()
         return Response({"processed": tx is not None, "notice": self._notice(notice)})
+
+
+TASK_LABELS = {
+    "ledger.tasks.generate_current_month": "Vystavení předpisů",
+    "notifications.tasks.send_reminders": "Upomínky dlužníkům",
+    "banking.tasks.fetch_notices": "Stahování bankovních avíz",
+}
+
+
+def _interval(schedule) -> int:
+    """Seconds between runs: a number, or a crontab once an hour or once a day."""
+    if isinstance(schedule, int | float):
+        return int(schedule)
+    if isinstance(schedule, dt.timedelta):
+        return int(schedule.total_seconds())
+    minutes, hours = getattr(schedule, "minute", set()), getattr(schedule, "hour", set())
+    if len(minutes) == 1:
+        return 86400 if len(hours) == 1 else 3600
+    return 60
+
+
+class SystemViewSet(AdminViewSet):
+    """Systém (#95): the deployed version and the state of every scheduled task."""
+
+    def list(self, request):
+        from django.conf import settings
+
+        from .models import TaskStatus
+
+        now = timezone.now()
+        statuses = {s.task: s for s in TaskStatus.objects.all()}
+        tasks = []
+        for key, entry in settings.CELERY_BEAT_SCHEDULE.items():
+            task = entry["task"]
+            interval = _interval(entry["schedule"])
+            s = statuses.get(task)
+            if s is not None and not s.last_ok:
+                state = "failing"
+            elif s is None or s.last_success_at is None:
+                state = "never"
+            elif now - s.last_success_at > dt.timedelta(seconds=3 * interval):
+                state = "stale"
+            else:
+                state = "ok"
+            tasks.append(
+                {
+                    "key": key,
+                    "task": task,
+                    "label": TASK_LABELS.get(task, task),
+                    "interval": interval,
+                    "state": state,
+                    "last_started_at": s and s.last_started_at,
+                    "last_finished_at": s and s.last_finished_at,
+                    "last_success_at": s and s.last_success_at,
+                    "last_result": s.last_result if s else "",
+                    "last_error_at": s and s.last_error_at,
+                    "last_error": s.last_error if s else "",
+                    "failures": s.failures if s else 0,
+                }
+            )
+        version = settings.APP_VERSION
+        return Response(
+            {
+                "version": version,
+                "commit_url": f"{settings.APP_REPOSITORY_URL}/commit/{version}" if version else "",
+                "tasks": tasks,
+            }
+        )

@@ -235,6 +235,9 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", False)
+# Administrace → Systém (#95): the deployed commit (deploy.sh puts the image tag into .env).
+APP_VERSION = os.environ.get("IMAGE_TAG", "")
+APP_REPOSITORY_URL = "https://github.com/pupca/mojenajemne"
 CELERY_BEAT_SCHEDULE = {
     "generate-monthly-charges": {
         "task": "ledger.tasks.generate_current_month",
