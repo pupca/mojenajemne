@@ -44,7 +44,7 @@ Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 
 ## Rozhodnutí zadavatele: struktura aplikace (5. prosince 2026)
 
-- **Nemovitosti a nájemníci jsou oddělené.** Hlavní navigace správce má sekce **Přehled**, **Nemovitosti**, **Nájemníci**, **Platby a banka** a **Vyúčtování**. Samostatná sekce Dokumenty není (rozhodnutí zadavatele 5. 12. 2026): dokument vždy patří ke smlouvě, případně k jejímu dodatku, a spravuje se v detailu smlouvy. Nájemní smlouva v hlavní navigaci není.
+- **Nemovitosti a nájemníci jsou oddělené.** Hlavní navigace správce má sekce **Přehled**, **Nemovitosti**, **Nájemníci**, **Platby a banka**. Samostatná sekce Dokumenty ani Vyúčtování není (rozhodnutí zadavatele 5. 12. 2026): dokument vždy patří ke smlouvě, případně k jejímu dodatku, a spravuje se v detailu smlouvy. Stejně tak vyúčtování (rozhodnutí zadavatele 6. 12. 2026, #130). Nájemní smlouva v hlavní navigaci není.
 - **Nemovitost je jedna pronajímaná věc, bez jednotek** (rozhodnutí zadavatele 5. prosince 2026: obvykle jeden byt na jedné adrese). Nemovitosti jsou v tabulce, kde je lze přidávat, upravovat a mazat. Smazat nelze nemovitost se smlouvou. U nemovitosti je vidět, zda je volná nebo pronajatá, aktuální nájemník a **historie nájemníků** podle smluv. Volná nemovitost se spuštěným budoucím nájmem ukáže v seznamu nájemníka „od <datum>“. Neukončené smlouvy (koncept i aktivní) jedné nemovitosti se nesmí časově překrývat; navazující smlouvy ano (#46).
 - **Nájemník je samostatná osoba** s kontaktními údaji. Smlouva vzniká přidělením nemovitosti nájemníkovi. Smlouva má jednoho nájemníka (další nájemníci jsou jen údaje smlouvy) a jeden nájemník může mít více smluv, současných i minulých. Detail nájemníka ukazuje jeho smlouvy, zůstatek a platby. Detail smlouvy je dostupný z nájemníka i z nemovitosti.
 - **Inzerát volné nemovitosti.** Nemovitost má fotky, parametry (plocha, dispozice, podlaží) a nabízenou cenu. Z volné nemovitosti lze připravit text inzerátu a sadu fotek ke zkopírování, například pro Facebook. Aplikace sama na sociální sítě nepublikuje. Fotky jsou soukromé, před uložením se z nich odstraní poloha a údaje o fotoaparátu a stahují se jen po kontrole oprávnění.
@@ -112,8 +112,10 @@ Počítej částky v haléřích nebo pomocí databázového desetinného typu. 
 ## Roční přehled a vyúčtování služeb
 
 - **Přehled plateb za období** ukazuje počáteční stav, předepsané částky, přijaté a alokované úhrady, korekce a konečný stav. Umožni pohled podle období předpisu i podle data přijetí platby. Pozdní lednová platba za prosinec musí zůstat dohledatelná v obou pohledech.
-- **Vyúčtování služeb** pracuje s nastavitelným zúčtovacím obdobím. Po jednotlivých službách porovná skutečné náklady přidělené nemovitosti či nájemníkovi s uhrazenými zálohami. Pro první verzi správce zadá nebo naimportuje částky již rozúčtované na jednotky či smlouvy a přiloží podklady. Při změně nájemníka během období vede podíly zvlášť. Způsob rozúčtování zdokumentuj a ponech v podkladech.
-- Workflow vyúčtování je koncept, kontrola, vydání a zveřejnění. Vydání uloží neměnnou verzi rozpisu a PDF a umožní zaevidovat doručení. Výsledný nedoplatek založí jednorázový předpis. Přeplatek založí samostatný závazek k vypořádání s evidencí vrácení či potvrzeného zápočtu. Opakované vydání téhož vyúčtování nesmí vytvořit druhou položku. Opravy vydávej jako novou verzi s historií změn a odpovídající korekcí salda. Před produkčním vydáváním ověř s odpovědnou osobou náležitosti a lhůty pro konkrétní typ nájmu. [Metodika MMR k platbám spojeným s nájmem bytu](https://www.mmr.gov.cz/cs/ministerstvo/bytova-politika/najemni-vztahy/platby-spojene-s-najmem-bytu)
+- **Vyúčtování služeb** (#130, zjednodušeno rozhodnutím zadavatele 6. 12. 2026) je soubor a výsledek, aplikace náklady nerozúčtovává. Správce na smlouvě přidá vyúčtování: soubor, období (např. 2026), výsledek (nedoplatek, přeplatek, vyrovnáno) a částku. Soubor se uloží jako dokument „Vyúčtování“ zveřejněný nájemníkovi. Za jedno období má smlouva nejvýš jedno vyúčtování, takže opakované odeslání nevytvoří druhou položku.
+- **Nedoplatek** je samostatná jednorázová platba „Nedoplatek z vyúčtování 2026“ se splatností. Pravidelné předpisy se nemění. Nájemníkovi přijde e-mail s vyúčtováním v portálu, platebními údaji (účet, VS, částka, splatnost) a QR kódem přímo v e-mailu.
+- **Přeplatek** pronajímatel pošle nájemníkovi zvlášť na účet. Saldo nesnižuje a nezapočítává se. E-mail nájemníkovi to uvádí. Správce u vyúčtování zapíše datum vrácení.
+- Vyrovnané vyúčtování jen předá soubor. E-mail o vyúčtování nejde vypnout (týká se peněz). Smazáním vyúčtování se smaže i jeho dokument a předpis nedoplatku. Dokument vyúčtování nejde smazat samostatně.
 
 ## Technické požadavky
 
@@ -132,7 +134,7 @@ Plán etap a hranice prvního úkolu jsou v [ROADMAP.md](ROADMAP.md). Vizuální
 - Nájemné 25 000 Kč se dodatkem od 1. února zvýší na 26 000 Kč. Lednové nájemné zůstane 25 000 Kč. Garážové stání za 1 500 Kč od 1. března do 30. dubna je samostatná položka ve dvou měsících. Od května pokračuje nájem bytu bez předpisu za stání. Zálohy 3 000 Kč zůstávají v tomto scénáři stejné.
 - Dodatek se zpětnou účinností vůči již uhrazenému předpisu vytvoří po potvrzení dohledatelnou korekci. Opakování akce korekci nezdvojí. Nájemník vidí pouze zveřejněné dokumenty.
 - Pozdě uhrazený prosinec se správně zobrazí i v lednových příjmech.
-- U skutečných nákladů na služby 33 000 Kč a přijatých záloh 36 000 Kč vznikne přeplatek 3 000 Kč. Vydané vyúčtování se při změně vstupů nepřepíše. Nájemník stáhne zveřejněné PDF.
+- Vyúčtování 2026 s nedoplatkem 1 200 Kč přidá jednorázový předpis 1 200 Kč a nájemník dostane e-mail s QR platbou. Pravidelné předpisy zůstanou. Vyúčtování s přeplatkem 3 000 Kč saldo nezmění. Nájemník stáhne zveřejněné PDF v portálu.
 
 ## Terminologie a závazná pravidla
 

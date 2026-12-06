@@ -8,7 +8,6 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
-  Receipt,
   UserCog,
   Bell,
   Users,
@@ -105,8 +104,6 @@ const MAIN_NAV: NavItem[] = [
   { to: '/najemnici', label: 'Nájemníci', icon: Users, also: ['/smlouvy'] },
   { to: '/platby', label: 'Platby a banka', icon: Landmark },
 ]
-const LATER_NAV = [{ label: 'Vyúčtování', icon: Receipt }]
-
 export function NavMenu({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
@@ -223,17 +220,6 @@ function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <NavMenu items={MAIN_NAV} />
-            <SidebarMenu>
-              {LATER_NAV.map((item) => (
-                <SidebarMenuItem key={item.label}>
-                  <SidebarMenuButton aria-disabled="true" disabled tooltip={`${item.label} (připravujeme)`}>
-                    <item.icon aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                  <SidebarMenuBadge className="text-[0.7rem]">brzy</SidebarMenuBadge>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
