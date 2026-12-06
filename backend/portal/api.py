@@ -14,6 +14,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from core.bank import BankAccountError, spayd
+from core.dates import month_start
 from leasing.models import ChargeRule, Lease, LeaseDocument
 from ledger import services as ledger
 from ledger.models import Payment
@@ -156,11 +157,73 @@ def lease_detail(request, lease_id):
     )
 
 
+def _statement(lease: Lease) -> list[dict]:
+    """Per month, newest first: the charges with their status, and the payments that paid them.
+
+    Like the ledger, payments pay the oldest charges first (#103): a payment shows under each
+    month it covered, with the part that went there (`amount`) and its full sum (`total`).
+    So December's rent paid in November sits under December, a late payment under its month.
+    What exceeds all charges stays with the newest month; without charges, a month of its own.
+    """
+    rows = [{**row, "payments": []} for row in ledger.monthly_history(lease)]
+    by_due = sorted(rows, key=lambda r: (r["due_date"], r["period"]))
+    open_ = [[row, row["charged"]] for row in by_due]  # Row and what is still unpaid.
+    received = Payment.objects.filter(lease=lease, cancelled_at__isnull=True).order_by(
+        "received_on", "id"
+    )
+    alone: dict = {}
+
+    def show(row, payment, amount):
+        row["payments"].insert(
+            0,
+            {
+                "id": payment.id,
+                "received_on": payment.received_on,
+                "amount": amount,
+                "total": payment.amount,
+            },
+        )
+
+    for payment in received:
+        left = payment.amount
+        while left and open_:
+            row, unpaid = open_[0]
+            part = min(left, unpaid)
+            if part:
+                show(row, payment, part)
+            left -= part
+            if part == unpaid:
+                open_.pop(0)
+            else:
+                open_[0][1] -= part
+        if not left:
+            continue
+        if by_due:
+            row = by_due[-1]
+        else:
+            month = month_start(payment.received_on)
+            row = alone.get(month)
+            if row is None:
+                row = alone[month] = {
+                    "period": month,
+                    "due_date": None,
+                    "charged": 0,
+                    "paid": 0,
+                    "remaining": 0,
+                    "status": None,
+                    "items": [],
+                    "payments": [],
+                }
+                rows.append(row)
+        show(row, payment, left)
+    return sorted(rows, key=lambda r: r["period"], reverse=True)
+
+
 @api_view(["GET"])
 def history(request, lease_id):
-    """Charges per month, newest first, a page at a time."""
+    """Months with their charges and received payments, newest first, a page at a time."""
     lease = _lease(request.user, lease_id)
-    return Response(_page(request, ledger.monthly_history(lease)))
+    return Response(_page(request, _statement(lease)))
 
 
 @api_view(["GET"])
@@ -333,7 +396,7 @@ def decline(request, lease_id, document_id):
 
 
 def _notification_settings(lease: Lease) -> dict:
-    """The optional e-mails the organization sends; kinds it switched off are not shown."""
+    """The e-mails the tenant may switch off; kinds the organization does not send are hidden."""
     items = []
     for kind, (org_flag, tenant_flag, label) in notify.TENANT_KINDS.items():
         if getattr(lease.organization, org_flag):

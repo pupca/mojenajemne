@@ -6,7 +6,6 @@ import { expect, signIn, test, unique } from './fixtures'
 
 import { MAIL_DIR } from './env'
 
-
 async function expectAccessible(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze()
@@ -101,7 +100,9 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   await expect(dialog.getByLabel('Podepsat hned za pronajímatele')).not.toBeChecked()
   await expectAccessible(page)
   await dialog.getByRole('button', { name: 'Odeslat k podpisu' }).click()
-  await expect(dialog.getByText(`Žádost o podpis je odeslaná na ${demo.email('tereza.mala@example.test')}.`)).toBeVisible()
+  await expect(
+    dialog.getByText(`Žádost o podpis je odeslaná na ${demo.email('tereza.mala@example.test')}.`),
+  ).toBeVisible()
   await dialog.getByRole('button', { name: 'Zavřít' }).first().click()
   await expect(item).toContainText('Čeká na podpis · 0 z 2')
   await expect(item.getByRole('button', { name: `Vyžádat podpis: ${title}` })).toHaveCount(0)
@@ -128,6 +129,8 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   await expectAccessible(tenant)
   await sign.getByRole('button', { name: 'Podepsat dokument' }).click()
   await expect(tenant.getByText(`Dokument ${title} jste podepsali.`)).toBeVisible()
+  await tenant.getByRole('navigation', { name: 'Části smlouvy' }).getByRole('link', { name: 'Dokumenty' }).click()
+  await expect(tenant).toHaveURL(/\/dokumenty$/)
   const row = tenant.getByRole('list', { name: 'Dokumenty' }).getByRole('listitem').filter({ hasText: title })
   await expect(row).toContainText('Čeká na podpis pronajímatele')
 
@@ -158,19 +161,32 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   await tenantContext.close()
 })
 
-test('nájemnice vidí v portálu platby a předpisy', async ({ page, demo }) => {
+test('portál nájemnice: přehled, zaplatit, platby po měsících a dokumenty', async ({ page, demo }) => {
   await signIn(page, demo.email('jana.novakova@example.test'), '/')
   await expect(page.getByRole('heading', { name: 'Byt 2B', level: 1 })).toBeVisible()
-  await expect(page.getByText('Měsíční platba')).toBeVisible()
-  // A QR code always: for the debt, or with nothing owed for the monthly payment (#66).
-  await expect(page.getByRole('img', { name: /^QR platba na (dlužnou částku|měsíční platbu)$/ })).toBeVisible()
-  await expect(page.getByText(/^QR na (dlužnou částku|měsíční platbu)$/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Měsíční platba', level: 3 })).toBeVisible()
+  // One button pays: what is overdue, the next payment, or with nothing to pay the monthly payment (#66), with the QR inside (#103).
+  await page.getByRole('button', { name: /^Zaplatit( měsíční platbu)?$/ }).click()
+  const pay = page.getByRole('dialog', { name: /^Zaplatit/ })
+  await expect(
+    pay.getByRole('img', { name: /^QR platba na (dlužnou částku|příští platbu|měsíční platbu)$/ }),
+  ).toBeVisible()
+  await expect(pay.getByRole('button', { name: 'Zkopírovat variabilní symbol' })).toBeVisible()
   await expectAccessible(page)
-  // No tabs: payments and documents are both on the page (#69).
-  await expect(page.getByRole('tab')).toHaveCount(0)
+  await pay.getByRole('button', { name: 'Zavřít' }).first().click()
+
+  const nav = page.getByRole('navigation', { name: 'Části smlouvy' })
+  await nav.getByRole('link', { name: 'Platby' }).click()
+  await expect(page).toHaveURL(/\/portal\/[\da-f-]{36}\/platby$/)
   // Charges exist only if an earlier test issued them; either way the section shows its state.
-  await expect(page.getByRole('region', { name: 'Předpisy a platby' })).toContainText(/Zatím žádné předpisy|Splatnost/)
+  await expect(page.getByRole('region', { name: 'Platby po měsících' })).toContainText(
+    /Zatím žádné předpisy ani platby|Předepsáno|Bez předpisu/,
+  )
+  await expectAccessible(page)
+  await nav.getByRole('link', { name: 'Dokumenty' }).click()
   await expect(page.getByRole('region', { name: 'Dokumenty' })).toBeVisible()
+  await nav.getByRole('link', { name: 'Přehled' }).click()
+  await expect(page.getByRole('region', { name: 'Váš pronajímatel' })).toBeVisible()
   // No manager pages for a tenant.
   await page.goto('/prehled')
   await expect(page).toHaveURL(/\/portal\/[\da-f-]{36}/)
@@ -186,17 +202,19 @@ test('portál stránkuje dokumenty po deseti', async ({ page, browser, freshDemo
   await page.getByRole('region', { name: 'Dokumenty' }).getByRole('button', { name: 'Nahrát dokumenty' }).click()
   const upload = page.getByRole('dialog', { name: 'Nahrát dokumenty' })
   await upload.getByLabel('Typ').selectOption('other')
-  await upload
-    .getByLabel('Soubory')
-    .setInputFiles(
-      Array.from({ length: 11 }, (_, n) => ({ name: `Příloha ${n} ${id}.pdf`, mimeType: 'application/pdf', buffer: PDF })),
-    )
+  await upload.getByLabel('Soubory').setInputFiles(
+    Array.from({ length: 11 }, (_, n) => ({
+      name: `Příloha ${n} ${id}.pdf`,
+      mimeType: 'application/pdf',
+      buffer: PDF,
+    })),
+  )
   await upload.getByRole('button', { name: 'Nahrát', exact: true }).click()
   await expect(upload).toBeHidden()
 
   const tenantContext = await browser.newContext({ viewport: page.viewportSize() })
   const tenant = await tenantContext.newPage()
-  await signIn(tenant, demo.email('jana.novakova@example.test'), '/')
+  await signIn(tenant, demo.email('jana.novakova@example.test'), `/portal/${demo.lease_2b}/dokumenty`)
   const docs = tenant.getByRole('region', { name: 'Dokumenty' })
   await expect(docs.getByRole('listitem')).toHaveCount(10)
   await expect(docs.getByText(`Příloha 10 ${id}`)).toBeVisible()
@@ -313,6 +331,7 @@ test('nájemnice podepíše v portálu za sebe i za dalšího nájemníka', asyn
   await sign.getByRole('button', { name: 'Podepsat za Olena Hrubá' }).click()
   await expect(sign).toBeHidden()
   await expect(tenant.getByText(`Olena Hrubá podepsal/a dokument ${title}.`)).toBeVisible()
+  await tenant.getByRole('navigation', { name: 'Části smlouvy' }).getByRole('link', { name: 'Dokumenty' }).click()
   const row = tenant.getByRole('list', { name: 'Dokumenty' }).getByRole('listitem').filter({ hasText: title })
   await expect(row).toContainText('Čeká na podpis pronajímatele')
   await tenantContext.close()

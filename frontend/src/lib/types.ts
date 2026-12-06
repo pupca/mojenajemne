@@ -152,7 +152,6 @@ export type Tenant = {
   portal_invited_at: string | null
   /** Optional e-mails (#44); the tenant switches them off in the portal. */
   notify_payment_received?: boolean
-  notify_extra_charge?: boolean
 }
 
 /** A co-tenant of a lease: no account, no portal, only written into the contract. */
@@ -473,7 +472,14 @@ export type PortalPage<T> = {
   pages: number
 }
 
-export type PortalHistoryRow = HistoryRow
+/** A month of the portal history (#103): its charges and the payments received in it. */
+export type PortalHistoryRow = Omit<HistoryRow, 'status' | 'due_date'> & {
+  /** Null for a month with payments only. */
+  status: MonthStatus | null
+  due_date: string | null
+  /** The payments that paid this month, oldest charges first; `amount` is the part used here. */
+  payments: (PortalPayment & { total: number })[]
+}
 
 export type PortalPayment = { id: string; received_on: string; amount: number }
 
@@ -524,7 +530,6 @@ export type StartPreview = {
 
 export type OrganizationNotifySettings = {
   notify_tenant_payment_received: boolean
-  notify_tenant_extra_charge: boolean
   reminders_enabled: boolean
   reminder_after_days: number
   reminder_repeat_days: number

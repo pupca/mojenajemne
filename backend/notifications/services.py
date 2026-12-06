@@ -26,11 +26,6 @@ TENANT_KINDS = {
         "notify_payment_received",
         "Platba přijata: potvrzení každé připsané platby",
     ),
-    Kind.EXTRA_CHARGE: (
-        "notify_tenant_extra_charge",
-        "notify_extra_charge",
-        "Mimořádný předpis: jednorázová platba nebo vyúčtování mimo měsíční nájem",
-    ),
 }
 MANAGER_KINDS = {
     Kind.BANK_REVIEW: "notify_bank_review",
@@ -154,7 +149,8 @@ def payment_received(payment) -> None:
 def extra_charge(charge) -> None:
     """A one-off charge or the opening balance; the monthly charges are not announced."""
     lease = charge.lease
-    if charge.kind not in EXTRA_CHARGE_KINDS or not tenant_wants(lease, Kind.EXTRA_CHARGE):
+    # Money the tenant has to pay: always announced, nobody can switch it off (6. 12. 2026).
+    if charge.kind not in EXTRA_CHARGE_KINDS or not lease.tenant.email:
         return
 
     def send():
@@ -181,7 +177,6 @@ def extra_charge(charge) -> None:
                     paragraphs=paragraphs,
                     action=Action("Otevřít portál nájemníka", app_url(f"/portal/{lease.pk}")),
                     organization=org.name,
-                    settings_url=portal_settings_url(lease),
                 ),
                 org,
             ),

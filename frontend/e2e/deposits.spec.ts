@@ -28,7 +28,10 @@ test('jistota: zadání, přehled, portál nájemníka, přijetí a vrácení', 
   const portal = tenant.getByRole('region', { name: 'Jistota' })
   await expect(portal).toContainText('50 000')
   await expect(portal).toContainText('K úhradě do 15. 1. 2026')
-  await expect(portal.getByRole('img', { name: 'QR platba na jistotu' })).toBeVisible()
+  await portal.getByRole('button', { name: 'Zaplatit jistotu' }).click()
+  const pay = tenant.getByRole('dialog', { name: 'Zaplatit jistotu' })
+  await expect(pay.getByRole('img', { name: 'QR platba na jistotu' })).toBeVisible()
+  await expect(pay).toContainText('50 000')
   await expectAccessible(tenant)
   await context.close()
 

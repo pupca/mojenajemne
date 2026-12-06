@@ -115,6 +115,8 @@ def test_extra_charge_but_not_the_monthly_one(pilot, django_capture_on_commit_ca
         assert response.status_code == 201, response.data
         p["client"].post(url(p, f"leases/{p['lease'].pk}/charges/generate/"), {"period": "2027-01"})
     assert [m.subject for m in to(JANA)] == ["Nový předpis: Výměna zámku · Byt 2B"]
+    # The tenant cannot switch it off, so the e-mail offers no settings link.
+    assert "Nastavení upozornění" not in to(JANA)[0].body
 
 
 def test_failed_email_never_undoes_the_payment(pilot, django_capture_on_commit_callbacks):
@@ -197,11 +199,12 @@ def test_settings_owner_and_manager(pilot, outsider, django_user_model):
     assert data["can_edit_organization"] is True
     response = p["client"].patch(
         settings_url + "update/",
-        {"organization": {"notify_tenant_extra_charge": False, "reminder_after_days": 10}},
+        {"organization": {"notify_tenant_payment_received": False, "reminder_after_days": 10}},
         format="json",
     )
     assert response.status_code == 200
-    assert response.data["organization"]["notify_tenant_extra_charge"] is False
+    assert response.data["organization"]["notify_tenant_payment_received"] is False
+    assert "notify_tenant_extra_charge" not in response.data["organization"]
     bad = p["client"].patch(
         settings_url + "update/", {"organization": {"reminder_after_days": 0}}, format="json"
     )
@@ -235,7 +238,9 @@ def test_portal_settings_show_only_what_the_organization_sends(
     client = tenant_client()
     portal = f"/api/portal/leases/{p['lease'].pk}/notifications/"
     data = client.get(portal).json()
-    assert [i["kind"] for i in data["items"]] == ["payment_received", "extra_charge"]
+    # An extra charge always goes out (6. 12. 2026): the tenant cannot switch it off.
+    assert [i["kind"] for i in data["items"]] == ["payment_received"]
+    assert client.patch(portal, {"extra_charge": False}, "application/json").status_code == 400
     response = client.patch(portal, {"payment_received": False}, "application/json")
     assert response.json()["items"][0]["enabled"] is False
     tenant = p["client"].get(url(p, f"tenants/{p['tenant'].pk}/")).data
@@ -245,9 +250,9 @@ def test_portal_settings_show_only_what_the_organization_sends(
         url(p, f"tenants/{p['tenant'].pk}/"), {"notify_payment_received": True}, format="json"
     )
     assert Tenant.objects.get(pk=p["tenant"].pk).notify_payment_received is False
-    Organization.objects.filter(pk=p["org"].pk).update(notify_tenant_extra_charge=False)
-    assert [i["kind"] for i in client.get(portal).json()["items"]] == ["payment_received"]
-    hidden = client.patch(portal, {"extra_charge": True}, "application/json")
+    Organization.objects.filter(pk=p["org"].pk).update(notify_tenant_payment_received=False)
+    assert client.get(portal).json()["items"] == []
+    hidden = client.patch(portal, {"payment_received": True}, "application/json")
     assert hidden.status_code == 400
 
 
