@@ -91,41 +91,32 @@ def test_who_cannot_be_switched_to(pilot, root, outsider):
     assert manager.get("/api/auth/me/").json()["impersonated_by"] is None
 
 
-def test_no_signing_and_no_password_after_switching(
+def test_after_switching_everything_works_like_for_the_user(
     pilot, root, django_capture_on_commit_callbacks
 ):
+    """Decided 6. 12. 2026: the switch is for testing, so nothing is blocked."""
     p = pilot
     jana = jana_account(p)
-    Tenant.objects.filter(pk=p["tenant"].pk).update(email="jana@example.test")
     document = upload(p, kind="contract").data
     request(p, document, django_capture_on_commit_callbacks)
-
-    # As the manager: neither signing as the landlord nor signing right when asking.
-    switch(root, p["user"])
     client = root["client"]
-    signed = client.post(doc_url(p, document, "signature/sign/"))
-    assert signed.status_code == 403 and "administraci" in signed.json()["detail"]
-    other = upload(p, name="dodatek.pdf", kind="amendment").data
-    at_once = client.post(
-        doc_url(p, other, "signature/"), {"sign_now": True}, content_type="application/json"
-    )
-    assert at_once.status_code == 403
 
-    # As the tenant: neither signing nor declining in the portal.
-    client.post("/api/auth/logout/")
-    client.force_login(root["user"])
+    # As the tenant: signing in the portal.
     switch(root, jana)
     sign = client.post(
         portal_doc(p, document, "sign/"), {"agree": True}, content_type="application/json"
     )
-    assert sign.status_code == 403
-    decline = client.post(
-        portal_doc(p, document, "decline/"), {"reason": "Ne"}, content_type="application/json"
-    )
-    assert decline.status_code == 403
+    assert sign.status_code == 200 and sign.json()["signature"]["my_status"] == "signed"
     reset = client.post(
         "/api/auth/password/reset/", {"email": "jana@example.test"}, content_type="application/json"
     )
-    assert reset.status_code == 403
-    assert client.post("/api/auth/password/set/", {}).status_code == 403
+    assert reset.status_code < 400
+
+    # As the manager: signing as the landlord completes the document.
+    client.post("/api/auth/logout/")
+    client.force_login(root["user"])
+    switch(root, p["user"])
+    with django_capture_on_commit_callbacks(execute=True):
+        signed = client.post(doc_url(p, document, "signature/sign/"))
+    assert signed.status_code == 200 and signed.json()["signature"]["status"] == "completed"
     assert AuditEntry.objects.filter(action="impersonate").count() == 2

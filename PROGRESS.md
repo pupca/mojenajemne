@@ -12,9 +12,11 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Přihlásit se jako: bez omezení** (navazuje na #88; větev `impersonation-unrestricted`, **nenasazeno**). Rozhodnutí zadavatele: přepnutí slouží hlavně k testování, superadmin má umět všechno. Zrušené `deny_if_impersonating` (podpis správce i nájemníka, odmítnutí, heslo); pruh zůstává bez věty o blokaci, audit přepnutí a zachování `last_login` beze změny. *Ověření*: `tests/test_impersonation.py::test_after_switching_everything_works_like_for_the_user` (nájemník podepíše v portálu, obnova hesla projde, správce dokončí podpis), `uv run pytest`, e2e `platform-admin.spec.ts`.
+
 - **6. prosince 2026 — Přihlásit se jako uživatel z administrace** (#88; větev `impersonation`, čeká na merge, **nenasazeno**; #96 a #89 mergnuté v PR #97).
   - `administration/impersonation.py`: `start()` odmítne sebe, superadmina a neaktivní účet, zapíše audit `impersonate` s IP, odhlásí superadmina a přihlásí cíl (ModelBackend), vrátí cíli původní `last_login` (rozhoduje o stavu přístupu v portálu) a do relace uloží `impersonated_by`. `deny_if_impersonating()` → 403 „Po přihlášení přes administraci nejde … za uživatele“.
-  - API `POST /api/admin/users/<id>/impersonate/` (jen superadmin, jinak 404; 409 s důvodem), `/api/auth/me/` vrací `impersonated_by`. Zablokované: podpis správce (`signature/sign/`, `sign_now` při žádosti i nahrání), podpis a odmítnutí v portálu, nastavení a obnova hesla. Změnu e-mailu aplikace nemá, není co blokovat.
+  - API `POST /api/admin/users/<id>/impersonate/` (jen superadmin, jinak 404; 409 s důvodem), `/api/auth/me/` vrací `impersonated_by`. Původně zde byly blokace podpisů a hesla; zrušené hned poté (viz výše).
   - UI: v Administrace → Uživatelé tlačítko „Přihlásit se jako“ (ne u superadminů a neaktivních) s potvrzením; po přepnutí `/prehled` nebo portál. Pruh `ImpersonationBanner` (`App.tsx`, role status) s „Odhlásit se“.
   - *Ověření*: `tests/test_impersonation.py` (správce i nájemník, audit s IP, `last_login` beze změny, kdo nejde, 404 pro nesuperadmina, blokace podpisů a hesla). `uv run pytest` → 221 passed, `ruff check` a `ruff format --check` čisté, `tsc -b` a lint bez chyb. E2E `platform-admin.spec.ts` (přepnutí na správce i nájemníka, pruh, axe, návrat odhlášením, audit), `npx playwright test` → 54 passed (desktop i mobil).
 
