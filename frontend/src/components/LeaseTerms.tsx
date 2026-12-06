@@ -511,7 +511,7 @@ function AmendmentReview({
   )
 }
 
-/** The one tenant the app talks to (e-mails, signatures, portal). Changeable with co-tenants. */
+/** The one tenant the app talks to (e-mails, signatures, portal): always the first tenant (#58). */
 function ContactPerson({ orgId, lease, onChanged }: Props) {
   const [error, setError] = useState('')
   const [inviting, setInviting] = useState(false)
@@ -532,40 +532,12 @@ function ContactPerson({ orgId, lease, onChanged }: Props) {
     }
   }
 
-  async function change(id: string) {
-    setError('')
-    try {
-      await api(`/api/orgs/${orgId}/leases/${lease.id}/`, { method: 'PATCH', json: { contact: id } })
-      const name = lease.tenant_list.find((t) => t.id === id)?.name
-      await onChanged(`Kontaktní osoba je ${name}.`)
-    } catch {
-      setError('Kontaktní osobu se nepodařilo změnit.')
-    }
-  }
-
   return (
     <div className="mt-4 space-y-2">
-      {lease.tenant_list.length > 1 ? (
-        <div className="max-w-sm">
-          <SelectField
-            label="Kontaktní osoba"
-            name="contact"
-            id="lease-contact"
-            value={contact.id}
-            onChange={(e) => void change(e.target.value)}
-          >
-            {lease.tenant_list.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-      ) : (
-        <p>
-          <span className="text-muted-foreground">Kontaktní osoba:</span> <span className="font-medium">{contact.name}</span>
-        </p>
-      )}
+      <p>
+        <span className="text-muted-foreground">Kontaktní osoba:</span> <span className="font-medium">{contact.name}</span>
+        {contact.phone && <span className="text-muted-foreground"> · {contact.phone}</span>}
+      </p>
       <p className="text-sm text-muted-foreground">
         {contact.email
           ? `E-maily a žádosti o podpis chodí na ${contact.email}.`

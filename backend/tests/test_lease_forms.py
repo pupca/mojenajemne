@@ -28,7 +28,9 @@ def leases_url(p):
 def new_lease(**overrides):
     data = {
         "new_property": {"name": "Byt 3C", "address": "Nová 5, Praha", "kind": "flat"},
-        "new_tenants": [{"name": "Petr Svoboda", "email": "petr@example.test"}],
+        "new_tenants": [
+            {"name": "Petr Svoboda", "email": "petr@example.test", "phone": "777 000 002"}
+        ],
         "start_date": "2027-01-01",
         "status": "active",
         "due_day": 10,

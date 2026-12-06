@@ -143,7 +143,9 @@ class Command(BaseCommand):
         )
         if created:
             tomas, _ = Tenant.objects.get_or_create(
-                organization=pilot, name="Tomáš Beneš", defaults={"phone": "+420 600 000 002"}
+                organization=pilot,
+                name="Tomáš Beneš",
+                defaults={"email": mail("tomas.benes@example.test"), "phone": "+420 600 000 002"},
             )
             former.tenants.add(tomas)
 
@@ -255,7 +257,9 @@ class Command(BaseCommand):
         if not created:
             return
         person, _ = Tenant.objects.get_or_create(
-            organization=org, name=tenant[0], defaults={"email": tenant[1]}
+            organization=org,
+            name=tenant[0],
+            defaults={"email": tenant[1], "phone": "+420 600 000 100"},
         )
         lease.tenants.add(person)
         for key, kind, label, amount in rules:

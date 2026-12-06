@@ -12,6 +12,11 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Kontakt je první nájemník, e-mail a telefon povinné** (#58; větev `contact-required`, nenasazeno).
+  - API: `contact` je jen ke čtení, `PATCH` s ním vrátí 400. Kontaktem je první nájemník ze seznamu (`tenants[0]` nebo `new_tenants[0]`), `tenant_list` ho uvádí první. Ten musí mít e-mail i telefon: průvodce vrátí chybu u pole prvního nájemníka, evidovaný nájemník bez údajů nejde dát na první místo. Úprava nájemníka, který je kontaktem, nedovolí údaje smazat. Pravidlo je v `leasing/api/common.py` (`missing_contact_fields`).
+  - UI: v průvodci jsou u prvního nájemníka „E-mail“ a „Telefon“ povinné, u spolunájemníků „(nepovinné)“. V detailu smlouvy už není výběr kontaktní osoby, jen jméno, telefon a e-mail. Telefony doplněné v demo datech a ve fixture `pilot`.
+  - *Ověření*: `uv run pytest` → 141 passed (přepsané `tests/test_lease_contact.py`: pořadí určuje kontakt, `contact` v PATCH 400, chyby u `new_tenants.0.email/phone`, evidovaný nájemník bez telefonu jen jako spolunájemník, úprava kontaktu). `npx tsc -b`, `npm run lint`; `npx playwright test` → 34 passed (v `lease-forms.spec.ts` chyba telefonu a dokončení po doplnění).
+  - *Další krok*: údaje nájemníka ze smlouvy (#59).
 - **6. prosince 2026 — Reset produkce** (#49, nasazeno `b1d316c`).
   - Workflow Deploy (run 47585411124) prošel, pak `reset.sh` přes SSM: záloha `backups/db/2026-12-06T000554Z.dump` (35 dní), 3 nahrané soubory smazané z bucketu (zbývá 0, staré verze vyprší za 90 dní), databáze založená znovu, 38 migrací od `0001_initial`, nasazení `b1d316c` znovu prošlo kontrolou backendu.
   - Založeno: vlastník zadavatel (staff, bez hesla, přihlášení přes Google) v organizacích „Martin Popelák“ a „Testovací organizace“. Nové adresy pro avíza: `dzv8ipcn88@avize.mojenajemne.cz` a `f7ndsnhnhr@avize.mojenajemne.cz`, starou adresu je potřeba v bance nahradit.

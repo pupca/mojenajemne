@@ -66,6 +66,19 @@ LEASES_FOR_SUMMARY = Prefetch(
 )
 
 
+CONTACT_FIELDS = {"email": "e-mail", "phone": "telefon"}
+
+
+def missing_contact_fields(data) -> dict[str, str]:
+    """Errors for the contact person's missing e-mail or phone (the first tenant of a lease)."""
+    get = data.get if isinstance(data, dict) else lambda key: getattr(data, key, "")
+    return {
+        key: f"Kontaktní osoba (první nájemník) musí mít {label}."
+        for key, label in CONTACT_FIELDS.items()
+        if not (get(key) or "").strip()
+    }
+
+
 class Conflict(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "Konflikt se stavem objektu."

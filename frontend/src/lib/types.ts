@@ -174,6 +174,7 @@ export type Lease = {
     id: string
     name: string
     email: string
+    phone: string
     portal_status: PortalStatus
     portal_invited_at: string | null
   } | null
