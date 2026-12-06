@@ -31,12 +31,31 @@ class Organization(models.Model):
         "opakovat upomínku po (dnech)", default=14
     )
 
+    # Landlord profile (#100): who the tenants rent from. Shown in the portal and e-mails.
+    class LandlordKind(models.TextChoices):
+        PERSON = "person", "Fyzická osoba"
+        COMPANY = "company", "Firma"
+
+    landlord_kind = models.CharField(
+        "pronajímatel je", max_length=10, choices=LandlordKind.choices, default=LandlordKind.PERSON
+    )
+    landlord_name = models.CharField("jméno nebo název pronajímatele", max_length=200, blank=True)
+    ico = models.CharField("IČ", max_length=8, blank=True)
+    dic = models.CharField("DIČ", max_length=14, blank=True)
+    address = models.CharField("adresa", max_length=300, blank=True)
+    contact_email = models.EmailField("e-mail", blank=True)
+    contact_phone = models.CharField("telefon", max_length=30, blank=True)
+
     class Meta:
         verbose_name = "organizace"
         verbose_name_plural = "organizace"
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def landlord_display_name(self) -> str:
+        return self.landlord_name or self.name
 
     @property
     def inbound_address(self) -> str:
@@ -81,3 +100,32 @@ class Membership(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} @ {self.organization} ({self.get_role_display()})"
+
+
+class Contact(models.Model):
+    """A contact person of the landlord (#100); not necessarily someone with an account."""
+
+    id = uuid_pk()
+    organization = models.ForeignKey(
+        Organization, on_delete=models.CASCADE, related_name="contacts"
+    )
+    name = models.CharField("jméno", max_length=150)
+    role = models.CharField("role", max_length=100, blank=True)
+    phone = models.CharField("telefon", max_length=30, blank=True)
+    email = models.EmailField("e-mail", blank=True)
+    public = models.BooleanField("ukázat nájemníkům", default=True)
+    position = models.PositiveSmallIntegerField("pořadí", default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "kontaktní osoba"
+        verbose_name_plural = "kontaktní osoby"
+        ordering = ["position", "created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(phone="", email=""), name="contact_phone_or_email"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name

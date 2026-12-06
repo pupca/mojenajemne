@@ -603,3 +603,27 @@ export type AuditEntry = {
   detail: string
   ip: string | null
 }
+
+/** Landlord profile of an organization (#100). */
+export type Landlord = {
+  landlord_kind: 'person' | 'company'
+  landlord_name: string
+  /** landlord_name, or the organization's name when empty. */
+  display_name: string
+  ico: string
+  dic: string
+  address: string
+  contact_email: string
+  contact_phone: string
+  can_edit: boolean
+}
+export type Contact = {
+  id: string
+  name: string
+  role: string
+  phone: string
+  email: string
+  /** Shown to tenants. */
+  public: boolean
+  position: number
+}

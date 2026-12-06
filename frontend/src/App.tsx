@@ -10,6 +10,7 @@ import { Tenants } from './pages/Tenants'
 import { Login } from './pages/Login'
 import { Overview } from './pages/Overview'
 import { OrganizationMembers } from './pages/OrganizationMembers'
+import { OrganizationLandlord } from './pages/OrganizationLandlord'
 import { OrganizationNotifications } from './pages/OrganizationNotifications'
 import { ForgotPassword, SetPassword } from './pages/SetPassword'
 import { PortalApp } from './pages/portal/PortalApp'
@@ -72,6 +73,7 @@ function AppRoutes() {
         <Route path="/najemnici/novy" element={<TenantNew />} />
         <Route path="/najemnici/:tenantId" element={<TenantDetail />} />
         <Route path="/smlouvy/:leaseId" element={<LeaseDetail />} />
+        <Route path="/organizace/pronajimatel" element={<OrganizationLandlord />} />
         <Route path="/organizace/lide" element={<OrganizationMembers />} />
         <Route path="/organizace/upozorneni" element={<OrganizationNotifications />} />
         {/* The lease list moved under Nájemníci. */}
