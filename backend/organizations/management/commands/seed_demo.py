@@ -69,6 +69,12 @@ class Command(BaseCommand):
                 obj.save()
             return obj
 
+        # Platform administration (#96): a superadmin outside every organization.
+        operator = user("platforma@example.test", "Správce", "Platformy")
+        if not operator.is_superuser:
+            operator.is_superuser = True
+            operator.save(update_fields=["is_superuser"])
+
         pilot, _ = Organization.objects.get_or_create(name=org_name("Pilot"))
         other, _ = Organization.objects.get_or_create(name=org_name("Druhá správa"))
         Membership.objects.get_or_create(
@@ -231,7 +237,7 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 f"Demo data připravena. Přihlášení: spravce@pilot.test / {DEMO_PASSWORD} "
                 f"(druhá organizace: spravce@druha.test, portál nájemníka: "
-                f"jana.novakova@example.test)"
+                f"jana.novakova@example.test, správa platformy: platforma@example.test)"
             )
         )
 

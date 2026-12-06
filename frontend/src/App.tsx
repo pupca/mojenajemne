@@ -14,6 +14,7 @@ import { OrganizationNotifications } from './pages/OrganizationNotifications'
 import { ForgotPassword, SetPassword } from './pages/SetPassword'
 import { PortalApp } from './pages/portal/PortalApp'
 import { Bank } from './pages/Bank'
+import { AdminApp } from './pages/Admin'
 import { useSession } from './session'
 
 export default function App() {
@@ -21,10 +22,13 @@ export default function App() {
   // Public pages: setting a password from an invitation or reset e-mail.
   const password = useMatch('/heslo/:uid/:token')
   const forgot = useMatch('/zapomenute-heslo')
+  const admin = useMatch('/admin/*')
   if (password) return <SetPassword uid={password.params.uid ?? ''} token={password.params.token ?? ''} />
   if (forgot) return <ForgotPassword />
   if (loading) return <LoginSkeleton />
   if (!me) return <Login />
+  // Administrace (#96): its own shell, also for a superadmin without organizations.
+  if (me.is_superuser && (admin || (!me.organizations.length && !me.portal))) return <AdminApp />
   // Tenants (contact persons of leases) use the portal; managers the app.
   if (!me.organizations.length) {
     if (me.portal) return <PortalApp />

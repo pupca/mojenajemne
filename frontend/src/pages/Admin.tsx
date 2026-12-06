@@ -1,0 +1,222 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Navigate, Route, Routes } from 'react-router'
+import { Search } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Button, Notice, PageHeader, ToneBadge } from '../components/app-ui'
+import { AdminLayout } from '../components/AdminLayout'
+import { formatDateTime } from '../lib/format'
+import type { AdminOrganization, AdminUser, AuditEntry } from '../lib/types'
+import { useApi } from '../lib/useApi'
+
+const ROLE = { owner: 'vlastník', manager: 'správce' } as const
+
+const when = (iso: string | null) => (iso ? formatDateTime(iso) : '—')
+
+function Loading({ error }: { error: string }) {
+  return error ? <Notice tone="danger">{error}</Notice> : <Skeleton className="h-32" />
+}
+
+function Organizations() {
+  const { data, error } = useApi<AdminOrganization[]>('/api/admin/organizations/')
+  if (!data) return <Loading error={error} />
+  return (
+    <div>
+      <Table aria-label="Organizace" scrollLabel="Tabulka organizací">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Organizace</TableHead>
+            <TableHead>Vlastníci</TableHead>
+            <TableHead className="text-right">Lidé</TableHead>
+            <TableHead className="text-right">Nemovitosti</TableHead>
+            <TableHead className="text-right">Smlouvy</TableHead>
+            <TableHead className="text-right">Nájemníci</TableHead>
+            <TableHead>Poslední přihlášení</TableHead>
+            <TableHead>Založena</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((o) => (
+            <TableRow key={o.id}>
+              <TableCell className="font-semibold">{o.name}</TableCell>
+              <TableCell className="whitespace-normal">{o.owners.join(', ') || '—'}</TableCell>
+              <TableCell className="text-right tabular">{o.members}</TableCell>
+              <TableCell className="text-right tabular">{o.properties}</TableCell>
+              <TableCell className="text-right tabular">{o.leases}</TableCell>
+              <TableCell className="text-right tabular">{o.tenants}</TableCell>
+              <TableCell className="tabular">{when(o.last_login)}</TableCell>
+              <TableCell className="tabular">{when(o.created_at)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function Users() {
+  const [query, setQuery] = useState('')
+  const [submitted, setSubmitted] = useState('')
+  const { data, error } = useApi<{ more: boolean; results: AdminUser[] }>(
+    `/api/admin/users/?q=${encodeURIComponent(submitted)}`,
+  )
+  // Search as you type, a moment after the last key.
+  useEffect(() => {
+    const timer = setTimeout(() => setSubmitted(query.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  function search(event: FormEvent) {
+    event.preventDefault()
+    setSubmitted(query.trim())
+  }
+
+  return (
+    <div className="space-y-4">
+      <form role="search" onSubmit={search} className="flex max-w-xl items-end gap-2">
+        <div className="grid flex-1 gap-1.5">
+          <Label htmlFor="user-search">Hledat podle e-mailu nebo jména</Label>
+          <Input
+            id="user-search"
+            type="search"
+            className="h-10 bg-card"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <Button type="submit" variant="secondary">
+          <Search aria-hidden="true" />
+          Hledat
+        </Button>
+      </form>
+      {!data ? (
+        <Loading error={error} />
+      ) : data.results.length === 0 ? (
+        <p className="text-muted-foreground">Nikoho takového jsme nenašli.</p>
+      ) : (
+        <div>
+          <Table aria-label="Uživatelé" scrollLabel="Tabulka uživatelů">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Uživatel</TableHead>
+                <TableHead>Organizace</TableHead>
+                <TableHead>Nájemník</TableHead>
+                <TableHead>Přihlášení</TableHead>
+                <TableHead>Naposledy</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.results.map((u) => (
+                <TableRow key={u.id}>
+                  <TableCell className="whitespace-normal">
+                    <span className="block font-semibold">{u.name || u.email}</span>
+                    {u.name && <span className="block text-sm text-muted-foreground">{u.email}</span>}
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {u.is_superuser && <ToneBadge tone="brand">Superadmin</ToneBadge>}
+                      {!u.is_active && <ToneBadge tone="danger">Deaktivovaný</ToneBadge>}
+                    </span>
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {u.organizations.map((o) => `${o.name} (${ROLE[o.role]})`).join(', ') || '—'}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {u.leases.map((l) => `${l.property} · ${l.organization}`).join(', ') || '—'}
+                  </TableCell>
+                  <TableCell>
+                    {[u.google && 'Google', u.password && 'heslo'].filter(Boolean).join(', ') || 'zatím ne'}
+                  </TableCell>
+                  <TableCell className="tabular">{when(u.last_login)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {data.more && <p className="mt-2 text-sm text-muted-foreground">Zobrazeno prvních 50, upřesněte hledání.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Audit() {
+  const { data, error } = useApi<AuditEntry[]>('/api/admin/audit/')
+  if (!data) return <Loading error={error} />
+  if (!data.length) return <p className="text-muted-foreground">Zatím žádná akce.</p>
+  return (
+    <div>
+      <Table aria-label="Audit" scrollLabel="Tabulka auditu">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Kdy</TableHead>
+            <TableHead>Akce</TableHead>
+            <TableHead>Kdo</TableHead>
+            <TableHead>Koho se týká</TableHead>
+            <TableHead>Podrobnosti</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((e) => (
+            <TableRow key={e.id}>
+              <TableCell className="tabular">{when(e.created_at)}</TableCell>
+              <TableCell>{e.action_label}</TableCell>
+              <TableCell>{e.actor_email || 'server (příkaz)'}</TableCell>
+              <TableCell>{[e.target_email, e.organization_name].filter(Boolean).join(' · ') || '—'}</TableCell>
+              <TableCell className="whitespace-normal">
+                {e.detail}
+                {e.ip && <span className="text-muted-foreground"> · {e.ip}</span>}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function Page({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return (
+    <div className="space-y-6">
+      <PageHeader title={title} description={description} />
+      {children}
+    </div>
+  )
+}
+
+/**
+ * Administrace (#96): the operator's view across organizations at /admin. Only superadmins get
+ * here; the API answers 404 to everyone else. Its own shell, so it works without an organization.
+ */
+export function AdminApp() {
+  return (
+    <Routes>
+      <Route element={<AdminLayout />}>
+        <Route
+          path="/admin/organizace"
+          element={
+            <Page title="Organizace" description="Všechny organizace na platformě.">
+              <Organizations />
+            </Page>
+          }
+        />
+        <Route
+          path="/admin/uzivatele"
+          element={
+            <Page title="Uživatelé" description="Správci i nájemníci s účtem, napříč organizacemi.">
+              <Users />
+            </Page>
+          }
+        />
+        <Route
+          path="/admin/audit"
+          element={
+            <Page title="Audit" description="Každá akce v administraci se zapisuje sem.">
+              <Audit />
+            </Page>
+          }
+        />
+        <Route path="*" element={<Navigate to="/admin/organizace" replace />} />
+      </Route>
+    </Routes>
+  )
+}

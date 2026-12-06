@@ -1,6 +1,6 @@
 # Production stack on the single server. deploy.sh writes .env (secrets from Parameter Store,
 # REGISTRY and IMAGE_TAG) next to this file and runs `docker compose up -d`.
-# Only Caddy is published: 80/443 publicly, 8080 (admin) on 127.0.0.1 for a Session Manager tunnel.
+# Only Caddy is published: 80/443 publicly, 8080 on 127.0.0.1 for the deploy health check.
 x-backend: &backend
   image: ${REGISTRY}/mojenajemne-backend:${IMAGE_TAG}
   env_file: .env

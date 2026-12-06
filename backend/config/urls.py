@@ -1,7 +1,7 @@
-from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
+from administration import api as admin_api
 from banking import api as banking_api
 from leasing import api as leasing_api
 from ledger import api as ledger_api
@@ -25,6 +25,11 @@ org.register(
 org.register("notifications/emails", notifications_api.SentEmailViewSet, basename="notify-emails")
 org.register("notifications/reminders", notifications_api.ReminderViewSet, basename="reminder")
 
+platform = SimpleRouter()
+platform.register("organizations", admin_api.OrganizationViewSet, basename="admin-org")
+platform.register("users", admin_api.UserViewSet, basename="admin-user")
+platform.register("audit", admin_api.AuditViewSet, basename="admin-audit")
+
 lease = SimpleRouter()
 lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")
 lease.register("amendments", leasing_api.AmendmentViewSet, basename="lease-amendment")
@@ -35,13 +40,11 @@ lease.register("documents", leasing_api.LeaseDocumentViewSet, basename="lease-do
 prop = SimpleRouter()
 prop.register("photos", leasing_api.PropertyPhotoViewSet, basename="property-photo")
 
-admin.site.site_header = "Moje nájemné · správa"
-admin.site.site_title = "Moje nájemné"
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
     # Only the Google redirect and callback; allauth's own pages (signup, password) stay off.
     path("accounts/", include(google_urlpatterns)),
+    path("api/admin/", include(platform.urls)),
     path("api/auth/csrf/", org_api.csrf),
     path("api/auth/login/", org_api.login_view),
     path("api/auth/logout/", org_api.logout_view),

@@ -28,7 +28,7 @@ class AccountAdapter(DefaultAccountAdapter):
         return False
 
     def add_message(self, *args, **kwargs) -> None:
-        # The SPA shows its own state; queued Django messages would surface later in /admin.
+        # The SPA shows its own state; queued Django messages would never be shown and pile up.
         pass
 
 

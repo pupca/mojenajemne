@@ -21,7 +21,8 @@ def _me(user) -> dict:
         "id": user.pk,
         "email": user.email,
         "name": user.get_full_name() or user.get_username(),
-        "is_staff": user.is_staff,
+        # Administrace (#96): the operator's section at /admin.
+        "is_superuser": user.is_superuser,
         # Tenant portal: the user is the tenant of at least one lease.
         "portal": Lease.objects.filter(tenant__user=user).exists(),
         "organizations": [

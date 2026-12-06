@@ -47,7 +47,7 @@ echo "== Nasazení $TAG na prázdnou databázi"
 bash deploy.sh "$TAG"
 
 echo "== Účet a organizace"
-docker compose exec -T backend python manage.py add_member "$EMAIL" --role owner --staff "${ORG_ARGS[@]}"
+docker compose exec -T backend python manage.py add_member "$EMAIL" --role owner --superadmin "${ORG_ARGS[@]}"
 docker compose exec -T backend python manage.py showmigrations --plan | grep -c '\[X\]' |
   xargs -I{} echo "Provedených migrací: {}"
 echo "Hotovo. Nové adresy pro avíza jsou výše, nastavte je v bance."

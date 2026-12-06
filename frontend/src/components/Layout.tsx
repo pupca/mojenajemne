@@ -12,7 +12,7 @@ import {
   UserCog,
   Bell,
   Users,
-  Wrench,
+  ShieldCheck,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -74,7 +74,7 @@ export function useBreadcrumbs(crumbs: Crumb[]) {
   }, [key, set])
 }
 
-type NavItem = { to: string; label: string; icon: typeof Home; draft?: boolean; also?: string[] }
+export type NavItem = { to: string; label: string; icon: typeof Home; draft?: boolean; also?: string[] }
 
 const MAIN_NAV: NavItem[] = [
   { to: '/prehled', label: 'Přehled', icon: LayoutDashboard },
@@ -86,7 +86,7 @@ const LATER_NAV = [
   { label: 'Vyúčtování', icon: Receipt },
 ]
 
-function NavMenu({ items }: { items: NavItem[] }) {
+export function NavMenu({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
   return (
@@ -110,7 +110,7 @@ function NavMenu({ items }: { items: NavItem[] }) {
   )
 }
 
-function initials(name: string) {
+export function initials(name: string) {
   return name
     .split(/\s+/)
     .map((part) => part[0])
@@ -123,7 +123,7 @@ function AppSidebar() {
   const { me, organization, selectOrganization, logout } = useSession()
   const navigate = useNavigate()
   const { setOpenMobile } = useSidebar()
-  const staff = me?.is_staff ?? false
+  const superadmin = me?.is_superuser ?? false
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -176,6 +176,17 @@ function AppSidebar() {
                     Upozornění a e-maily
                   </Link>
                 </DropdownMenuItem>
+                {superadmin && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link to="/admin" onClick={() => setOpenMobile(false)}>
+                        <ShieldCheck aria-hidden="true" />
+                        Administrace
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>
@@ -198,23 +209,6 @@ function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        {/* Django admin is a staff tool (technical data fixes), not part of the product. */}
-        {staff && (
-          <SidebarGroup className="mt-auto">
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip="Správa dat">
-                    <a href="/admin/">
-                      <Wrench aria-hidden="true" />
-                      <span>Správa dat</span>
-                    </a>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>

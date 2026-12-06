@@ -1,4 +1,4 @@
-# Local development stack: http://localhost:5173 (app), /admin/ (data), http://localhost:8025 (e-mail).
+# Local development stack: http://localhost:5173 (app, /admin = Administrace), http://localhost:8025 (e-mail).
 x-backend: &backend
   build: ./backend
   env_file: .env
