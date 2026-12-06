@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — Soubor zkopírovaný do kontejneru backend nepřečte
+
+- **Příznak** — `docker compose cp /root/x.tsv backend:/tmp/` prošlo, ale `manage.py shell` v kontejneru skončil `PermissionError` a `rm` souboru `Operation not permitted`.
+- **Příčina** — `docker compose cp` zachová vlastníka a práva (root, 600). Backend běží jako uživatel 10001.
+- **Prevence** — Data předávej přes stdin (`docker compose exec -T backend python manage.py shell -c "$CODE" < soubor`). Když už soubor v kontejneru je, smaž ho přes `exec -u root`.
+- **Ověření** — Reset produkce 6. 12. 2026 (PROGRESS): druhý běh přes stdin vrátil adresy avíz obou organizací.
+
 ### 6. prosince 2026 — Datová migrace a změna tabulek v jedné transakci na PostgreSQL
 
 - **Příznak** — Migrace s `RunPython` (přesun a mazání řádků) a po ní `RemoveField` / `AlterField` spadla s `cannot ALTER TABLE "leasing_tenant" because it has pending trigger events`. SQLite ani testy bez migrace to neukážou.

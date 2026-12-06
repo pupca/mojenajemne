@@ -1,6 +1,6 @@
 # Stav projektu
 
-**Stav k 6. prosinci 2026** — Do `main` jsou mergnuté PR #1–#75 a produkce běží na `d5f90f2` (nasazeno 6. 12., běh 47592660734: backend, frontend, docker, e2e, production prošly; migrace `leasing.0003` aplikovaná, index `lease_variable_symbol_unique` v databázi). V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné. Po nasazení čeká na ruční ověření: QR v bankovní aplikaci (#68), náhled PDF v portálu (#65).
+**Stav k 6. prosinci 2026** — Do `main` jsou mergnuté PR #1–#81 a produkce běží na `1f49aa3` (reset databáze 6. 12., viz níže); dříve `d5f90f2` (nasazeno 6. 12., běh 47592660734: backend, frontend, docker, e2e, production prošly; migrace `leasing.0003` aplikovaná, index `lease_variable_symbol_unique` v databázi). V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné. Po nasazení čeká na ruční ověření: QR v bankovní aplikaci (#68), náhled PDF v portálu (#65).
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
@@ -12,6 +12,24 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Reset produkce a nasazení 1f49aa3** (#78, #80; nasazeno se souhlasem zadavatele).
+  - Před resetem bylo v produkci jen testovací data: „Martin Popelák“ prázdná, v „Testovací organizaci“ 1 byt, 2 nájemníci a 1 koncept smlouvy, 0 plateb, dokumentů a bankovních transakcí.
+  - Postup:
+    1. záloha `backups/db/2026-12-06T024307Z.dump`;
+    2. adresy avíz uložené v `/root/inbound-tokens.tsv`;
+    3. aplikace zastavená;
+    4. `dropdb` a `createdb`;
+    5. soubory v bucketu: 0;
+    6. `git push origin main:deploy` (běh 47599673463, všechny joby `success`, 39 migrací);
+    7. `add_member pupca@pupca.cz --role owner --staff` s oběma organizacemi;
+    8. vrácené `inbound_token`, takže adresy pro avíza se nemění.
+  - Testovací organizace: byt 2.03, nájemnice Adriana (e-mail testovací, nikdo nepozván), další nájemnice Kateryna a koncept smlouvy od 1. 9. 2026 (VS 507559, 20 000 + 4 000 Kč). Údaje jsou založené přes API, skript není v repozitáři.
+  - *Ověření* přes SSM:
+    - adresy avíz se shodují s uloženými;
+    - 1 nájemník, 1 další nájemník, 1 smlouva;
+    - seznam nájemníků vrací jen Adrianu;
+    - všechny kontejnery běží, `csrf 200`, `app.mojenajemne.cz` 200, `mojenajemne.cz` 200.
+  - Čeká na zadavatele: přihlášení přes Google a kontrola v aplikaci. Postup pro reset bez `reset.sh` je v `infra/README.md`.
 - **6. prosince 2026 — Podpis dalšího nájemníka pod účtem nájemníka** (#80; větev `co-tenant-signing`, čeká na merge, **nenasazeno**).
   - `Signer`: role `co_tenant` a odkaz `co_tenant` na `LeaseCoTenant`; `tenant` je účet, pod kterým podepisuje (migrace `signing.0002`). `request_signature(..., co_tenants=None)`: vybraní další nájemníci (výchozí všichni, cizí id → 400). V multipartu prázdná hodnota znamená nikoho.
   - Portál: `next_signer` (nejdřív nájemník, pak další nájemníci), `sign/` a `decline/` berou `signer`. Další nájemník podepíše až po nájemníkovi (jinak 409), cizí nebo neplatné id → 403. Ověření je „portál nájemníka, společný účet smlouvy“. Podepsané PDF jde jen nájemníkovi a správci. Připomenutí a položka „Čeká na nájemníka“ v přehledu platí, dokud nepodepíšou všichni nájemníci.
