@@ -12,7 +12,21 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Administrace: smlouvy organizace** (#121; větev `admin-leases`, čeká na merge, **nenasazeno**). Rozhodnutí zadavatele: vlastní admin API, volnější než aplikace; úpravy i u pozastavené organizace. Další krok: #122 (předpisy a platby smlouvy), #119 nemovitosti, #120 nájemníci. Po nasazení jde přes tuto stránku smazat dvojitou smlouvu Byt 2 v produkci.
+- **6. prosince 2026 — Administrace: předpisy a platby smlouvy** (#122; větev `admin-ledger`, čeká na merge, **nenasazeno**). Další krok: #119 nemovitosti, #120 nájemníci.
+  - API pod admin smlouvou (`administration/ledger.py`, jen superadmin):
+    - `…/charges/`: seznam, nový předpis libovolného druhu, úprava popisu, částky, splatnosti a poznámky (měsíc předpisu z položky změnit nejde), smazání, `generate/` za měsíc (`ledger.generate_charges`, opakování bezpečné).
+    - `…/payments/`: seznam včetně stornovaných, zápis, úprava (u platby z banky se částka nemění), `cancel/` (`ledger.cancel_payment`, avízo zpět do fronty), `restore/` (jen ruční platba; avízo platby z banky už je ve frontě), smazání s avízem zpět ve frontě.
+    - Každá odpověď nese saldo z `ledger.lease_balance`. Nájemníkovi se nic neposílá.
+    - Audit „Úprava předpisu“ a „Úprava platby“ (migrace `administration.0008`).
+  - UI: `pages/AdminLeaseLedger.tsx`, sekce „Předpisy“ a „Platby“ na stránce smlouvy (dialogy, vystavení měsíce, storno s důvodem, zrušení storna, smazání).
+  - *Ověření*:
+    - `tests/test_admin_ledger.py`: 404 a izolace, saldo po každé úpravě předpisu i platby, opakované vystavení, žádný e-mail, platba z banky (částka, obnova odmítnuta, avízo zpět po stornu i smazání).
+    - `uv run pytest` zelený, ruff čistý, `makemigrations --check` beze změn.
+    - E2E `admin-ledger.spec.ts`, desktop i mobile: vystavení, předpis přidat/upravit/smazat se saldem z API, platba zapsat/storno bez důvodu a s důvodem/zrušit storno/smazat, audit, axe. Celá sada `npx playwright test` → 78 passed.
+    - Stránka prohlédnutá lokálně.
+    - Na smlouvě s desítkami předpisů je seznam dlouhý, později zvážit stránkování nebo filtr roku.
+
+- **6. prosince 2026 — Administrace: smlouvy organizace** (#121; větev `admin-leases`, mergnuto v PR #124, **nenasazeno**). Rozhodnutí zadavatele: vlastní admin API, volnější než aplikace; úpravy i u pozastavené organizace. Další krok: #122 (předpisy a platby smlouvy), #119 nemovitosti, #120 nájemníci. Po nasazení jde přes tuto stránku smazat dvojitou smlouvu Byt 2 v produkci.
   - API `/api/admin/organizations/<id>/leases/` (`administration/leases.py`, jen superadmin, jinak 404): seznam se saldem, detail (údaje, položky, `history` = počty předpisů, plateb, jistin, dokumentů, dodatků, upomínek; saldo; nemovitosti organizace), `PATCH` přes `AdminLeaseSerializer` (podtřída serializéru aplikace: stav jde měnit, `change_term(enforce=False)` pustí změnu začátku, nemovitosti i konce přes vystavené předpisy), `POST …/start/` (`ledger.start_lease`), `DELETE` = `purge()` v transakci (avíza navázaná na platby nebo jistinu zpět do „Ke kontrole“). Položky `…/<lease>/rules/`: přidat, upravit, smazat jen bez vystavených předpisů, kontrola překryvu stejné položky. Audit „Úprava smlouvy“, „Spuštění nájmu“, „Smazání smlouvy“, „Úprava položky smlouvy“ s popisem změn (migrace `administration.0007`).
   - UI: sekce „Smlouvy“ v detailu organizace (`AdminLeasesSection`) a stránka `/admin/organizace/<org>/smlouvy/<lease>` (`pages/AdminLease.tsx`): formulář údajů, „Spustit nájem“ u konceptu, saldo a historie, položky v dialogu, smazání s výčtem toho, co zmizí.
   - *Ověření*: `tests/test_admin_leases.py` (404 a pozastavená organizace, izolace organizací, úprava začátku a stavu s historií a audit, kontroly VS/splatnosti/konce/překryvu, spuštění konceptu, smazání s historií v transakci s avízy zpět ve frontě a nezměněným saldem jiné smlouvy, položky). `uv run pytest` zelený, ruff čistý, `makemigrations --check` beze změn. E2E `admin-leases.spec.ts` (desktop i mobile: chyba VS, překryv, úprava konce, položky, smazání Janiny smlouvy s historií, audit, axe). Stránka prohlédnutá lokálně na dev datech.

@@ -3,6 +3,7 @@ from rest_framework.routers import SimpleRouter
 
 from administration import api as admin_api
 from administration import leases as admin_leases
+from administration import ledger as admin_ledger
 from banking import api as banking_api
 from leasing import api as leasing_api
 from ledger import api as ledger_api
@@ -41,6 +42,8 @@ platform_org.register("members", admin_api.OrganizationMemberViewSet, basename="
 platform_org.register("leases", admin_leases.LeaseViewSet, basename="admin-lease")
 platform_lease = SimpleRouter()
 platform_lease.register("rules", admin_leases.ChargeRuleViewSet, basename="admin-lease-rule")
+platform_lease.register("charges", admin_ledger.ChargeViewSet, basename="admin-lease-charge")
+platform_lease.register("payments", admin_ledger.PaymentViewSet, basename="admin-lease-payment")
 
 lease = SimpleRouter()
 lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")
