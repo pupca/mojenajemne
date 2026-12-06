@@ -97,6 +97,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cp .env.example .env && docker compose build
+      # Caddy's security headers keep the backend's own X-Frame-Options (PDF preview, #65).
+      - run: bash frontend/check-caddy-headers.sh
 
   # Builds the arm64 images, pushes them to ECR and runs infra/server/deploy.sh on the server
   # through Session Manager. AWS access is GitHub OIDC limited to the production environment

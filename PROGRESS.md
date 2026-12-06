@@ -12,6 +12,9 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Náhled PDF v portálu v produkci** (#65; větev `pdf-frame-header`, nenasazeno).
+  - Caddy (`frontend/Caddyfile`, `security_headers`) nastavuje `?X-Frame-Options "DENY"` jen odpovědím bez vlastní hlavičky, takže soubor k podpisu si ponechá `SAMEORIGIN` z backendu.
+  - *Ověření*: `frontend/check-caddy-headers.sh` na `caddy:2-alpine` se stejným blokem hlaviček a testovacím backendem: `/api/frame` → `SAMEORIGIN`, `/api/plain` a statický soubor → `DENY`. Se starou konfigurací skript selže (`DENY`). `caddy validate` celého Caddyfile → `Valid configuration`. Skript běží v CI jobu `docker`. Náhled v produkci se ověří po nasazení.
 - **6. prosince 2026 — Datum narození z rodného čísla** (#62; větev `birth-date-from-rc`, nenasazeno).
   - Server (`leasing/api/tenants.py`, `birth_date_from_rc`): ženy +50 k měsíci, od 2004 i +20 (+70). Devět číslic znamená 1900–1953, deset číslic 54–99 → 19xx a 00–53 → 20xx. Datum doplní, když chybí. Rodné číslo bez platného data odmítne.
   - Formulář (`lib/tenantDetails.ts`, `birthDateFromRc`, `withBirthDate`): po dopsání rodného čísla vyplní datum narození. Ručně zadané jiné datum nepřepíše.
