@@ -14,8 +14,8 @@ docker compose up --build
 docker compose exec backend python manage.py seed_demo
 ```
 
-- Aplikace: http://localhost:5173 (přihlášení `spravce@pilot.test` / `demo-heslo-2026`, druhá organizace `spravce@druha.test`, portál nájemníka `jana.novakova@example.test` se stejným heslem)
-- Správa dat (Django admin): http://localhost:5173/admin/ — pro přístup založ `docker compose exec backend python manage.py createsuperuser`
+- Aplikace: http://localhost:5173 (přihlášení `spravce@pilot.test` / `demo-heslo-2026`, druhá organizace `spravce@druha.test`, portál nájemníka `jana.novakova@example.test`, správa platformy `platforma@example.test`, vše se stejným heslem)
+- Administrace platformy: http://localhost:5173/admin (jen superadmin, například `platforma@example.test`; vlastní účet doplníš `add_member tvuj@email --superadmin`)
 - Zachycené e-maily (Mailpit): http://localhost:8025
 - Celery worker a beat běží jako služby `worker` a `beat`. Předpisy za aktuální měsíc se generují denně, opakovaný běh je bezpečný.
 
@@ -35,7 +35,7 @@ uv run python manage.py runserver        # http://localhost:8000
 
 cd ../frontend
 npm install
-npm run dev                              # http://localhost:5173, /api, /admin a /accounts jdou na Django
+npm run dev                              # http://localhost:5173, /api a /accounts jdou na Django
 ```
 
 Veřejný web na `mojenajemne.cz` (úvodní stránka a ochrana osobních údajů) je statické HTML v `frontend/site/` se stejným tématem jako aplikace. `npm run site` ho spustí na http://localhost:5175. `npm run build` ho sestaví do `frontend/dist-site/` a selže, dokud stránka obsahuje `[DOPLNIT: …]`. Aplikace v provozu běží na `app.mojenajemne.cz`.
@@ -65,7 +65,7 @@ Přístup je jen na pozvánku: Google přihlásí jen existujícího aktivního 
    uv run python manage.py add_member tvuj@gmail.com --role owner --name "Jméno Příjmení"
    ```
 
-   Bez `--organization` funguje jen při jediné organizaci; jinak příkaz vypíše jejich ID. Uživatel nemá heslo, přihlašuje se přes Google (heslo může nastavit správce v `/admin`).
+   Bez `--organization` funguje jen při jediné organizaci; jinak příkaz vypíše jejich ID. Uživatel nemá heslo, přihlašuje se přes Google nebo si heslo nastaví přes „Zapomenuté heslo“.
 
 Ruční vystavení předpisů: `uv run python manage.py generate_charges` vystaví, co má k dnešku existovat (tento i příští měsíc, nájem se platí předem). `--period 2026-12` vystaví jeden měsíc. Lokálně neběží Celery, takže se předpisy samy nevystaví.
 

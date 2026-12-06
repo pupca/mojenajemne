@@ -48,10 +48,10 @@ www.{$SITE_DOMAIN} {
 	}
 	import security_headers
 
-	# The data admin is not public: it is reachable only through the local port below,
-	# over an AWS Session Manager tunnel.
-	@admin path /admin /admin/* /static/*
-	handle @admin {
+	# Django's static files are not needed publicly (no Django admin since #89).
+	# /admin is the SPA's Administrace, served below like any other page.
+	@static path /static/*
+	handle @static {
 		respond "Not found" 404
 	}
 
@@ -69,7 +69,7 @@ www.{$SITE_DOMAIN} {
 	}
 }
 
-# Django admin, published only on the server's 127.0.0.1:8080 (compose.yaml).
+# Local port on the server's 127.0.0.1:8080 (compose.yaml): deploy.sh checks the backend here.
 :8080 {
 	handle /static/* {
 		root * /srv

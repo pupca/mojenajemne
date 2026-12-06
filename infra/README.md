@@ -6,7 +6,7 @@ Produkce běží na jednom serveru v AWS (Stockholm, `eu-north-1`, region bez ji
 internet ─ 80/443 ─ Caddy (HTTPS, SPA, /api, /accounts) ─ backend (gunicorn)
                                                          ├ worker, beat (Celery) ─ redis
                                                          └ db (PostgreSQL 16)
-127.0.0.1:8080 ─ Caddy ─ Django admin (jen tunelem přes Session Manager)
+127.0.0.1:8080 ─ Caddy ─ backend (kontrola po nasazení v deploy.sh)
 ```
 
 | Co | Kde |
@@ -79,13 +79,13 @@ aws ssm start-session --profile veracity-serverless --region eu-north-1 --target
 sudo -i; cd /opt/mojenajemne; docker compose ps; docker compose logs -f backend
 ```
 
-Django admin (http://localhost:8080/admin/):
+Administrace platformy je v aplikaci na `https://app.mojenajemne.cz/admin` (jen superadmin). Django admin aplikace nemá (#89). Superadmina založí nebo doplní na serveru:
 
 ```sh
-aws ssm start-session --profile veracity-serverless --region eu-north-1 --target "$ID" \
-  --document-name AWS-StartPortForwardingSession --parameters portNumber=8080,localPortNumber=8080
-# Správce: na serveru docker compose exec backend python manage.py createsuperuser
+docker compose exec -T backend python manage.py add_member tvuj@email --superadmin </dev/null
 ```
+
+Opravy dat mimo aplikaci: `docker compose exec backend python manage.py shell`.
 
 ## Obnova ze zálohy
 
@@ -111,7 +111,7 @@ Jednorázově při změně schématu bez migrací (issue #49, přechod na UUID k
    bash /opt/mojenajemne/reset.sh --yes-delete-everything <e-mail vlastníka> "Martin Popelák" "Testovací organizace"
    ```
 
-   Skript nejdřív uloží zálohu databáze (`backup.sh`, 35 dní v ops bucketu). Pak zastaví aplikaci, smaže a znovu založí databázi a smaže soubory v bucketu. V bucketu se zapnutým verzováním zůstanou staré verze ještě 90 dní. Potom spustí `deploy.sh` s nasazenou verzí (migrace od `0001_initial`) a `add_member --role owner --staff --create-organization …`.
+   Skript nejdřív uloží zálohu databáze (`backup.sh`, 35 dní v ops bucketu). Pak zastaví aplikaci, smaže a znovu založí databázi a smaže soubory v bucketu. V bucketu se zapnutým verzováním zůstanou staré verze ještě 90 dní. Potom spustí `deploy.sh` s nasazenou verzí (migrace od `0001_initial`) a `add_member --role owner --superadmin --create-organization …`.
 3. Nové adresy pro avíza z výstupu nastav v bance. Přihlas se přes Google a zkontroluj, že vidíš obě organizace.
 
 **Když nová migrace nejde spustit nad starou databází** (např. reset migrací na `0001_initial` v #78 a nová migrace v #80), `reset.sh` nepoužívej. Nasazení v kroku 1 by na `migrate` spadlo a skript by pak nasadil starou verzi z `deployed-tag`. Postup z 6. 12. 2026:

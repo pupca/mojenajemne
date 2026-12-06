@@ -57,6 +57,7 @@ Tato rozhodnutí mají přednost před starším zněním ostatních částí.
 | Vlastník organizace | Spravuje uživatele a jejich role, bankovní účty a nastavení organizace. Má oprávnění správce. |
 | Správce | Spravuje nemovitosti, smlouvy, doklady, předpisy, přiřazení plateb a vyúčtování. |
 | Nájemník | Má přístup ke smlouvám, ke kterým byl pozván. Vidí svoje předpisy, úhrady, zůstatek, platební údaje a zveřejněné dokumenty. |
+| Superadmin (správce platformy) | Provozovatel aplikace, ne člen organizace (rozhodnutí zadavatele 6. 12. 2026, #96). V sekci „Administrace“ (`/admin`, vlastní levé menu Organizace, Uživatelé, Audit; přepínač zpět do aplikace a v aplikaci v menu organizace přepínač do Administrace) vidí všechny organizace (vlastníci, počet nemovitostí, smluv a nájemníků, poslední přihlášení) a najde libovolného uživatele (organizace a role, smlouvy nájemníka, způsob přihlášení). Každá jeho akce se zapisuje do auditu. Ostatním API správy odpovídá jako neexistující (404). Prvního superadmina založí `add_member --superadmin` na serveru. Django admin aplikace nemá (#89); opravy dat jdou přes aplikaci nebo Django shell na serveru. Další kroky: přihlášení jako uživatel (#88), #90–#95. |
 
 Správce může být členem více organizací. Oprávnění na serveru vždy ověřuj vůči aktivní organizaci a konkrétnímu objektu. Nájemník dostane přístup ke konkrétní smlouvě přes časově omezenou pozvánku. Smlouva může mít více oprávněných osob, jejich přístup jde odebrat samostatně. Po skončení smlouvy může správce ponechat přístup k její historii a vyúčtování.
 

@@ -44,7 +44,8 @@ export type Me = {
   id: string
   email: string
   name: string
-  is_staff: boolean
+  /** Administrace (#96): the platform operator's section at /admin. */
+  is_superuser: boolean
   /** The user is the contact person of a lease and uses the tenant portal. */
   portal: boolean
   organizations: Organization[]
@@ -559,4 +560,44 @@ export type Reminder = {
 export type PortalNotifySettings = {
   email: string
   items: { kind: string; label: string; enabled: boolean }[]
+}
+
+/* Platform administration (#96) ------------------------------------------------------------ */
+
+export type AdminOrganization = {
+  id: string
+  name: string
+  created_at: string
+  owners: string[]
+  members: number
+  properties: number
+  leases: number
+  tenants: number
+  last_login: string | null
+}
+
+export type AdminUser = {
+  id: string
+  email: string
+  name: string
+  is_superuser: boolean
+  is_active: boolean
+  last_login: string | null
+  date_joined: string
+  password: boolean
+  google: boolean
+  organizations: { id: string; name: string; role: MemberRole }[]
+  leases: { id: string; property: string; organization: string }[]
+}
+
+export type AuditEntry = {
+  id: string
+  created_at: string
+  action: string
+  action_label: string
+  actor_email: string
+  target_email: string
+  organization_name: string
+  detail: string
+  ip: string | null
 }

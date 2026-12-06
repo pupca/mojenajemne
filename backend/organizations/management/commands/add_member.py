@@ -1,12 +1,12 @@
 """Add a person to an organization from the command line: the first owner of a new
 organization. Everyone else is invited by an owner in the app (Lidé v organizaci).
 
-The user gets no usable password: they sign in with Google using the same e-mail, or an
-administrator sets a password in /admin. Running it again only updates the membership.
+The user gets no usable password: they sign in with Google using the same e-mail, or set one
+from "Zapomenuté heslo". Running it again only updates the membership.
 
 After an empty database (a new server, the production reset in #49):
 
-    manage.py add_member owner@example.test --role owner --staff \
+    manage.py add_member owner@example.test --role owner --superadmin \
         --create-organization "První" --create-organization "Druhá"
 
 creates the organizations that do not exist yet (by name) and makes the person their owner.
@@ -40,10 +40,15 @@ class Command(BaseCommand):
             "--role", choices=Membership.Role.values, default=Membership.Role.MANAGER
         )
         parser.add_argument("--name", default="", help="Celé jméno")
-        parser.add_argument("--staff", action="store_true", help="Přístup do /admin (správce)")
+        parser.add_argument(
+            "--superadmin",
+            action="store_true",
+            help="Administrace platformy (/admin). Bez --organization a --create-organization "
+            "uživatele do žádné organizace nepřidá.",
+        )
 
     @transaction.atomic
-    def handle(self, email, organization, create_organization, role, name, staff, **options):
+    def handle(self, email, organization, create_organization, role, name, superadmin, **options):
         email = email.strip().lower()
         if "@" not in email:
             raise CommandError("Zadejte platný e-mail.")
@@ -51,6 +56,8 @@ class Command(BaseCommand):
             raise CommandError("Použijte buď --organization, nebo --create-organization.")
         if create_organization:
             orgs = [self._organization(title) for title in create_organization]
+        elif superadmin and not organization:
+            orgs = []
         else:
             found = Organization.objects.all()
             if organization:
@@ -69,9 +76,17 @@ class Command(BaseCommand):
             user = User(username=email, email=email, first_name=first, last_name=last)
             user.set_unusable_password()
             user.save()
-        if staff and not user.is_staff:
-            user.is_staff = True
-            user.save(update_fields=["is_staff"])
+        if superadmin and not user.is_superuser:
+            from administration.models import AuditEntry, record
+
+            user.is_superuser = True
+            user.save(update_fields=["is_superuser"])
+            record(
+                AuditEntry.Action.GRANT_SUPERADMIN,
+                target_user=user,
+                detail="Příkaz add_member na serveru.",
+            )
+            self.stdout.write(self.style.SUCCESS(f"{email} je superadmin (administrace)."))
         for org in orgs:
             _, created = Membership.objects.update_or_create(
                 user=user, organization=org, defaults={"role": role}

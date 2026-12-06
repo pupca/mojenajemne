@@ -11,14 +11,14 @@ ORGS = ["--create-organization", "Rodina Nováků", "--create-organization", "Te
 
 
 def bootstrap():
-    call_command("add_member", "Majitel@Example.test", "--role", "owner", "--staff", *ORGS)
+    call_command("add_member", "Majitel@Example.test", "--role", "owner", "--superadmin", *ORGS)
 
 
 def test_creates_the_owner_and_both_organizations(db):
     bootstrap()
     user = get_user_model().objects.get()
-    assert user.email == "majitel@example.test" and user.is_staff
-    assert not user.has_usable_password() and not user.is_superuser
+    assert user.email == "majitel@example.test" and user.is_superuser
+    assert not user.has_usable_password() and not user.is_staff
     orgs = Organization.objects.order_by("name")
     assert [o.name for o in orgs] == ["Rodina Nováků", "Testovací"]
     assert len({o.inbound_token for o in orgs}) == 2
