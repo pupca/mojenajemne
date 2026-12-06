@@ -20,6 +20,9 @@ class Organization(models.Model):
         "adresa pro avíza", max_length=20, unique=True, default=new_inbound_token
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # Pozastavení (#91): set by a superadmin. Nobody reaches it, jobs skip it, data stays.
+    suspended_at = models.DateTimeField("pozastavena", null=True, blank=True)
+    suspended_reason = models.CharField("důvod pozastavení", max_length=300, blank=True)
     # Notifications (#44). E-mails to tenants the owner allows; a tenant can still opt out.
     notify_tenant_payment_received = models.BooleanField("nájemníkům: platba přijata", default=True)
     reminders_enabled = models.BooleanField("upomínky dlužníkům", default=False)

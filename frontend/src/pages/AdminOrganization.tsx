@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Building2, ChevronLeft } from 'lucide-react'
+import { Building2, ChevronLeft, PauseCircle } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -157,6 +157,7 @@ export function AdminOrganizationDetailPage() {
           />
           {message && <Notice tone="success">{message}</Notice>}
           {saveError && <Notice tone="danger">{saveError}</Notice>}
+          <Suspension org={org} url={url} onDone={(text) => (setMessage(text), void reload())} />
 
           <Panel aria-labelledby="org-heading" className="space-y-3">
             <h2 id="org-heading" className="font-display text-xl font-bold">
@@ -252,5 +253,91 @@ export function AdminOrganizationDetailPage() {
         </>
       )}
     </div>
+  )
+}
+
+/** Pozastavení (#91): nobody from the organization signs in to it, its jobs skip it, data stays. */
+function Suspension({
+  org,
+  url,
+  onDone,
+}: {
+  org: AdminOrganizationDetail
+  url: string
+  onDone: (text: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const { busy, error, errors, run } = useSubmit((text) => {
+    setOpen(false)
+    onDone(text)
+  })
+
+  function suspend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const reason = String(new FormData(event.currentTarget).get('reason')).trim()
+    run(async () => {
+      await api(`${url}suspend/`, { method: 'POST', json: { reason } })
+      return 'Organizace je pozastavená.'
+    })
+  }
+
+  if (org.suspended_at)
+    return (
+      <Notice tone="danger">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p>
+            <strong>Pozastavená od {formatDateTime(org.suspended_at)}.</strong> Důvod:{' '}
+            {org.suspended_reason.replace(/\.$/, '')}. Nikdo z ní se nepřihlásí, předpisy a upomínky neběží a avíza se
+            odmítají.
+          </p>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api(`${url}resume/`, { method: 'POST' })
+                return 'Organizace je znovu v provozu.'
+              })
+            }
+          >
+            Obnovit organizaci
+          </Button>
+        </div>
+        {error && <p className="mt-2">{error}</p>}
+      </Notice>
+    )
+
+  return (
+    <>
+      <div>
+        <Button variant="secondary" onClick={() => setOpen(true)}>
+          <PauseCircle aria-hidden="true" />
+          Pozastavit organizaci
+        </Button>
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <form key={String(open)} onSubmit={suspend} noValidate className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>Pozastavit {org.name}?</DialogTitle>
+              <DialogDescription>
+                Správci ani nájemníci se do organizace nepřihlásí, předpisy a upomínky neběží a bankovní avíza se
+                odmítnou. Data zůstanou a organizaci jde kdykoli obnovit.
+              </DialogDescription>
+            </DialogHeader>
+            {error && !errors.reason && <Notice tone="danger">{error}</Notice>}
+            <Field label="Důvod" name="reason" id="suspend-reason" required autoComplete="off" error={errors.reason} />
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                Zrušit
+              </Button>
+              <Button type="submit" variant="danger" disabled={busy}>
+                Pozastavit
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

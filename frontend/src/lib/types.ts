@@ -605,6 +605,8 @@ export type AdminOrganization = {
   leases: number
   tenants: number
   last_login: string | null
+  suspended_at: string | null
+  suspended_reason: string
 }
 
 export type AdminOrganizationDetail = AdminOrganization & {

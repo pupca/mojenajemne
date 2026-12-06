@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import mixins, permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
@@ -58,6 +59,8 @@ def _summary(o: Organization) -> dict:
         "leases": o.n_leases,
         "tenants": o.n_tenants,
         "last_login": o.last_login,
+        "suspended_at": o.suspended_at,
+        "suspended_reason": o.suspended_reason,
     }
 
 
@@ -155,6 +158,46 @@ class OrganizationViewSet(AdminViewSet):
                     request=request,
                 )
         return Response(self._detail(org.pk))
+
+    @action(detail=True, methods=["post"])
+    def suspend(self, request, pk=None):
+        """Pozastavit (#91): nobody reaches the organization, its jobs skip it, data stays."""
+        reason = str(request.data.get("reason", "")).strip()[:300]
+        if not reason:
+            return Response({"reason": ["Uveďte důvod."]}, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            org = get_object_or_404(Organization.objects.select_for_update(), pk=pk)
+            if org.suspended_at is None:
+                org.suspended_at = timezone.now()
+                org.suspended_reason = reason
+                org.save(update_fields=["suspended_at", "suspended_reason"])
+                record(
+                    AuditEntry.Action.SUSPEND_ORGANIZATION,
+                    actor=request.user,
+                    organization=org,
+                    detail=reason,
+                    request=request,
+                )
+        return Response(self._detail(pk))
+
+    @action(detail=True, methods=["post"])
+    def resume(self, request, pk=None):
+        with transaction.atomic():
+            org = get_object_or_404(Organization.objects.select_for_update(), pk=pk)
+            if org.suspended_at is not None:
+                detail = f"Pozastavena od {timezone.localtime(org.suspended_at):%d. %m. %Y}: "
+                org.suspended_at = None
+                detail += org.suspended_reason
+                org.suspended_reason = ""
+                org.save(update_fields=["suspended_at", "suspended_reason"])
+                record(
+                    AuditEntry.Action.RESUME_ORGANIZATION,
+                    actor=request.user,
+                    organization=org,
+                    detail=detail,
+                    request=request,
+                )
+        return Response(self._detail(pk))
 
 
 class OrganizationMemberViewSet(

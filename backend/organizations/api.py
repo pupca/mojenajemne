@@ -13,11 +13,16 @@ from administration.impersonation import impersonator
 from leasing.models import Lease
 from portal import invites
 
+from . import suspension
 from .models import Membership
 
 
 def _me(user, request=None) -> dict:
-    memberships = Membership.objects.filter(user=user).select_related("organization").order_by("pk")
+    memberships = (
+        Membership.objects.filter(user=user, organization__suspended_at__isnull=True)
+        .select_related("organization")
+        .order_by("pk")
+    )
     return {
         "id": user.pk,
         "email": user.email,
@@ -27,7 +32,9 @@ def _me(user, request=None) -> dict:
         # Přihlásit se jako (#88): the superadmin who switched into this session.
         "impersonated_by": (impersonator(request) or {}).get("email") if request else None,
         # Tenant portal: the user is the tenant of at least one lease.
-        "portal": Lease.objects.filter(tenant__user=user).exists(),
+        "portal": Lease.objects.filter(
+            tenant__user=user, organization__suspended_at__isnull=True
+        ).exists(),
         "organizations": [
             {"id": m.organization_id, "name": m.organization.name, "role": m.role}
             for m in memberships
@@ -58,6 +65,8 @@ def login_view(request):
         return Response(
             {"detail": "Neplatné přihlašovací údaje."}, status=status.HTTP_400_BAD_REQUEST
         )
+    if names := suspension.locked_out(user):
+        return Response({"detail": suspension.message(names)}, status=status.HTTP_403_FORBIDDEN)
     login(request, user)
     return Response(_me(user))
 
@@ -71,6 +80,9 @@ def logout_view(request):
 
 @api_view(["GET"])
 def me(request):
+    if names := suspension.locked_out(request.user):
+        logout(request)  # Suspended while signed in: the session ends here.
+        return Response({"detail": suspension.message(names)}, status=status.HTTP_403_FORBIDDEN)
     return Response(_me(request.user, request))
 
 
