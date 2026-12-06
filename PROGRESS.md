@@ -12,6 +12,10 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — Datum narození z rodného čísla** (#62; větev `birth-date-from-rc`, nenasazeno).
+  - Server (`leasing/api/tenants.py`, `birth_date_from_rc`): ženy +50 k měsíci, od 2004 i +20 (+70). Devět číslic znamená 1900–1953, deset číslic 54–99 → 19xx a 00–53 → 20xx. Datum doplní, když chybí. Rodné číslo bez platného data odmítne.
+  - Formulář (`lib/tenantDetails.ts`, `birthDateFromRc`, `withBirthDate`): po dopsání rodného čísla vyplní datum narození. Ručně zadané jiné datum nepřepíše.
+  - *Ověření*: `uv run pytest` prošlo (parametrizované případy 1953–2004, ženy, +20/+70, nemožná data, ruční datum zůstane, průvodce). `e2e/tenant-details.spec.ts` (vyplnění data po zadání RČ v úpravě) a celá sada `npx playwright test` → 36 passed.
 - **6. prosince 2026 — Údaje nájemníka do smlouvy** (#59; větev `tenant-details`, nenasazeno).
   - `Tenant`: `birth_date`, `id_kind` (rodné číslo / pas), `id_number`, `permanent_address`, `delivery_address`, `vat_payer` (migrace `leasing.0002`). Vše nepovinné. Rodné číslo se ukládá jako `123456/7890` (9 nebo 10 číslic), číslo bez druhu dokladu se odmítne, prázdné číslo smaže i druh. Seznam nájemníků nevrací `birth_date`, `id_kind` ani `id_number`.
   - UI: v průvodci u každé osoby rozbalovací „Údaje do smlouvy (nepovinné)“ (s chybou se rozbalí sám), v „Upravit údaje“ stejná pole (`components/TenantContractFields.tsx`, `lib/tenantDetails.ts`), v detailu nájemníka panel „Údaje do smlouvy“.

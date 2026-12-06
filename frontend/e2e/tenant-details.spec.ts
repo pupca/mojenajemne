@@ -38,14 +38,17 @@ test('údaje nájemníka do smlouvy: pas v průvodci, rodné číslo v úpravě'
   await dialog.getByLabel('Rodné číslo').fill('12/34')
   await dialog.getByRole('button', { name: 'Uložit' }).click()
   await expect(dialog.getByText('Rodné číslo má tvar 123456/7890')).toBeVisible()
-  await dialog.getByLabel('Rodné číslo').fill('9502031234')
+  // The birth date comes from the rodné číslo once it is complete (#62).
+  await dialog.getByLabel('Datum narození').fill('')
+  await dialog.getByLabel('Rodné číslo').fill('9552031234')
+  await expect(dialog.getByLabel('Datum narození')).toHaveValue('1995-02-03')
   await dialog.getByRole('button', { name: 'Uložit' }).click()
   await expect(dialog).toBeHidden()
-  await expect(details).toContainText('950203/1234')
+  await expect(details).toContainText('955203/1234')
   await expectAccessible(page)
 
   // The list of tenants does not show the document.
   await page.goto('/najemnici')
   await expect(page.getByRole('link', { name }).first()).toBeVisible()
-  await expect(page.getByText('950203/1234')).toHaveCount(0)
+  await expect(page.getByText('955203/1234')).toHaveCount(0)
 })
