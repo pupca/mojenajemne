@@ -180,7 +180,8 @@ def lease_locks(lease) -> dict[str, str]:
     elif confirmed:
         start = "Začátek ani nemovitost už nejde změnit, smlouva má potvrzený dodatek."
     delete = ""
-    if money or Deposit.objects.filter(lease=lease).exists():
+    received = Deposit.objects.filter(lease=lease, received_on__isnull=False).exists()
+    if money or received:
         delete = (
             "Smlouvu s předpisy nebo platbami nelze smazat, patří k ní historie plateb. "
             "Pokud nájem skončil, nastavte konec smlouvy."

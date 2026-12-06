@@ -11,6 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from ledger import services as ledger
+from ledger.models import Deposit
 from portal import invites
 
 from .. import services
@@ -41,6 +42,13 @@ class InitialRuleSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=ChargeRule.Kind.choices)
     label = serializers.CharField(max_length=200)
     amount = serializers.IntegerField(min_value=1)
+
+
+class InitialDepositSerializer(serializers.Serializer):
+    """The deposit asked when the lease is created (#42); the due date defaults to the start."""
+
+    amount = serializers.IntegerField(min_value=1)
+    due_date = serializers.DateField(required=False, allow_null=True)
 
 
 class ChargeRuleSerializer(serializers.ModelSerializer):
@@ -120,6 +128,7 @@ class LeaseSerializer(serializers.ModelSerializer):
     property = OrgRelatedField(queryset=Property.objects.all(), required=False)
     new_property = NewPropertySerializer(write_only=True, required=False)
     initial_rules = InitialRuleSerializer(many=True, write_only=True, required=False)
+    deposit = InitialDepositSerializer(write_only=True, required=False, allow_null=True)
     # One tenant the app talks to; the others are co-tenants, details of this lease only (#78).
     tenant = OrgRelatedField(queryset=Tenant.objects.all(), required=False)
     new_tenant = NewTenantSerializer(write_only=True, required=False)
@@ -154,6 +163,7 @@ class LeaseSerializer(serializers.ModelSerializer):
             "locks",
             "new_property",
             "initial_rules",
+            "deposit",
         ]
 
     def get_locks(self, obj):
@@ -212,6 +222,10 @@ class LeaseSerializer(serializers.ModelSerializer):
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end < start:
             raise serializers.ValidationError({"end_date": "Konec nesmí být před začátkem."})
+        if self.instance is not None and "deposit" in attrs:
+            raise serializers.ValidationError(
+                {"deposit": "Jistotu existující smlouvy upravte v části Jistota."}
+            )
         if self.instance is not None and ("new_property" in attrs or "initial_rules" in attrs):
             raise serializers.ValidationError(
                 "Novou nemovitost a počáteční položky lze zadat jen při založení smlouvy."
@@ -244,6 +258,7 @@ class LeaseSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         new_property = validated_data.pop("new_property", None)
         rules = validated_data.pop("initial_rules", [])
+        deposit = validated_data.pop("deposit", None)
         co_tenants = validated_data.pop("co_tenants", [])
         organization = validated_data["organization"]
         if new_tenant := validated_data.pop("new_tenant", None):
@@ -272,6 +287,13 @@ class LeaseSerializer(serializers.ModelSerializer):
                 amount=rule["amount"],
                 valid_from=lease.start_date,
                 valid_to=lease.end_date,
+            )
+        if deposit:
+            Deposit.objects.create(
+                organization=organization,
+                lease=lease,
+                amount=deposit["amount"],
+                due_date=deposit.get("due_date") or lease.start_date,
             )
         ledger.issue_due(lease)
         return lease
@@ -382,6 +404,7 @@ class LeaseViewSet(OrgModelViewSet):
         # Only drafts are left: amendments without effect and the initial monthly items.
         lease.charge_rules.all().delete()
         lease.amendments.all().delete()
+        lease.deposits.filter(received_on__isnull=True).delete()  # Never paid.
         try:
             lease.delete()
         except ProtectedError as exc:  # A charge or payment created meanwhile.

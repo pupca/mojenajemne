@@ -14,6 +14,7 @@ import { LeaseHistory } from '../components/LeaseHistory'
 import { PaymentForm, PaymentInfo, Payments } from '../components/LeasePayments'
 import { ChargeForm, GenerateForm } from '../components/LeaseChargeForms'
 import { DraftPanel } from '../components/LeaseDraftPanel'
+import { LeaseDeposit } from '../components/LeaseDeposit'
 
 type Form = 'payment' | 'generate' | 'charge' | null
 
@@ -171,26 +172,9 @@ export function LeaseDetail() {
 
       <LeaseDocuments base={base} contact={lease.tenant_detail} coTenants={lease.co_tenants} />
 
-      {balance.deposits.length > 0 && (
-        <Panel>
-          <h2 className="font-display text-2xl font-bold">Jistota</h2>
-          <p className="text-sm text-muted-foreground">Jistota se nezapočítává do zůstatku nájmu.</p>
-          <ul className="mt-3 space-y-1">
-            {balance.deposits.map((d) => (
-              <li key={d.id} className="flex justify-between gap-4">
-                <span>
-                  {d.status === 'returned'
-                    ? `Vrácena ${formatDate(d.returned_on!)}`
-                    : d.status === 'received'
-                      ? `Přijata ${formatDate(d.received_on!)}`
-                      : 'Čeká na úhradu'}
-                </span>
-                <Amount value={d.amount} className="font-semibold" />
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
+      {lease.status !== 'draft' || balance.deposits.length ? (
+        <LeaseDeposit base={base} deposit={balance.deposits[0]} startDate={lease.start_date} onDone={done} />
+      ) : null}
     </div>
   )
 }

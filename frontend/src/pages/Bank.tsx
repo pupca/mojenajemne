@@ -111,6 +111,12 @@ export function Bank() {
                   return `Platba ${formatAmount(tx)} je zapsaná ke smlouvě ${done.lease?.label}.`
                 })
               }
+              onDeposit={(lease) =>
+                run(async () => {
+                  const done = await post(tx, 'deposit', lease ? { lease } : {})
+                  return `Platba ${formatAmount(tx)} je zapsaná jako jistota ke smlouvě ${done.lease?.label}.`
+                })
+              }
               onIgnore={() =>
                 run(async () => {
                   await post(tx, 'ignore')
@@ -136,9 +142,12 @@ export function Bank() {
                   {formatDate(tx.booked_on)}
                   {tx.variable_symbol && ` · VS ${tx.variable_symbol}`} ·{' '}
                   {tx.lease ? (
-                    <Link to={`/smlouvy/${tx.lease.id}`} className="hover:underline">
-                      {tx.lease.label}
-                    </Link>
+                    <>
+                      {tx.as_deposit && 'Jistota · '}
+                      <Link to={`/smlouvy/${tx.lease.id}`} className="hover:underline">
+                        {tx.lease.label}
+                      </Link>
+                    </>
                   ) : (
                     tx.status_label
                   )}
@@ -205,12 +214,14 @@ function OpenItem({
   leases,
   busy,
   onConfirm,
+  onDeposit,
   onIgnore,
 }: {
   tx: BankTransaction
   leases: Lease[]
   busy: boolean
   onConfirm: (lease?: string) => void
+  onDeposit: (lease?: string) => void
   onIgnore: () => void
 }) {
   const [choice, setChoice] = useState('')
@@ -279,6 +290,14 @@ function OpenItem({
               onClick={() => onConfirm(choice)}
             >
               Zapsat k vybrané
+            </Button>
+            <Button
+              variant="outline"
+              className="h-10 px-4"
+              disabled={busy || !(choice || tx.suggested_lease)}
+              onClick={() => onDeposit(choice || undefined)}
+            >
+              Zapsat jako jistotu
             </Button>
           </span>
         )}

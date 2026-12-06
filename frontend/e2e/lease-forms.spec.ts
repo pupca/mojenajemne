@@ -31,6 +31,7 @@ test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ pag
   await amounts.nth(0).fill('18 500')
   await amounts.nth(1).fill('2 500')
   await expect(page.getByText('Měsíčně celkem')).toContainText('21 000 Kč')
+  await page.getByLabel('Výše jistoty (Kč)').fill('42 000')
   await expectAccessible(page)
 
   // A server-side field error is shown next to the field and nothing is created.
@@ -50,6 +51,10 @@ test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ pag
   const terms = page.getByRole('region', { name: 'Smlouva a dodatky' })
   await expect(terms.getByText('Měsíční položky od 1. 1. 2027')).toBeVisible()
   await expect(terms.getByText('21 000 Kč')).toBeVisible()
+  // The deposit asked at creation (#42), due at the start of the lease.
+  const deposit = page.getByRole('region', { name: 'Jistota' })
+  await expect(deposit).toContainText('42 000')
+  await expect(deposit).toContainText('1. 1. 2027')
 
   // The co-tenant is a detail of the lease (#78): edited here, not listed among the tenants.
   await expect(terms).toContainText('Další nájemníci: Václav Dvořák')

@@ -59,6 +59,14 @@ class BankTransaction(models.Model):
         blank=True,
         related_name="bank_transaction",
     )
+    # Matched as the lease's deposit received (#42) instead of a Payment.
+    deposit = models.ForeignKey(
+        "ledger.Deposit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="bank_transactions",
+    )
     decided_at = models.DateTimeField("vyřízeno", null=True, blank=True)
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
@@ -80,8 +88,9 @@ class BankTransaction(models.Model):
             ),
             models.CheckConstraint(condition=Q(amount__gt=0), name="bank_tx_amount_positive"),
             models.CheckConstraint(
-                condition=Q(status="matched", payment__isnull=False)
-                | (~Q(status="matched") & Q(payment__isnull=True)),
+                condition=Q(status="matched", payment__isnull=False, deposit__isnull=True)
+                | Q(status="matched", payment__isnull=True, deposit__isnull=False)
+                | (~Q(status="matched") & Q(payment__isnull=True, deposit__isnull=True)),
                 name="bank_tx_matched_has_payment",
             ),
         ]

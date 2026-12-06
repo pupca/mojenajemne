@@ -5,14 +5,22 @@
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
 | Evidence nájmu | Sloučeno | Korekce u dodatků se zpětnou účinností, nájemníci smlouvy v dialogu úpravy. |
-| Banka | Avíza Air Bank a fronta párování sloučené (PR #25); automatické připsání (#77) čeká na merge | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
+| Banka | Avíza Air Bank a fronta párování sloučené (PR #25); automatické připsání (#77) mergnuté, nenasazené | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
 | Provoz | Web a aplikace na app.mojenajemne.cz nasazené jobem `production` (commit 0460f2b), HTTPS pro obě domény, Google klient zveřejněný (In production), avíza přes SES a přeposílání pošty ověřené doručením. SES mimo sandbox (5. 12., 50 000 zpráv za 24 h, 14/s). V produkci je organizace „Martin Popelák“ (ID 1) s vlastníkem zadavatelem (staff, bez hesla, přihlášení přes Google), založená přes SSM a `add_member`. | Ověřit `www.mojenajemne.cz` po nasazení přesměrování. |
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Automatické připsání plateb podle VS a účtu plátce** (#77; větev `auto-matching`, čeká na merge, **nenasazeno**).
+- **6. prosince 2026 — Jistota: zadání, přijetí, vrácení a zobrazení** (#42; větev `deposits`, čeká na merge, **nenasazeno**; staví na #77).
+  - Model `Deposit`: jedna na smlouvu (`deposit_one_per_lease`), `return_note`, kontrola vrácení až po přijetí a 0 ≤ vrácená ≤ výše (`deposit_returned_after_received`). Validace v `ledger/api.py` (`DepositSerializer`): po přijetí nejde měnit výši ani splatnost, přijetí z banky nejde zrušit úpravou data, při nižším vrácení povinný důvod. Nepřijatá jistota nebrání smazání konceptu smlouvy (smaže se s ní), přijatá ano.
+  - Založení smlouvy: `deposit: {amount, due_date?}` (splatnost výchozí = začátek). UI: sekce „6. Jistota (nepovinné)“ v novém nájmu, panel „Jistota“ v detailu smlouvy (`components/LeaseDeposit.tsx`: zadat, upravit, smazat, přijata, vrátit).
+  - Přehled: položka `deposit` („Čeká na jistotu“ / „Jistota po splatnosti N dní“) pro nezaplacenou jistotu smlouvy, která neskončila. Portál: `deposit` v detailu smlouvy s QR (`Jistota <nemovitost>`), panel „Jistota“.
+  - Banka: `BankTransaction.deposit`; ověřené avízo, které by se připsalo ke smlouvě a jehož částka se rovná nezaplacené jistotě, zapíše přijetí jistoty (`received_on` = datum zaúčtování). U více smluv plátce má jistota v přesné výši přednost. Ruční `POST …/deposit/` („Zapsat jako jistotu“), `unmatch` přijetí zruší. Když dvě avíza téže částky přijdou souběžně, druhé se připíše jako nájemné (pojistka v `ingest`, test se 2 vlákny).
+  - Migrace `ledger.0002_deposits`, `banking.0003_deposits`. requirements.md (Jistota, Bankovní import bod 5) doplněné. Úročení je samostatné issue #84 (Backlog).
+  - *Ověření*: `tests/test_deposits.py` (založení se jistotou a smazání konceptu, jedna na smlouvu a zámky, pravidla vrácení, mimo saldo, přehled, portál s QR, avízo jako jistota, zrušení a ruční zápis, přesná částka, izolace organizací, souběh). `uv run pytest` prošlo, `ruff check` čisté, `makemigrations --check` bez změn. E2E `deposits.spec.ts` (zadání, přehled, portál s QR, přijetí, vrácení s důvodem, axe; zápis jako jistota ve frontě a zrušení) a `lease-forms.spec.ts` (jistota při založení): `npx playwright test` → 44 passed. Panel jistoty ručně prohlédnut v lokální aplikaci.
+
+- **6. prosince 2026 — Automatické připsání plateb podle VS a účtu plátce** (#77; mergnuto v `628588b`, **nenasazeno**).
   - `banking.services.decide`: ověřené příchozí avízo v CZK na účet smlouvy se připíše samo (`BankTransaction.auto`, `decided_by` prázdné, `Payment.recorded_by` prázdné). Pořadí: VS jedné smlouvy (přednost i před účtem jiné smlouvy, důvod to zmíní) → známý účet plátce (pole nájemníka `payment_account` nebo nestornovaná platba z účtu; platí pro všechny smlouvy nájemníka) → u více smluv přesný dnešní dluh, jinak nejstarší nezaplacený předpis → jinak ke kontrole. Stav `proposed` už nové avízo nedostane.
   - Avízo a platba vznikají v jedné transakci; souběh stejného avíza končí na unikátním omezení, platba je jen jedna.
   - Zrušení: `POST bank/transactions/<id>/unmatch/` stornuje platbu a vrátí avízo ke kontrole. Storno bankovní platby u smlouvy (`ledger.cancel_payment`) dělá totéž.

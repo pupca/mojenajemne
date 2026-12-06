@@ -13,7 +13,7 @@ from core.dates import add_months, month_end, month_start
 from leasing.models import Amendment, ChargeRule, Lease, LeaseDocument, Property
 from signing.models import SignatureRequest, Signer
 
-from .models import Charge, Payment
+from .models import Charge, Deposit, Payment
 from .services import balances_by_lease, monthly_history
 
 ENDING_WITHIN = dt.timedelta(days=60)
@@ -26,6 +26,7 @@ ORDER = {
     "overdue": 0,
     "sign_me": 1,
     "no_charges": 2,
+    "deposit": 2.5,
     "due": 3,
     "unsigned": 4,
     "awaiting_tenant": 5,
@@ -250,6 +251,27 @@ def overview(organization_id: int, month: dt.date, today: dt.date, user=None) ->
             items.append(
                 _item("due", lease.property, lease, amount=b["outstanding"], date=upcoming)
             )
+
+    # Unpaid deposits of signed leases that are not over yet (#42).
+    deposits = Deposit.objects.filter(
+        organization_id=organization_id, received_on__isnull=True, lease__in=leases
+    )
+    by_lease = {lease.id: lease for lease in leases}
+    for deposit in deposits:
+        lease = by_lease[deposit.lease_id]
+        if lease.end_date and lease.end_date < today:
+            continue
+        due = deposit.due_date
+        items.append(
+            _item(
+                "deposit",
+                lease.property,
+                lease,
+                amount=deposit.amount,
+                date=due,
+                days=(today - due).days if due and due < today else None,
+            )
+        )
 
     # Months that should be issued by today (with payment in advance also next month) but
     # are not, although the lease has rules for them.

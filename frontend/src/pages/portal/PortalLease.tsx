@@ -175,6 +175,8 @@ export function PortalLease() {
         )}
       </Panel>
 
+      {lease.deposit && <DepositPanel lease={lease} deposit={lease.deposit} />}
+
       <Panel aria-labelledby="history-heading" className="p-0 sm:p-0">
         <h2 id="history-heading" className="px-4 pt-4 font-display text-lg font-bold">
           Předpisy a platby
@@ -300,6 +302,50 @@ function Pager({
         <ChevronRight aria-hidden="true" />
       </Button>
     </nav>
+  )
+}
+
+/** The deposit (#42): paid separately from rent, with its own QR while unpaid. */
+function DepositPanel({ lease, deposit }: { lease: Lease; deposit: NonNullable<Lease['deposit']> }) {
+  return (
+    <Panel aria-labelledby="deposit-heading" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="deposit-heading" className="font-display text-lg font-bold">
+          Jistota
+        </h2>
+        <ToneBadge tone={deposit.status === 'pending' ? 'info' : 'success'}>
+          {deposit.status === 'pending'
+            ? deposit.due_date
+              ? `K úhradě do ${formatDate(deposit.due_date)}`
+              : 'K úhradě'
+            : deposit.status === 'received'
+              ? `Přijata ${formatDate(deposit.received_on!)}`
+              : `Vrácena ${formatDate(deposit.returned_on!)}`}
+        </ToneBadge>
+      </div>
+      <p className="font-display text-3xl font-extrabold tabular">{formatCzk(deposit.amount)}</p>
+      <p className="text-sm text-muted-foreground">
+        Jistota se platí zvlášť, nezapočítává se do nájemného. Po skončení nájmu se vrací.
+        {deposit.status === 'returned' &&
+          deposit.returned_amount !== null &&
+          ` Vráceno ${formatCzk(deposit.returned_amount)}.`}
+      </p>
+      {deposit.qr_payment && (
+        <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
+          <figure className="justify-self-center text-center">
+            <div className="rounded-lg bg-white p-2 ring-1 ring-border">
+              <QRCodeSVG value={deposit.qr_payment} size={136} role="img" aria-label="QR platba na jistotu" />
+            </div>
+            <figcaption className="mt-1 text-sm text-muted-foreground">QR na jistotu</figcaption>
+          </figure>
+          <dl className="divide-y">
+            {lease.bank_account && <PayRow label="Účet" value={lease.bank_account} />}
+            {lease.variable_symbol && <PayRow label="Variabilní symbol" value={lease.variable_symbol} />}
+            <PayRow label="Částka" value={formatCzk(deposit.amount)} />
+          </dl>
+        </div>
+      )}
+    </Panel>
   )
 }
 

@@ -85,6 +85,9 @@ export function TenantNew() {
       else if (!r.label.trim()) local[`initial_rules.${i}.label`] = 'Zadejte popis položky.'
       else initialRules.push({ item_key: r.item_key, kind: r.kind, label: r.label.trim(), amount })
     })
+    const depositText = String(form.get('deposit_amount') ?? '').trim()
+    const depositAmount = depositText ? parseCzk(depositText) : null
+    if (depositText && (depositAmount === null || depositAmount <= 0)) local['deposit.amount'] = 'Zadejte kladnou částku.'
     if (tenantMode === 'new' && !newTenant.name.trim()) local['new_tenant.name'] = 'Zadejte jméno a příjmení.'
     coTenants.forEach((p, i) => {
       if (!p.name.trim()) local[`co_tenants.${i}.name`] = 'Zadejte jméno a příjmení.'
@@ -104,6 +107,7 @@ export function TenantNew() {
       initial_rules: initialRules,
       co_tenants: coTenants.map(personPayload),
     }
+    if (depositAmount) payload.deposit = { amount: depositAmount, due_date: text('deposit_due') || null }
     if (tenantMode === 'existing') payload.tenant = String(form.get('tenant'))
     else payload.new_tenant = personPayload(newTenant)
     if (propertyMode === 'existing') payload.property = (form.get('property') as string) || undefined
@@ -333,6 +337,26 @@ export function TenantNew() {
               Měsíčně celkem <Amount value={monthlyTotal} className="font-display text-2xl font-extrabold text-foreground" />
             </p>
           </div>
+        </Panel>
+
+        <Panel className="space-y-4">
+          <div>
+            <h2 className="font-display text-lg font-bold">6. Jistota (nepovinné)</h2>
+            <p className="text-sm text-muted-foreground">
+              Jistota se eviduje zvlášť a nezapočítává se do nájemného. Nájemník ji uvidí v portálu s QR platbou.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Výše jistoty (Kč)" name="deposit_amount" id="deposit_amount" inputMode="decimal" error={errors['deposit.amount']} />
+            <Field
+              label="Splatnost jistoty"
+              name="deposit_due"
+              id="deposit_due"
+              type="date"
+              error={errors['deposit.due_date']}
+            />
+          </div>
+          <p className="text-sm text-muted-foreground">Bez data splatnosti platí začátek nájmu.</p>
         </Panel>
 
         <div className="flex gap-2">

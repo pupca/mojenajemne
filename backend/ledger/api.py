@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -7,6 +8,7 @@ from config.ids import parse_id
 from core.bank import BankAccountError, spayd
 from core.dates import parse_period
 from leasing.api import LeaseChildViewSet, OrgRelatedField
+from leasing.api.common import Conflict
 from leasing.models import Lease
 from organizations.permissions import OrganizationScopedMixin
 
@@ -75,7 +77,11 @@ class PaymentSerializer(serializers.ModelSerializer):
 
 
 class DepositSerializer(serializers.ModelSerializer):
+    """One deposit per lease (#42). Amount and due date change only until it is received; the
+    return needs the receipt first, and a smaller return needs a reason."""
+
     status = serializers.CharField(read_only=True)
+    from_bank = serializers.SerializerMethodField()
 
     class Meta:
         model = Deposit
@@ -87,10 +93,66 @@ class DepositSerializer(serializers.ModelSerializer):
             "received_on",
             "returned_on",
             "returned_amount",
+            "return_note",
             "note",
             "status",
+            "from_bank",
         ]
         read_only_fields = ["lease"]
+
+    def get_from_bank(self, obj) -> bool:
+        return obj.bank_transactions.exists()
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Částka musí být kladná.")
+        return value
+
+    def validate(self, attrs):
+        current = self.instance
+        merged = {
+            key: attrs.get(key, getattr(current, key, None))
+            for key in ("amount", "received_on", "returned_on", "returned_amount", "return_note")
+        }
+        if current is not None and current.received_on:
+            changed = [
+                key
+                for key in ("amount", "due_date")
+                if key in attrs and attrs[key] != getattr(current, key)
+            ]
+            if changed:
+                raise serializers.ValidationError({changed[0]: "Přijatou jistotu už nejde měnit."})
+            if "received_on" in attrs and attrs["received_on"] != current.received_on:
+                if current.bank_transactions.exists():
+                    raise serializers.ValidationError(
+                        {
+                            "received_on": "Jistota přišla z banky. Přijetí zrušíte v Platby "
+                            "a banka (Zrušit přiřazení)."
+                        }
+                    )
+        if merged["returned_on"] or merged["returned_amount"] is not None:
+            if not merged["received_on"]:
+                raise serializers.ValidationError(
+                    {"returned_on": "Vrátit jde jen přijatou jistotu."}
+                )
+            if not merged["returned_on"]:
+                raise serializers.ValidationError({"returned_on": "Zadejte datum vrácení."})
+            if merged["returned_on"] < merged["received_on"]:
+                raise serializers.ValidationError(
+                    {"returned_on": "Jistotu nejde vrátit dřív, než byla přijata."}
+                )
+            returned = merged["returned_amount"]
+            if returned is None or not 0 <= returned <= merged["amount"]:
+                raise serializers.ValidationError(
+                    {"returned_amount": "Vrácená částka musí být 0 až výše jistoty."}
+                )
+            if returned < merged["amount"] and not (merged["return_note"] or "").strip():
+                raise serializers.ValidationError(
+                    {"return_note": "Uveďte, proč se vrací méně (škoda, dluh)."}
+                )
+        elif merged["return_note"]:
+            attrs["return_note"] = ""
+        return attrs
 
 
 class ChargeViewSet(
@@ -152,7 +214,18 @@ class DepositViewSet(LeaseChildViewSet, viewsets.ModelViewSet):
         return Deposit.objects.filter(lease=self.lease)
 
     def perform_create(self, serializer):
-        serializer.save(organization=self.organization, lease=self.lease)
+        if Deposit.objects.filter(lease=self.lease).exists():
+            raise Conflict("Smlouva už jistotu má, upravte ji.")
+        try:
+            with transaction.atomic():
+                serializer.save(organization=self.organization, lease=self.lease)
+        except IntegrityError as exc:  # Created concurrently.
+            raise Conflict("Smlouva už jistotu má, upravte ji.") from exc
+
+    def perform_destroy(self, instance):
+        if instance.received_on:
+            raise Conflict("Přijatou jistotu nejde smazat. Zaznamenejte její vrácení.")
+        instance.delete()
 
 
 class PaymentViewSet(
