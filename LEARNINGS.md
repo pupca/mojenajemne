@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — E2E s pokrytím je zhruba dvakrát pomalejší
+
+- **Příznak** — Nasazení 3555667 (běh 47695441111) spadlo na e2e: `screens.spec.ts` překročil 30 s na desktopu i mobilu, celá sada trvala 7,2 min (dříve 4,0 min). Lokálně se 4 workery to nebylo vidět.
+- **Příčina** — Přesné V8 pokrytí (`page.coverage`) zpomaluje běh JS. `screens.spec.ts` lokálně trval 8,6 s bez pokrytí a 16 s s ním. Na CI se 2 vCPU to přesáhlo timeout. Filtrování ukládaných dat na `/src/` čas nezměnilo.
+- **Prevence** — S `COVERAGE` má test timeout 60 s (`playwright.config.ts`). Úpravy, které běží jen na CI, ověř lokálně se `--workers 2`.
+- **Ověření** — #132: `COVERAGE=1 npx playwright test --workers 2` lokálně, viz PROGRESS.
+
 ### 6. prosince 2026 — Pokrytí z Playwright ztratí kód před `page.goto`
 
 - **Příznak** — V pokrytí frontendu z e2e testů měl `AdminLeaseLedger.tsx` jen 16 % řádků, ačkoli `admin-ledger.spec.ts` jeho komponenty vykreslí. Ani spuštění jen tohoto specu nepomohlo (15 z 92 řádků).

@@ -8,7 +8,8 @@ export default defineConfig({
   testDir: './e2e',
   // Coverage with COVERAGE=1 (#128, e2e/coverage.ts).
   globalSetup: './e2e/coverage-setup.ts',
-  timeout: 30_000,
+  // Collecting coverage (COVERAGE=1, #128) slows every page load.
+  timeout: process.env.COVERAGE ? 60_000 : 30_000,
   // Four workers against the Vite dev server load ~100 unbundled modules per navigation; under that
   // load the page can stop rendering for a few seconds after a reload (#116), longer than the default 5 s.
   expect: { timeout: 10_000 },

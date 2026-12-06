@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import AxeBuilder from '@axe-core/playwright'
 import { test as base, expect, type Page, type TestInfo } from '@playwright/test'
 import MCR from 'monocart-coverage-reports'
-import { COVERAGE, coverageOptions } from './coverage'
+import { APP_MODULE, COVERAGE, coverageOptions } from './coverage'
 import { BACKEND_DIR, DEMO_PASSWORD, PYTHON, backendEnv } from './env'
 
 export type Demo = {
@@ -50,7 +50,11 @@ export const test = base.extend<{ freshDemo: Demo; jsCoverage: void }, { demo: D
     async ({ page }, provide) => {
       if (!COVERAGE) return provide()
       const start = () => page.coverage.startJSCoverage({ resetOnNavigation: false })
-      const save = async () => void (await MCR(coverageOptions).add(await page.coverage.stopJSCoverage()))
+      const save = async () => {
+        // Only the app's modules (/src/): dependencies are most of the data and slow every save (#132).
+        const entries = (await page.coverage.stopJSCoverage()).filter((e) => APP_MODULE.test(e.url))
+        if (entries.length) await MCR(coverageOptions).add(entries)
+      }
       // A full page load drops the previous document's counts in V8, so save them first.
       const { goto, reload } = page
       page.goto = async (...args) => (await save(), await start(), goto.apply(page, args))

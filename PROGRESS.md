@@ -12,6 +12,8 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — E2E s pokrytím v CI: delší timeout** (#132; větev `coverage-ci`). Nasazení 3555667 spadlo na e2e: `screens.spec.ts` s pokrytím překročil 30 s, produkce zůstala na 686a014. S `COVERAGE` je teď timeout testu 60 s a ukládají se jen moduly `/src/`. *Ověření*: `COVERAGE=1 npx playwright test --workers 2` → 84 passed (4,9 min), pokrytí frontendu 87,8 % příkazů. Další krok: znovu nasadit.
+
 - **6. prosince 2026 — Vyúčtování jednoduše: soubor + nedoplatek nebo přeplatek** (#130; větev `settlement`, **nenasazeno**). Rozhodnutí zadavatele: plné vyúčtování ze specifikace je zbytečně složité. Nedoplatek se platí zvlášť a přijde e-mailem s QR, přeplatek se posílá zvlášť a saldo nemění. Položka „Vyúčtování“ v menu je zrušená.
   - Model `ledger.Settlement` (migrace `ledger.0003`):
     - období, výsledek a částka;
