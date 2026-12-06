@@ -13,6 +13,7 @@ import {
   Bell,
   Users,
   ShieldCheck,
+  Contact,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -184,6 +185,12 @@ function AppSidebar() {
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/organizace/pronajimatel" onClick={() => setOpenMobile(false)}>
+                    <Contact aria-hidden="true" />
+                    Pronajímatel a kontakty
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/organizace/lide" onClick={() => setOpenMobile(false)}>
                     <UserCog aria-hidden="true" />
