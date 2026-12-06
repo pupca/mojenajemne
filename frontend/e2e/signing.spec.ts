@@ -158,6 +158,9 @@ test('nájemnice vidí v portálu platby a předpisy', async ({ page, demo }) =>
   await signIn(page, demo.email('jana.novakova@example.test'), '/')
   await expect(page.getByRole('heading', { name: 'Byt 2B', level: 1 })).toBeVisible()
   await expect(page.getByText('Měsíční platba')).toBeVisible()
+  // A QR code always: for the debt, or with nothing owed for the monthly payment (#66).
+  await expect(page.getByRole('img', { name: /^QR platba na (dlužnou částku|měsíční platbu)$/ })).toBeVisible()
+  await expect(page.getByText(/^QR na (dlužnou částku|měsíční platbu)$/)).toBeVisible()
   await expectAccessible(page)
   await page.getByRole('tab', { name: 'Předpisy a platby' }).click()
   // Charges exist only if an earlier test issued them; either way the tab shows its state.

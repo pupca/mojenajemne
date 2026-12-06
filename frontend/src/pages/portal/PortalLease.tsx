@@ -111,14 +111,28 @@ export function PortalLease() {
         {(lease.bank_account || lease.qr_payment) && (
           <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
             {lease.qr_payment && (
-              <div className="justify-self-center rounded-lg bg-white p-2 ring-1 ring-border">
-                <QRCodeSVG value={lease.qr_payment} size={136} role="img" aria-label="QR platba" />
-              </div>
+              <figure className="justify-self-center text-center">
+                <div className="rounded-lg bg-white p-2 ring-1 ring-border">
+                  <QRCodeSVG
+                    value={lease.qr_payment}
+                    size={136}
+                    role="img"
+                    aria-label={lease.qr_for === 'monthly' ? 'QR platba na měsíční platbu' : 'QR platba na dlužnou částku'}
+                  />
+                </div>
+                <figcaption className="mt-1 text-sm text-muted-foreground">
+                  {lease.qr_for === 'monthly' ? 'QR na měsíční platbu' : 'QR na dlužnou částku'}
+                </figcaption>
+              </figure>
             )}
             <dl className="divide-y">
               {lease.bank_account && <PayRow label="Účet" value={lease.bank_account} />}
               {lease.variable_symbol && <PayRow label="Variabilní symbol" value={lease.variable_symbol} />}
-              {lease.outstanding > 0 && <PayRow label="Částka" value={formatCzk(lease.outstanding)} />}
+              {lease.qr_amount ? (
+                <PayRow label="Částka" value={formatCzk(lease.qr_amount)} />
+              ) : (
+                lease.outstanding > 0 && <PayRow label="Částka" value={formatCzk(lease.outstanding)} />
+              )}
             </dl>
           </div>
         )}
