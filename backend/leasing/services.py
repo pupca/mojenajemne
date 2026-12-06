@@ -193,21 +193,25 @@ def lease_locks(lease) -> dict[str, str]:
     return {"start": start, "delete": delete}
 
 
-def change_term(lease, start: dt.date, end: dt.date | None, property_changed: bool) -> None:
+def change_term(
+    lease, start: dt.date, end: dt.date | None, property_changed: bool, enforce: bool = True
+) -> None:
     """Check a new start or end of the lease against its history and move the monthly items
-    with it. Call inside a transaction with the lease row locked, before saving the lease."""
+    with it. Call inside a transaction with the lease row locked, before saving the lease.
+    `enforce=False` (Administrace, #121) lets the start, property and end move past issued
+    charges. Items starting after the new end still block it: they cannot end before they start."""
     from django.db.models import Max
 
     from ledger.models import Charge
 
     old_start, old_end = lease.start_date, lease.end_date
-    if start != old_start or property_changed:
+    if enforce and (start != old_start or property_changed):
         reason = lease_locks(lease)["start"]
         if reason:
             raise LeaseChangeError("start_date" if start != old_start else "property", reason)
     if end is not None and end != old_end:
         last = Charge.objects.filter(lease=lease).aggregate(last=Max("period"))["last"]
-        if last and last > month_start(end):
+        if enforce and last and last > month_start(end):
             raise LeaseChangeError(
                 "end_date",
                 f"Předpisy jsou vystavené až za {last.month}/{last.year}, "

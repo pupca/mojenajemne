@@ -27,6 +27,10 @@ class AuditEntry(models.Model):
         ACTIVATE_USER = "activate_user", "Aktivace účtu"
         VIEW_NOTICE = "view_notice", "Zobrazení zdroje avíza"
         REPROCESS_NOTICE = "reprocess_notice", "Opakované zpracování avíza"
+        UPDATE_LEASE = "update_lease", "Úprava smlouvy"
+        START_LEASE = "start_lease", "Spuštění nájmu"
+        DELETE_LEASE = "delete_lease", "Smazání smlouvy"
+        CHANGE_LEASE_ITEM = "change_lease_item", "Úprava položky smlouvy"
 
     id = uuid_pk()
     created_at = models.DateTimeField(auto_now_add=True)

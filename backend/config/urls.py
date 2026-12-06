@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from administration import api as admin_api
+from administration import leases as admin_leases
 from banking import api as banking_api
 from leasing import api as leasing_api
 from ledger import api as ledger_api
@@ -37,6 +38,9 @@ platform.register("system", admin_api.SystemViewSet, basename="admin-system")
 
 platform_org = SimpleRouter()
 platform_org.register("members", admin_api.OrganizationMemberViewSet, basename="admin-member")
+platform_org.register("leases", admin_leases.LeaseViewSet, basename="admin-lease")
+platform_lease = SimpleRouter()
+platform_lease.register("rules", admin_leases.ChargeRuleViewSet, basename="admin-lease-rule")
 
 lease = SimpleRouter()
 lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")
@@ -54,6 +58,10 @@ urlpatterns = [
     path("accounts/", include(google_urlpatterns)),
     path("api/admin/", include(platform.urls)),
     path("api/admin/organizations/<uuid:org_id>/", include(platform_org.urls)),
+    path(
+        "api/admin/organizations/<uuid:org_id>/leases/<uuid:lease_id>/",
+        include(platform_lease.urls),
+    ),
     path("api/auth/csrf/", org_api.csrf),
     path("api/auth/login/", org_api.login_view),
     path("api/auth/logout/", org_api.logout_view),

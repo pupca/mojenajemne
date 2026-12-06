@@ -733,3 +733,35 @@ export type Contact = {
   public: boolean
   position: number
 }
+
+/** Administrace → smlouvy organizace (#121). */
+export type AdminLeaseRow = {
+  id: string
+  property_name: string
+  tenant_names: string
+  start_date: string
+  end_date: string | null
+  status: LeaseStatus
+  variable_symbol: string
+  charges: number
+  outstanding: number
+  credit: number
+  overdue: number
+}
+
+export type AdminLease = Lease & {
+  organization: { id: string; name: string }
+  history: {
+    charges: number
+    charged: number
+    payments: number
+    paid: number
+    bank_payments: number
+    deposits: number
+    documents: number
+    amendments: number
+    reminders: number
+  }
+  balance: { charged: number; paid: number; balance: number; overdue: number }
+  properties: { id: string; name: string }[]
+}

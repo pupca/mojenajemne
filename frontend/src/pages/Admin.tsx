@@ -23,6 +23,7 @@ import { ApiError, api } from '../lib/api'
 import { useApi } from '../lib/useApi'
 import { AdminBankPage } from './AdminBank'
 import { AdminEmailsPage } from './AdminEmails'
+import { AdminLeasePage } from './AdminLease'
 import { AdminSystemPage } from './AdminSystem'
 import { AdminOrganizationDetailPage, CreateOrganizationButton } from './AdminOrganization'
 
@@ -458,6 +459,7 @@ export function AdminApp() {
           }
         />
         <Route path="/admin/organizace/:orgId" element={<AdminOrganizationDetailPage />} />
+        <Route path="/admin/organizace/:orgId/smlouvy/:leaseId" element={<AdminLeasePage />} />
         <Route
           path="/admin/uzivatele"
           element={
