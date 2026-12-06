@@ -83,7 +83,7 @@ def test_payment_received_tells_what_remains(pilot, django_capture_on_commit_cal
     (message,) = to(JANA)
     assert message.subject.startswith("Platba přijata: 10 000 Kč")
     assert "Zbývá zaplatit 18 000 Kč" in message.body
-    assert f"/portal/{p['lease'].pk}#upozorneni" in message.body
+    assert "/portal/nastaveni" in message.body
     log = SentEmail.objects.get(kind="payment_received")
     assert (log.organization, log.lease, log.status) == (p["org"], p["lease"], "sent")
 

@@ -4,6 +4,7 @@ A portal user sees only the leases where their tenant record is the lease tenant
 lookup goes through `_leases(user)`, so another lease is reported as not found.
 """
 
+from allauth.socialaccount.models import SocialAccount
 from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -404,6 +405,35 @@ def _notification_settings(lease: Lease) -> dict:
                 {"kind": kind, "label": label, "enabled": getattr(lease.tenant, tenant_flag)}
             )
     return {"email": lease.tenant.email, "items": items}
+
+
+@api_view(["GET"])
+def account_settings(request):
+    """The Nastavení page (#102): the login, and the e-mails per landlord.
+
+    The switches live on the tenant record of each organization, so leases with the same
+    landlord share them; `lease` says where to PATCH (`leases/<id>/notifications/`).
+    """
+    user = request.user
+    groups: dict = {}
+    for lease in _leases(user).order_by("organization__name", "property__name"):
+        group = groups.get(lease.tenant_id)
+        if group is None:
+            group = groups[lease.tenant_id] = {
+                "lease": lease.id,
+                "landlord": lease.organization.landlord_display_name,
+                "leases": [],
+                **_notification_settings(lease),
+            }
+        group["leases"].append(lease.property.name)
+    return Response(
+        {
+            "email": user.email,
+            "google": SocialAccount.objects.filter(user=user, provider="google").exists(),
+            "has_password": user.has_usable_password(),
+            "landlords": list(groups.values()),
+        }
+    )
 
 
 @api_view(["GET", "PATCH"])

@@ -52,8 +52,9 @@ def _date(value: dt.date) -> str:
     return f"{value.day}. {value.month}. {value.year}"
 
 
-def portal_settings_url(lease) -> str:
-    return app_url(f"/portal/{lease.pk}#upozorneni")
+def portal_settings_url() -> str:
+    """The tenant's settings page in the portal (#102)."""
+    return app_url("/portal/nastaveni")
 
 
 MANAGER_SETTINGS_URL = "/organizace/upozorneni"
@@ -133,7 +134,7 @@ def payment_received(payment) -> None:
                     ],
                     action=Action("Otevřít portál nájemníka", app_url(f"/portal/{lease.pk}")),
                     organization=org.name,
-                    settings_url=portal_settings_url(lease),
+                    settings_url=portal_settings_url(),
                 ),
                 org,
             ),
