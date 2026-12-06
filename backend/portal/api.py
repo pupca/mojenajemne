@@ -396,10 +396,10 @@ def decline(request, lease_id, document_id):
 
 
 def _notification_settings(lease: Lease) -> dict:
-    """The optional e-mails the organization sends; kinds it switched off are not shown."""
+    """The e-mails the tenant may switch off; kinds the organization does not send are hidden."""
     items = []
     for kind, (org_flag, tenant_flag, label) in notify.TENANT_KINDS.items():
-        if getattr(lease.organization, org_flag):
+        if tenant_flag and getattr(lease.organization, org_flag):
             items.append(
                 {"kind": kind, "label": label, "enabled": getattr(lease.tenant, tenant_flag)}
             )
@@ -414,7 +414,7 @@ def notification_settings(request, lease_id):
         allowed = {
             kind: tenant_flag
             for kind, (org_flag, tenant_flag, _) in notify.TENANT_KINDS.items()
-            if getattr(lease.organization, org_flag)
+            if tenant_flag and getattr(lease.organization, org_flag)
         }
         changed = []
         for kind, value in request.data.items():

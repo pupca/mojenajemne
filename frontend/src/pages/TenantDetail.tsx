@@ -71,16 +71,10 @@ export function TenantDetail() {
                 Platí z účtu {tenant.payment_account}
               </span>
             )}
-            {tenant.email && (tenant.notify_payment_received === false || tenant.notify_extra_charge === false) && (
+            {tenant.email && tenant.notify_payment_received === false && (
               <span className="inline-flex items-center gap-1.5">
                 <BellOff aria-hidden="true" className="size-4" />
-                Vypnuté e-maily:{' '}
-                {[
-                  tenant.notify_payment_received === false && 'platba přijata',
-                  tenant.notify_extra_charge === false && 'mimořádný předpis',
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
+                Vypnuté e-maily: platba přijata
               </span>
             )}
           </span>

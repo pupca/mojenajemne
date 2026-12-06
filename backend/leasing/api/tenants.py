@@ -105,7 +105,6 @@ class TenantSerializer(serializers.ModelSerializer):
             *DETAIL_FIELDS,
             "payment_account",
             "notify_payment_received",
-            "notify_extra_charge",
             "note",
             "leases",
             "outstanding",
@@ -114,7 +113,7 @@ class TenantSerializer(serializers.ModelSerializer):
             "portal_invited_at",
         ]
         # The tenant's own choice in the portal (#44): managers see it, never change it.
-        read_only_fields = ["portal_invited_at", "notify_payment_received", "notify_extra_charge"]
+        read_only_fields = ["portal_invited_at", "notify_payment_received"]
 
     portal_status = serializers.SerializerMethodField()
 

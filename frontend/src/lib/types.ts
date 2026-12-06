@@ -152,7 +152,6 @@ export type Tenant = {
   portal_invited_at: string | null
   /** Optional e-mails (#44); the tenant switches them off in the portal. */
   notify_payment_received?: boolean
-  notify_extra_charge?: boolean
 }
 
 /** A co-tenant of a lease: no account, no portal, only written into the contract. */

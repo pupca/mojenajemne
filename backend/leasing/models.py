@@ -121,7 +121,6 @@ class Tenant(models.Model):
     payment_account = models.CharField("účet, ze kterého platí", max_length=50, blank=True)
     # E-mails the tenant opted out of in the portal (#44); only kinds the organization sends.
     notify_payment_received = models.BooleanField("e-mail: platba přijata", default=True)
-    notify_extra_charge = models.BooleanField("e-mail: mimořádný předpis", default=True)
     note = models.TextField("interní poznámka", blank=True)
     # Tenant portal: the account this person logs in with (the same user may rent from
     # several organizations) and when the last invitation went out.

@@ -268,8 +268,8 @@ export function NotificationsPanel({ base }: { base: string }) {
         Upozornění e-mailem
       </h2>
       <p className="text-sm text-muted-foreground">
-        {data.email ? `Posíláme na ${data.email}.` : 'Nemáte vyplněný e-mail, upozornění nechodí.'} Upomínky a dokumenty
-        k podpisu chodí vždy.
+        {data.email ? `Posíláme na ${data.email}.` : 'Nemáte vyplněný e-mail, upozornění nechodí.'} Mimořádné předpisy,
+        upomínky a dokumenty k podpisu chodí vždy.
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
       {data.items.map((item) => (
