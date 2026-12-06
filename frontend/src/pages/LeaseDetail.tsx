@@ -15,6 +15,7 @@ import { PaymentForm, PaymentInfo, Payments } from '../components/LeasePayments'
 import { ChargeForm, GenerateForm } from '../components/LeaseChargeForms'
 import { DraftPanel } from '../components/LeaseDraftPanel'
 import { LeaseDeposit } from '../components/LeaseDeposit'
+import { LeaseReminders } from '../components/LeaseReminders'
 
 type Form = 'payment' | 'generate' | 'charge' | null
 
@@ -175,6 +176,8 @@ export function LeaseDetail() {
       {lease.status !== 'draft' || balance.deposits.length ? (
         <LeaseDeposit base={base} deposit={balance.deposits[0]} startDate={lease.start_date} onDone={done} />
       ) : null}
+
+      <LeaseReminders orgId={organization!.id} leaseId={lease.id} />
     </div>
   )
 }

@@ -19,7 +19,10 @@ test('upomínky: návrh, přehled, schválení a záznam v odeslaných e-mailech
 
   // The overview points to it.
   await page.goto('/prehled')
-  const row = page.getByRole('table', { name: 'K vyřízení' }).getByRole('row').filter({ hasText: 'Upomínka ke schválení' })
+  const row = page
+    .getByRole('table', { name: 'K vyřízení' })
+    .getByRole('row')
+    .filter({ hasText: 'Upomínka ke schválení' })
   await expect(row).toContainText('Byt 1C')
   await row.getByRole('link', { name: 'Vyřídit upomínku' }).click()
 
@@ -30,6 +33,11 @@ test('upomínky: návrh, přehled, schválení a záznam v odeslaných e-mailech
   await expect(reminders).toContainText('Žádná upomínka nečeká na schválení.')
   const log = page.getByRole('table', { name: 'Odeslané e-maily' })
   await expect(log.getByRole('row').filter({ hasText: 'Upomínka' })).toContainText('Odesláno')
+
+  // The lease keeps the history.
+  await log.getByRole('link', { name: /Byt 1C/ }).click()
+  await expect(page.getByRole('region', { name: 'Upomínky' })).toContainText('Odesláno')
+  await page.goBack()
 
   // The same debt is not proposed again before the repeat interval.
   await reminders.getByRole('button', { name: 'Zkontrolovat dlužníky teď' }).click()

@@ -330,6 +330,9 @@ def test_paid_meanwhile_is_not_sent_and_dismiss(pilot, django_capture_on_commit_
     assert data["status"] == "dismissed"
     kinds = [i["kind"] for i in p["client"].get(url(p, "overview/")).data["worklist"]]
     assert "reminder" not in kinds
+    # The lease detail shows the whole history, newest first.
+    history = p["client"].get(url(p, f"notifications/reminders/?lease={p['lease'].pk}")).data
+    assert {r["status"] for r in history} == {"paid", "dismissed"} and len(history) == 2
 
 
 def test_failed_and_unclear_reminders_wait_for_the_manager(pilot):

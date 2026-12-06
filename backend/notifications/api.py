@@ -162,7 +162,8 @@ OPEN = (Reminder.Status.PROPOSED, Reminder.Status.SENDING, Reminder.Status.FAILE
 
 
 class ReminderViewSet(OrganizationScopedMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
-    """?open=1: what waits for a manager (to approve, failed, unclear); else the latest 100."""
+    """?open=1: what waits for a manager (to approve, failed, unclear); ?lease=: all of one lease;
+    else the latest 100 decided ones."""
 
     serializer_class = ReminderSerializer
 
@@ -173,10 +174,10 @@ class ReminderViewSet(OrganizationScopedMixin, mixins.ListModelMixin, viewsets.G
         if self.action != "list":
             return qs
         params = self.request.query_params
-        if params.get("lease"):
-            qs = qs.filter(lease_id=params["lease"])
         if params.get("open"):
             return qs.filter(status__in=OPEN)
+        if params.get("lease"):  # The history of one lease, open ones included.
+            return qs.filter(lease_id=params["lease"])[:100]
         return qs.exclude(status__in=OPEN)[:100]
 
     def _done(self, reminder):
