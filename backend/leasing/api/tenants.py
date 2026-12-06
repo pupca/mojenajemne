@@ -1,5 +1,6 @@
 """Tenants and their portal invitations."""
 
+import datetime as dt
 import re
 
 from django.utils import timezone
@@ -34,6 +35,27 @@ DETAIL_FIELDS = [
 SENSITIVE_FIELDS = ["birth_date", "id_kind", "id_number"]
 
 
+def birth_date_from_rc(digits: str) -> dt.date | None:
+    """The birth date in a rodné číslo (RRMMDD + 3 or 4 digits); None when it is no date.
+
+    Women have 50 added to the month; since 2004 the month may also carry +20 (+70 for women).
+    Nine digits: 1900–1953. Ten digits: 54–99 → 1954–1999, 00–53 → 2000–2053.
+    """
+    yy, mm, dd = int(digits[:2]), int(digits[2:4]), int(digits[4:6])
+    if len(digits) == 9:
+        year = 1900 + yy
+    else:
+        year = 1900 + yy if yy >= 54 else 2000 + yy
+    if mm > 50:
+        mm -= 50
+    if mm > 20 and len(digits) == 10 and year >= 2004:
+        mm -= 20
+    try:
+        return dt.date(year, mm, dd)
+    except ValueError:
+        return None
+
+
 def clean_identity(attrs: dict, instance=None) -> dict:
     """Rodné číslo in the form 123456/7890; a document number needs its kind."""
     kind = attrs.get("id_kind", getattr(instance, "id_kind", ""))
@@ -52,7 +74,15 @@ def clean_identity(attrs: dict, instance=None) -> dict:
             raise serializers.ValidationError(
                 {"id_number": "Rodné číslo má tvar 123456/7890 (9 nebo 10 číslic)."}
             )
+        born = birth_date_from_rc(digits)
+        if born is None:
+            raise serializers.ValidationError(
+                {"id_number": "Rodné číslo neobsahuje platné datum narození."}
+            )
         number = f"{digits[:6]}/{digits[6:]}"
+        current = attrs["birth_date"] if "birth_date" in attrs else instance and instance.birth_date
+        if not current:
+            attrs["birth_date"] = born  # Filled in from the rodné číslo (#62).
     attrs["id_kind"], attrs["id_number"] = kind, number
     return attrs
 

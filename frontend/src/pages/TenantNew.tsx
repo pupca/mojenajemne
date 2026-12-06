@@ -15,7 +15,7 @@ import type { ChargeRuleKind, Lease, Property, Tenant } from '../lib/types'
 import { PROPERTY_KINDS } from '../components/domain'
 import { useSession } from '../session'
 import { TenantContractFields } from '../components/TenantContractFields'
-import { type ContractDetails, detailsPayload, emptyDetails } from '../lib/tenantDetails'
+import { type ContractDetails, detailsPayload, emptyDetails, withBirthDate } from '../lib/tenantDetails'
 
 const RULE_KINDS: [ChargeRuleKind, string][] = [
   ['rent', 'Nájemné'],
@@ -247,7 +247,7 @@ export function TenantNew() {
                         idPrefix={`person-${p.id}`}
                         value={p.details}
                         onChange={(patch) =>
-                          setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, details: { ...x.details, ...patch } } : x)))
+                          setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, details: withBirthDate(x.details, patch) } : x)))
                         }
                         error={(field) => errors[`new_tenants.${i}.${field}`]}
                       />

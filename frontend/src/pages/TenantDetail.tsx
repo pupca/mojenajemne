@@ -23,7 +23,7 @@ import { useSubmit } from '../lib/useSubmit'
 import { useSession } from '../session'
 import { formatDate } from '../lib/format'
 import { TenantContractFields } from '../components/TenantContractFields'
-import { type ContractDetails, ID_KIND_LABEL, detailsPayload } from '../lib/tenantDetails'
+import { type ContractDetails, ID_KIND_LABEL, detailsPayload, withBirthDate } from '../lib/tenantDetails'
 
 export function TenantDetail() {
   const { organization } = useSession()
@@ -219,7 +219,7 @@ function EditTenantDialog({
             <TenantContractFields
               idPrefix="edit"
               value={details}
-              onChange={(patch) => setDetails((d) => ({ ...d, ...patch }))}
+              onChange={(patch) => setDetails((d) => withBirthDate(d, patch))}
               error={(field) => errors[field]}
             />
           </fieldset>

@@ -100,3 +100,69 @@ def test_wizard_saves_the_details_of_every_person(pilot):
         format="json",
     )
     assert refused.status_code == 400 and "id_number" in refused.data["new_tenants"][1]
+
+
+@pytest.mark.parametrize(
+    "number,born",
+    [
+        ("900412/1234", "1990-04-12"),
+        ("905412/1234", "1990-04-12"),  # A woman: month + 50.
+        ("045212/1234", "2004-02-12"),
+        ("042212/1234", "2004-02-12"),  # Since 2004 the month may carry + 20.
+        ("047212/1234", "2004-02-12"),  # ... and + 70 for women.
+        ("530101/123", "1953-01-01"),  # Nine digits: before 1954.
+        ("000101/1234", "2000-01-01"),
+    ],
+)
+def test_birth_date_is_filled_in_from_the_rodne_cislo(pilot, number, born):
+    p = pilot
+    response = p["client"].patch(
+        tenant_url(p), {"id_kind": "birth_number", "id_number": number}, format="json"
+    )
+    assert response.status_code == 200, response.data
+    assert response.data["birth_date"] == born
+
+
+@pytest.mark.parametrize("number", ["901312/1234", "900431/1234", "902212/1234"])
+def test_rodne_cislo_without_a_valid_date_is_refused(pilot, number):
+    response = pilot["client"].patch(
+        tenant_url(pilot), {"id_kind": "birth_number", "id_number": number}, format="json"
+    )
+    assert response.status_code == 400 and "datum" in str(response.data["id_number"])
+
+
+def test_a_birth_date_given_by_hand_is_kept(pilot):
+    p = pilot
+    response = p["client"].patch(
+        tenant_url(p),
+        {"id_kind": "birth_number", "id_number": "900412/1234", "birth_date": "1990-04-13"},
+        format="json",
+    )
+    assert response.data["birth_date"] == "1990-04-13"
+    # A later change of the number does not overwrite it either.
+    response = p["client"].patch(tenant_url(p), {"id_number": "900415/1234"}, format="json")
+    assert response.data["birth_date"] == "1990-04-13"
+
+
+def test_wizard_fills_in_the_birth_date(pilot):
+    p = pilot
+    response = p["client"].post(
+        f"/api/orgs/{p['org'].pk}/leases/",
+        {
+            "property": p["parking"].pk,
+            "start_date": "2027-01-01",
+            "new_tenants": [
+                {
+                    "name": "Petra Malá",
+                    "email": "petra@example.test",
+                    "phone": "1",
+                    "id_kind": "birth_number",
+                    "id_number": "8551011234",
+                    "birth_date": None,
+                }
+            ],
+        },
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+    assert str(Tenant.objects.get(name="Petra Malá").birth_date) == "1985-01-01"
