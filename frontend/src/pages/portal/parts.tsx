@@ -1,5 +1,5 @@
 /* Shared pieces of the tenant portal (#103): payment, signing, contacts, paging. */
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { ChevronLeft, ChevronRight, Download, Mail, PenLine, Phone } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -16,8 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Button, Notice, Panel } from '../../components/app-ui'
 import { ApiError, api } from '../../lib/api'
 import { formatCzk, formatDateTime } from '../../lib/format'
-import type { PortalDocument, PortalLandlord, PortalNotifySettings, PortalPage } from '../../lib/types'
-import { useApi } from '../../lib/useApi'
+import type { PortalDocument, PortalLandlord, PortalPage } from '../../lib/types'
 
 const ROLE = { tenant: 'Nájemník', co_tenant: 'Další nájemník', landlord: 'Pronajímatel' } as const
 
@@ -238,57 +237,6 @@ export function Pager({
 }
 
 /** Optional e-mails (#44): the tenant switches off what the landlord sends; nothing shows if none. */
-export function NotificationsPanel({ base }: { base: string }) {
-  const { data, reload } = useApi<PortalNotifySettings>(`${base}notifications/`)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const shown = Boolean(data?.items.length)
-  // The link in e-mails ends with #upozorneni; the panel appears only after loading, so scroll then.
-  useEffect(() => {
-    if (shown && window.location.hash === '#upozorneni') document.getElementById('upozorneni')?.scrollIntoView()
-  }, [shown])
-  if (!data || !shown) return null
-
-  async function toggle(kind: string, enabled: boolean) {
-    setBusy(true)
-    setError('')
-    try {
-      await api(`${base}notifications/`, { method: 'PATCH', json: { [kind]: enabled } })
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Nastavení se nepodařilo uložit.')
-    } finally {
-      setBusy(false)
-      void reload()
-    }
-  }
-
-  return (
-    <Panel id="upozorneni" aria-labelledby="notify-heading" className="space-y-2">
-      <h2 id="notify-heading" className="font-display text-lg font-bold">
-        Upozornění e-mailem
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        {data.email ? `Posíláme na ${data.email}.` : 'Nemáte vyplněný e-mail, upozornění nechodí.'} Mimořádné předpisy,
-        upomínky a dokumenty k podpisu chodí vždy.
-      </p>
-      {error && <Notice tone="danger">{error}</Notice>}
-      {data.items.map((item) => (
-        <div key={item.kind} className="flex min-h-11 items-center gap-2">
-          <Checkbox
-            id={`notify-${item.kind}`}
-            checked={item.enabled}
-            disabled={busy}
-            onCheckedChange={(v) => void toggle(item.kind, v === true)}
-          />
-          <Label htmlFor={`notify-${item.kind}`} className="text-base font-normal">
-            {item.label}
-          </Label>
-        </div>
-      ))}
-    </Panel>
-  )
-}
-
 export function SignDialog({
   document: doc,
   base,

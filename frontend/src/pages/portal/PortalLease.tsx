@@ -4,14 +4,14 @@
  */
 import { createContext, useContext, useEffect, useState } from 'react'
 import { FileText, House, PenLine, Receipt } from 'lucide-react'
-import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { Amount, Button, Notice, Panel, ToneBadge } from '../../components/app-ui'
 import { PortalSkeleton } from '../../components/skeletons'
 import { cn } from '@/lib/utils'
 import { formatCzk, formatDate } from '../../lib/format'
 import type { PortalDocument, PortalDocuments, PortalLease as Lease, PortalPage, PortalPayment } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
-import { ActionCard, LandlordPanel, NotificationsPanel, PayDialog, SignDialog, type PayTarget } from './parts'
+import { ActionCard, LandlordPanel, PayDialog, SignDialog, type PayTarget } from './parts'
 import { PortalDocumentsPage } from './PortalDocuments'
 import { PortalPaymentsPage } from './PortalPayments'
 
@@ -41,6 +41,13 @@ const PAGES = [
 ]
 
 export function PortalLease() {
+  const { hash } = useLocation()
+  // E-mails sent before #102 link the settings as /portal/<id>#upozorneni.
+  if (hash === '#upozorneni') return <Navigate to="/portal/nastaveni" replace />
+  return <LeaseView />
+}
+
+function LeaseView() {
   const { leaseId } = useParams()
   const base = `/api/portal/leases/${leaseId}/`
   const { data: lease, error, reload: reloadLease } = useApi<Lease>(base)
@@ -303,8 +310,6 @@ function Overview() {
           ))}
         </ul>
       </Panel>
-
-      <NotificationsPanel base={base} />
 
       <LandlordPanel landlord={lease.landlord} />
     </>

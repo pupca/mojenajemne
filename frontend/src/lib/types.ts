@@ -581,6 +581,16 @@ export type PortalNotifySettings = {
   items: { kind: string; label: string; enabled: boolean }[]
 }
 
+/** One landlord on the Nastavení page (#102); switches are saved through `lease`. */
+export type PortalSettingsLandlord = PortalNotifySettings & { lease: string; landlord: string; leases: string[] }
+
+export type PortalAccountSettings = {
+  email: string
+  google: boolean
+  has_password: boolean
+  landlords: PortalSettingsLandlord[]
+}
+
 /* Platform administration (#96) ------------------------------------------------------------ */
 
 export type AdminOrganization = {

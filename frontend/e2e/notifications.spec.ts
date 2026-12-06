@@ -56,9 +56,11 @@ test('nájemník si v portálu vypne potvrzení platby, mimořádný předpis ch
 
   const context = await browser.newContext()
   const tenant = await context.newPage()
+  // E-mails sent before #102 link /portal/<id>#upozorneni: it leads to Nastavení.
   await signIn(tenant, freshDemo.email('jana.novakova@example.test'), `/portal/${freshDemo.lease_2b}#upozorneni`)
+  await expect(tenant).toHaveURL(/\/portal\/nastaveni$/)
   const panel = tenant.getByRole('region', { name: 'Upozornění e-mailem' })
-  await expect(panel).toBeInViewport() // The link from e-mails scrolls to the settings.
+  await expect(panel).toContainText('Byt 2B')
   await expect(panel.getByRole('checkbox')).toHaveCount(1) // Only „Platba přijata“ can be switched off.
   const received = panel.getByRole('checkbox', { name: 'Platba přijata' })
   await expect(received).toBeChecked()
@@ -69,4 +71,22 @@ test('nájemník si v portálu vypne potvrzení platby, mimořádný předpis ch
 
   await page.goto(`/najemnici/${freshDemo.tenant_jana}`)
   await expect(page.getByText('Vypnuté e-maily: platba přijata')).toBeVisible()
+})
+
+test('nájemnice najde Nastavení v menu u jména a pošle si odkaz na heslo', async ({ page, demo }) => {
+  await signIn(page, demo.email('jana.novakova@example.test'), `/portal/${demo.lease_2b}`)
+  await expect(page.getByRole('heading', { name: 'Byt 2B', level: 1 })).toBeVisible()
+  // The settings left the Přehled (#102).
+  await expect(page.getByRole('region', { name: 'Upozornění e-mailem' })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Účet: / }).click()
+  await page.getByRole('menuitem', { name: 'Nastavení' }).click()
+  await expect(page).toHaveURL(/\/portal\/nastaveni$/)
+  const login = page.getByRole('region', { name: 'Přihlášení' })
+  await expect(login).toContainText(demo.email('jana.novakova@example.test'))
+  await expect(login).toContainText('Změnu e-mailu vyřídí pronajímatel.')
+  await login.getByRole('button', { name: 'Poslat odkaz pro nastavení hesla' }).click()
+  await expect(login.getByRole('status')).toContainText('Odkaz pro nastavení hesla jsme poslali')
+  await expectAccessible(page)
+  await page.getByRole('link', { name: 'Zpět na smlouvu' }).click()
+  await expect(page.getByRole('heading', { name: 'Byt 2B', level: 1 })).toBeVisible()
 })
