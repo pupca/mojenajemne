@@ -146,6 +146,14 @@ function describe(item: OverviewItem): { reason: string; status: string; tone: T
         action: item.pdf ? 'Vyžádat podpis' : 'Otevřít dokument',
         to: `${lease}?dokument=${item.document}${item.pdf ? '&podpis=1' : ''}`,
       }
+    case 'reminder':
+      return {
+        reason: `Upomínka na dluh ${formatCzk(item.amount ?? 0)} po splatnosti od ${date}`,
+        status: `Upomínka: ${item.label.toLowerCase()}`,
+        tone: item.label === 'Čeká na odeslání' ? 'warning' : 'danger',
+        action: 'Vyřídit upomínku',
+        to: '/organizace/upozorneni',
+      }
     case 'vacant': {
       const photos = item.photo_count ?? 0
       return {

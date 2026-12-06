@@ -20,6 +20,16 @@ class Organization(models.Model):
         "adresa pro avíza", max_length=20, unique=True, default=new_inbound_token
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # Notifications (#44). E-mails to tenants the owner allows; a tenant can still opt out.
+    notify_tenant_payment_received = models.BooleanField("nájemníkům: platba přijata", default=True)
+    notify_tenant_extra_charge = models.BooleanField("nájemníkům: mimořádný předpis", default=True)
+    reminders_enabled = models.BooleanField("upomínky dlužníkům", default=False)
+    reminder_after_days = models.PositiveSmallIntegerField(
+        "upomínka po splatnosti (dny)", default=7
+    )
+    reminder_repeat_days = models.PositiveSmallIntegerField(
+        "opakovat upomínku po (dnech)", default=14
+    )
 
     class Meta:
         verbose_name = "organizace"
@@ -49,6 +59,10 @@ class Membership(models.Model):
     role = models.CharField("role", max_length=20, choices=Role.choices, default=Role.MANAGER)
     created_at = models.DateTimeField(auto_now_add=True)
     invited_at = models.DateTimeField("pozvánka odeslána", null=True, blank=True)
+    # The manager's own e-mails (#44).
+    notify_bank_review = models.BooleanField("platba čeká ke kontrole", default=True)
+    notify_bank_auto = models.BooleanField("platba připsána automaticky", default=False)
+    notify_tenant_signed = models.BooleanField("nájemník podepsal nebo odmítl", default=True)
     invited_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

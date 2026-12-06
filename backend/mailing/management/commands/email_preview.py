@@ -7,6 +7,7 @@ The data are created in a transaction that is rolled back, and nothing is sent.
 
 import datetime as dt
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -15,7 +16,11 @@ from django.db import transaction
 from django.test.utils import override_settings
 from django.utils.html import escape
 
+from banking.models import BankTransaction
 from leasing.models import Lease, LeaseDocument, Property, Tenant
+from ledger.models import Charge, Payment
+from notifications import services as notify
+from notifications.models import Reminder
 from organizations import members
 from organizations.models import Membership, Organization
 from portal import invites
@@ -72,9 +77,66 @@ def _send_all() -> list[tuple[str, object]]:
     capture(
         "Podepsaný dokument",
         lambda: services._send_signed(
-            document.title, b"%PDF-1.4 synthetic", [tenant.email, owner.email], org.name
+            document.title, b"%PDF-1.4 synthetic", [tenant.email, owner.email], org, lease
         ),
     )
+
+    # Notifications (#44): sent right away here instead of after the commit.
+    lease.status = Lease.Status.ACTIVE
+    lease.bank_account = "19-2000145399/0800"
+    lease.save()
+    Charge.objects.create(
+        organization=org,
+        lease=lease,
+        kind=Charge.Kind.RENT,
+        label="Nájemné",
+        period=dt.date(2026, 11, 1),
+        due_date=dt.date(2026, 10, 15),
+        amount=28_000_00,
+    )
+    payment = Payment.objects.create(
+        organization=org, lease=lease, received_on=dt.date(2026, 10, 14), amount=20_000_00
+    )
+    one_off = Charge(
+        organization=org,
+        lease=lease,
+        kind=Charge.Kind.ONE_OFF,
+        label="Výměna zámku",
+        due_date=dt.date(2026, 12, 20),
+        amount=1_500_00,
+        note="Ztracené klíče, výměna vložky 2. 12. 2026.",
+    )
+    tx = BankTransaction(
+        organization=org,
+        amount=28_000_00,
+        booked_on=dt.date(2026, 12, 5),
+        counter_name="Jana Nováková",
+        variable_symbol="777",
+        reason="VS 777 nepatří žádné smlouvě a účet plátce neznáme, vyberte smlouvu.",
+    )
+    Membership.objects.filter(organization=org).update(notify_bank_auto=True)
+    with patch.object(notify, "_after_commit", lambda send, what: send()):
+        capture("Platba přijata", lambda: notify.payment_received(payment))
+        capture("Mimořádný předpis", lambda: notify.extra_charge(one_off))
+        capture("Platba ke kontrole (správci)", lambda: notify.bank_review(tx))
+        tx.reason = "Připsáno podle VS 2026002 ke smlouvě Byt 2B (Jana Nováková)."
+        capture("Připsáno automaticky (správci)", lambda: notify.bank_auto(tx, lease))
+        signed = Signer(
+            request=SignatureRequest(organization=org, document=document),
+            tenant=tenant,
+            name=tenant.name,
+            decline_reason="Nesouhlasím s výší nájemného.",
+        )
+        capture("Nájemník odmítl podpis (správci)", lambda: notify.tenant_signed(signed, True))
+    reminder = Reminder.objects.create(
+        organization=org,
+        lease=lease,
+        status=Reminder.Status.PROPOSED,
+        overdue=8_000_00,
+        oldest_due=dt.date(2026, 10, 15),
+        proposed_on=dt.date(2026, 12, 6),
+    )
+    capture("Upomínka", lambda: notify.send_reminder(reminder, owner))
     return sent
 
 

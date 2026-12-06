@@ -47,6 +47,7 @@ class Email:
     preheader: str = ""  # shown by mail clients next to the subject
     organization: str = ""  # who the app writes for, in the footer
     greeting: str = "Dobrý den,"
+    settings_url: str = ""  # "Nastavení upozornění" in the footer of optional e-mails
 
 
 def _html(text: str) -> str:
@@ -86,11 +87,32 @@ def render(email: Email) -> tuple[str, str]:
     return text.strip() + "\n", html
 
 
-def send(email: Email, to: list[str], attachments=()) -> None:
-    """Sends the e-mail; attachments are (filename, content, mimetype)."""
+def send(
+    email: Email, to: list[str], attachments=(), *, organization=None, kind="", lease=None
+) -> None:
+    """Sends the e-mail; attachments are (filename, content, mimetype).
+
+    Every attempt is recorded for the organization's list of sent e-mails (#44); a failure is
+    recorded and raised again, so the caller decides whether it matters."""
+    from notifications.models import SentEmail
+
     text, html = render(email)
     message = EmailMultiAlternatives(_plain(email.subject), text, None, to)
     message.attach_alternative(html, "text/html")
     for attachment in attachments:
         message.attach(*attachment)
-    message.send()
+    record = {
+        "organization": organization,
+        "lease": lease,
+        "kind": kind,
+        "recipients": ", ".join(to)[:1000],
+        "subject": _plain(email.subject)[:300],
+    }
+    try:
+        message.send()
+    except Exception as exc:
+        SentEmail.objects.create(
+            **record, status=SentEmail.Status.FAILED, error=f"{type(exc).__name__}: {exc}"[:500]
+        )
+        raise
+    SentEmail.objects.create(**record, status=SentEmail.Status.SENT)

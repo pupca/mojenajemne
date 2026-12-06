@@ -17,6 +17,7 @@ from core.bank import BankAccountError, spayd
 from leasing.models import ChargeRule, Lease, LeaseDocument
 from ledger import services as ledger
 from ledger.models import Payment
+from notifications import services as notify
 from signing import services as signing
 from signing.api import client_ip, user_agent
 from signing.models import SignatureRequest, Signer
@@ -326,3 +327,38 @@ def decline(request, lease_id, document_id):
     except signing.SigningError as exc:
         return Response({"detail": str(exc)}, status=exc.status)
     return Response(_document_data(document, request.user), status=status.HTTP_200_OK)
+
+
+def _notification_settings(lease: Lease) -> dict:
+    """The optional e-mails the organization sends; kinds it switched off are not shown."""
+    items = []
+    for kind, (org_flag, tenant_flag, label) in notify.TENANT_KINDS.items():
+        if getattr(lease.organization, org_flag):
+            items.append(
+                {"kind": kind, "label": label, "enabled": getattr(lease.tenant, tenant_flag)}
+            )
+    return {"email": lease.tenant.email, "items": items}
+
+
+@api_view(["GET", "PATCH"])
+def notification_settings(request, lease_id):
+    """GET the tenant's e-mail settings; PATCH {"<kind>": true|false} (#44)."""
+    lease = _lease(request.user, lease_id)
+    if request.method == "PATCH":
+        allowed = {
+            kind: tenant_flag
+            for kind, (org_flag, tenant_flag, _) in notify.TENANT_KINDS.items()
+            if getattr(lease.organization, org_flag)
+        }
+        changed = []
+        for kind, value in request.data.items():
+            if kind not in allowed or not isinstance(value, bool):
+                return Response(
+                    {"detail": "Toto upozornění nejde nastavit."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            setattr(lease.tenant, allowed[kind], value)
+            changed.append(allowed[kind])
+        if changed:
+            lease.tenant.save(update_fields=changed)
+    return Response(_notification_settings(lease))

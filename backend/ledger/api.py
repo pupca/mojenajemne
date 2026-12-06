@@ -10,6 +10,7 @@ from core.dates import parse_period
 from leasing.api import LeaseChildViewSet, OrgRelatedField
 from leasing.api.common import Conflict
 from leasing.models import Lease
+from notifications import services as notify
 from organizations.permissions import OrganizationScopedMixin
 
 from . import overview, services
@@ -166,9 +167,10 @@ class ChargeViewSet(
         return Charge.objects.filter(lease=self.lease)
 
     def perform_create(self, serializer):
-        serializer.save(
+        charge = serializer.save(
             organization=self.organization, lease=self.lease, created_by=self.request.user
         )
+        notify.extra_charge(charge)
 
     @action(detail=False, methods=["post"])
     def generate(self, request, *args, **kwargs):
@@ -245,7 +247,8 @@ class PaymentViewSet(
         return qs.filter(lease_id=parse_id(lease)) if lease else qs
 
     def perform_create(self, serializer):
-        serializer.save(organization=self.organization, recorded_by=self.request.user)
+        payment = serializer.save(organization=self.organization, recorded_by=self.request.user)
+        notify.payment_received(payment)
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, *args, **kwargs):

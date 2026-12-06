@@ -12,7 +12,7 @@ def html_of(message):
     return html
 
 
-def test_both_versions_carry_text_button_and_footer(settings):
+def test_both_versions_carry_text_button_and_footer(settings, db):
     settings.SITE_BASE_URL = "https://site.test"
     email = Email(
         subject="Pozvánka do portálu",

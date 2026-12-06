@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "portal",
     "banking",
     "mailing",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -241,6 +242,11 @@ CELERY_BEAT_SCHEDULE = {
         # so after every restart (deploy) an interval schedule started over and never ran.
         # Generation is idempotent, so the extra runs only catch up what is missing.
         "schedule": crontab(minute=5),
+    },
+    "send-reminders": {
+        "task": "notifications.tasks.send_reminders",
+        # Hourly like charges (beat restarts on deploy); idempotent, one open reminder per lease.
+        "schedule": crontab(minute=15),
     },
     "fetch-bank-notices": {
         "task": "banking.tasks.fetch_notices",

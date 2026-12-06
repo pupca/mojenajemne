@@ -10,6 +10,7 @@ import {
   LogOut,
   Receipt,
   UserCog,
+  Bell,
   Users,
   Wrench,
 } from 'lucide-react'
@@ -167,6 +168,12 @@ function AppSidebar() {
                   <Link to="/organizace/lide" onClick={() => setOpenMobile(false)}>
                     <UserCog aria-hidden="true" />
                     Lidé v organizaci
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/organizace/upozorneni" onClick={() => setOpenMobile(false)}>
+                    <Bell aria-hidden="true" />
+                    Upozornění a e-maily
                   </Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>
