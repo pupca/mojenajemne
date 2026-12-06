@@ -114,6 +114,19 @@ Jednorázově při změně schématu bez migrací (issue #49, přechod na UUID k
    Skript nejdřív uloží zálohu databáze (`backup.sh`, 35 dní v ops bucketu). Pak zastaví aplikaci, smaže a znovu založí databázi a smaže soubory v bucketu. V bucketu se zapnutým verzováním zůstanou staré verze ještě 90 dní. Potom spustí `deploy.sh` s nasazenou verzí (migrace od `0001_initial`) a `add_member --role owner --staff --create-organization …`.
 3. Nové adresy pro avíza z výstupu nastav v bance. Přihlas se přes Google a zkontroluj, že vidíš obě organizace.
 
+**Když nová migrace nejde spustit nad starou databází** (např. reset migrací na `0001_initial` v #78 a nová migrace v #80), `reset.sh` nepoužívej. Nasazení v kroku 1 by na `migrate` spadlo a skript by pak nasadil starou verzi z `deployed-tag`. Postup z 6. 12. 2026:
+
+1. Na serveru:
+   - `backup.sh`;
+   - adresy pro avíza ulož do souboru jen pro roota: `select name, inbound_token from organizations_organization`;
+   - `docker compose stop backend worker beat`;
+   - `dropdb --force` a `createdb`;
+   - smaž soubory v bucketu jako v `reset.sh`.
+2. `git push origin main:deploy`. CI spustí `migrate` nad prázdnou databází a aplikaci. Do té doby (asi 15 min) aplikace neběží.
+3. Na serveru:
+   - spusť `add_member … --create-organization …`;
+   - vrať `inbound_token` podle názvů organizací, adresy v bance pak zůstanou stejné. Soubor předej přes stdin: soubor zkopírovaný do kontejneru vlastní root a backend (uživatel 10001) ho nepřečte.
+
 Při ztrátě celého disku vytvoř svazek ze snapshotu a nahraď jím `aws_ebs_volume.data` (`terraform import`), nebo založ prázdný disk a obnov data z S3 podle postupu výše.
 
 ## Výměna serveru
