@@ -12,7 +12,12 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Administrace: uživatelé – odkaz na heslo, deaktivace, superadmin** (#92; větev `admin-users`, čeká na merge, **nenasazeno**). Další krok: #93 (e-maily napříč organizacemi).
+- **6. prosince 2026 — Administrace: e-maily napříč organizacemi** (#93; větev `admin-emails`, čeká na merge, **nenasazeno**). Další krok: #94 (bankovní avíza napříč organizacemi).
+  - API `GET /api/admin/emails/` (jen superadmin, jinak 404): posledních 200 `SentEmail` napříč platformou včetně e-mailů bez organizace, filtry `?failed=1`, `?organization=<id>|none`, `?kind=`, `?q=` (příjemci a předmět), `failed_week` = neodeslané za 7 dní, `kinds` pro výběr druhu.
+  - UI: `pages/AdminEmails.tsx`, položka „E-maily“ v menu Administrace (`/admin/emaily`): souhrn neodeslaných za 7 dní, hledání, výběr organizace (i „Bez organizace“) a druhu, „Jen neodeslané“, tabulka s chybou u neodeslaných. Jen ke čtení, obsah e-mailů se neukládá.
+  - *Ověření*: `tests/test_admin_emails.py` (404 pro nesuperadmina, e-maily všech organizací i bez organizace, souhrn za 7 dní, všechny filtry). `uv run pytest` zelený, ruff čistý, `tsc -b` a lint bez nových varování. E2E `platform-admin.spec.ts` nový test (obnova hesla → e-mail bez organizace, filtry, axe), `npx playwright test` → 68 passed. V prvním celém běhu jednou spadl `members.spec.ts` „člověk ve dvou organizacích“ za 17 ms (příprava dat), samostatně i v dalším celém běhu prošel – sledovat jako možnou nestabilitu.
+
+- **6. prosince 2026 — Administrace: uživatelé – odkaz na heslo, deaktivace, superadmin** (#92; větev `admin-users`, mergnuto v PR #114, **nenasazeno**). Další krok: #93 (e-maily napříč organizacemi).
   - API `POST /api/admin/users/<id>/password-link/` (e-mail „Nové heslo“ s větou, že odkaz poslal provozovatel; `portal.invites.send_password_link(user, by_operator=True)`, deaktivovanému 409), `deactivate/`, `activate/`, `superadmin/` (`{"grant": bool}`). Ne sám sobě (409), superadmina nejde deaktivovat před odebráním role. Akce vrací aktualizovaný řádek seznamu (`_rows`, nově `is_me`). Vše v auditu (migrace `administration.0004`).
   - Deaktivace = `is_active=False`: přihlášení heslem i Googlem odmítnuto a otevřené relace hned neplatí (Django `ModelBackend.get_user` i DRF `SessionAuthentication` neaktivní účet nepřijmou).
   - UI: v Administrace → Uživatelé místo tlačítka menu „Akce pro …“ (Přihlásit se jako, Poslat odkaz na heslo, Udělat superadminem / Odebrat superadmina, Deaktivovat / Znovu aktivovat) s potvrzovacími dialogy. Opravený zastaralý text dialogu „Přihlásit se jako“ (podpis už jde, viz #88).
