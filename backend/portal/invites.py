@@ -71,7 +71,7 @@ def invite(tenant, document=None) -> None:
     lease = tenant.leases.select_related("property", "organization").first()
     organization = lease.organization.name if lease else tenant.organization.name
     paragraphs = [
-        f"{b(organization)} vás zve do portálu nájemníka aplikace Moje nájemné.",
+        f"{b(organization)} vás zve do portálu nájemníka aplikace MojeNajemne.cz.",
         "V portálu vidíte, kolik a kdy platit, platební údaje s QR kódem, historii plateb "
         "a dokumenty ke smlouvě.",
     ]
@@ -117,11 +117,11 @@ def send_password_reset(email: str) -> None:
         return
     mailing.send(
         Email(
-            subject="Nové heslo · Moje nájemné",
+            subject="Nové heslo · MojeNajemne.cz",
             preheader="Odkaz pro nastavení nového hesla.",
             paragraphs=[
                 "někdo (nejspíš vy) požádal o nové heslo k účtu "
-                f"{b(user.email)} v aplikaci Moje nájemné.",
+                f"{b(user.email)} v aplikaci MojeNajemne.cz.",
                 f"Nové heslo si nastavíte přes odkaz níže. Odkaz platí {password_days()} dní.",
             ],
             action=Action("Nastavit nové heslo", password_link(user)),

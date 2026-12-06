@@ -1,4 +1,4 @@
-# Moje nájemné — vizuální styl a UX
+# MojeNajemne.cz — vizuální styl a UX
 
 ## Vizuální směr
 
@@ -35,6 +35,7 @@ Kontrast spočítaný pro navržené dvojice je 8,76:1 u hlavního tlačítka, 7
 ## Typografie a komponenty
 
 - **Inter** pro tabulky, formuláře a běžný text. **Manrope** pro výrazné nadpisy a značku. Ověř české znaky v použitých řezech a zvaž lokální soubory fontů.
+- **Značka (#40):** dům s fajfkou v terakotové dlaždici (`brand` / `brand-foreground`) vedle názvu MojeNajemne.cz: „Moje“ slabším řezem v `muted-foreground`, „Najemne“ tučně, „.cz“ v `brand-foreground`. V aplikaci komponenty `BrandMark` a `Logo` (`components/Layout.tsx`), jinde stejná kresba: `public/favicon.svg`, `apple-touch-icon.png` (iOS), `logo-mark.png` (hlavička e-mailů, protože e-mailové klienty nezobrazí SVG).
 - Nadpis stránky 28–32 px, důležitá částka 32–40 px a základní text 16 px. V tabulkách používej tabulkové číslice a pravé zarovnání částek. Formátuj hodnoty pro `cs-CZ`. Číslo účtu, VS a částku lze kopírovat samostatně.
 - Používej odstupy 4, 8, 12, 16, 24 a 32 px. Zaoblení 8 px u prvků a 12 px u větších panelů. Tabulky čleň linkami a mezery nech mezi většími bloky. Výraznější stín používej u vrstev nad stránkou.
 - Z aplikace opakovaně použij komponenty pro částku, stav úhrady, seznam předpisů a přehled splatnosti. U každé obrazovky vystač s jednou zřetelnou hlavní akcí. Ikony bez textu musí mít přístupný název.

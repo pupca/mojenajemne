@@ -1,7 +1,7 @@
 [project]
 name = "mojenajemne-backend"
 version = "0.1.0"
-description = "Moje nájemné API"
+description = "MojeNajemne.cz API"
 requires-python = ">=3.13"
 dependencies = [
     "celery[redis]>=5.5",

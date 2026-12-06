@@ -204,7 +204,7 @@ def _audit_page(pdf: FPDF, request) -> None:
     pdf.multi_cell(
         width,
         4.5,
-        "Tyto stránky připojila aplikace Moje nájemné za stránky původního dokumentu, které "
+        "Tyto stránky připojila aplikace MojeNajemne.cz za stránky původního dokumentu, které "
         "zůstaly beze změny. Otisk SHA-256 patří původnímu souboru a byl ověřen před každým "
         "podpisem; každý podepisující viděl a podepsal stejný obsah.",
         align="L",
@@ -223,7 +223,7 @@ def signed_pdf(request) -> bytes:
     with request.document.file.open("rb") as handle:
         writer.append(PdfReader(io.BytesIO(handle.read())))
     writer.append(PdfReader(io.BytesIO(signature_pages(request))))
-    writer.add_metadata({"/Title": request.document.title, "/Producer": "Moje nájemné"})
+    writer.add_metadata({"/Title": request.document.title, "/Producer": "MojeNajemne.cz"})
     out = io.BytesIO()
     writer.write(out)
     return out.getvalue()

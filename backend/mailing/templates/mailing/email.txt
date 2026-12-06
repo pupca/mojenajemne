@@ -8,7 +8,7 @@
 {{ n }}
 {% endfor %}
 --
-Moje nájemné · {{ site_url }}
+MojeNajemne.cz · {{ site_url }}
 {% if email.reply_to %}Na tento e-mail můžete odpovědět, odpověď dostane {{ email.organization }}.{% else %}Na tento e-mail neodpovídejte.{% if email.organization %} S dotazy se obraťte přímo na organizaci {{ email.organization }}.{% endif %}{% endif %}{% for line in email.contact %}
 {{ line }}{% endfor %}{% if email.settings_url %}
 Nastavení upozornění: {{ email.settings_url }}{% endif %}

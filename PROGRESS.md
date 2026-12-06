@@ -17,6 +17,12 @@
   - Portál: `landlord` v detailu smlouvy (`portal/api.py`), karta „Váš pronajímatel“ (`LandlordPanel` v `PortalLease.tsx`) s odkazy `tel:` a `mailto:` místo věty „Dotazy … řešte s pronajímatelem.“ Umístění karty dořeší přestavba portálu #103.
   - *Ověření*: `tests/test_landlord_contact.py` (karta jen se zveřejněnými kontakty, záloha na e-mail vlastníka, Reply-To a patička v textu i HTML, pořadí záloh Reply-To, escapování jména, e-maily správcům bez Reply-To). `pytest` → 239 passed, ruff čistý. E2E `landlord.spec.ts` rozšířený o kartu v portálu nájemníka (odkazy, axe), `npx playwright test` → 56 passed. Karta prohlédnutá v lokálním portálu na mobilu.
 
+- **6. prosince 2026 — Nové logo a název MojeNajemne.cz** (#40; mergnuto v PR #107, **nenasazeno**). Zadavatel vybral z pěti návrhů variantu B (dům s fajfkou) a název psaný dohromady s .cz.
+  - Značka: `BrandMark` a `Logo` v `components/Layout.tsx` (aplikace, administrace, portál, přihlášení), `public/favicon.svg`, `apple-touch-icon.png`, `logo-mark.png` (hlavička e-mailu, URL ze `SITE_BASE_URL`). Veřejný web (`site/*.html`) má stejnou značku v hlavičce.
+  - Název „Moje nájemné“ → „MojeNajemne.cz“ v titulcích, e-mailech (hlavička, texty, odesílatel `DEFAULT_FROM_EMAIL`), podpisové stránce PDF a na webu. DESIGN.md (značka), requirements.md (název).
+  - Odesílatel v produkci se bere z SSM (`infra/terraform/parameters.tf`); změní se až po `terraform apply`, do té doby chodí jako „Moje nájemné“.
+  - *Ověření*: `uv run pytest` → 233 passed (po spojení s main), ruff čistý, `tsc -b` a lint bez chyb, e2e → 56 passed (desktop i mobil). Hlavička aplikace a veřejného webu prohlédnutá v lokálním prohlížeči.
+
 - **6. prosince 2026 — Profil pronajímatele a kontaktní osoby** (#100; mergnuto v PR #106, **nenasazeno**). Další kroky v Backlogu: kontakt v portálu a e-mailech #101, přestavba portálu #103, nastavení nájemníka #102, údaje v dokumentech #104, kontakt u nemovitosti #105.
   - `Organization`: `landlord_kind`, `landlord_name`, `ico`, `dic`, `address`, `contact_email`, `contact_phone`, vlastnost `landlord_display_name`. Model `Contact` (jméno, role, telefon, e-mail, `public`, `position`; omezení `contact_phone_or_email`). Migrace `organizations.0003_landlord_profile`.
   - API `organizations/landlord_api.py`: `GET /api/orgs/<id>/landlord/`, `PATCH …/landlord/update/`, `…/contacts/` (CRUD) a `…/contacts/<id>/move/` (`up`/`down`, přečíslování v transakci). Číst může každý v organizaci, měnit jen vlastník (403), cizí organizace 404. Validace a normalizace IČ (kontrolní součet), DIČ, telefonu.

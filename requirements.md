@@ -1,8 +1,8 @@
-# Moje nájemné — požadavky
+# MojeNajemne.cz — požadavky
 
 | Údaj | Hodnota |
 |---|---|
-| Název produktu | **Moje nájemné** |
+| Název produktu | **MojeNajemne.cz**, psaný dohromady (#40). „Moje“ slabším řezem, „Najemne“ tučně, „.cz“ terakotou. |
 | Cílová doména | **mojenajemne.cz** (veřejný web), **app.mojenajemne.cz** (aplikace) |
 | Podtitul | **Nájmy, platby a smlouvy na jednom místě.** |
 | Rozhraní | Čeština, CZK, Europe/Prague |
