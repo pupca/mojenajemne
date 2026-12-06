@@ -1,12 +1,11 @@
 """Přihlásit se jako (#88): a superadmin continues as another user, the simple way.
 
 The superadmin's own session ends; the only way back is to log out and log in again. The new
-session remembers who switched, so the app shows a banner and refuses what must stay personal:
-signing or declining documents and setting a password.
+session remembers who switched, so the app shows a banner. Otherwise the superadmin can do
+everything the user can (decided 6. 12. 2026: it is mainly for testing).
 """
 
 from django.contrib.auth import login, logout
-from rest_framework.exceptions import PermissionDenied
 
 from .models import AuditEntry, record
 
@@ -21,13 +20,6 @@ def impersonator(request) -> dict | None:
     """{"id", "email"} of the superadmin who switched into this session, else None."""
     session = getattr(request, "session", None)
     return session.get(SESSION_KEY) if session is not None else None
-
-
-def deny_if_impersonating(request, what: str) -> None:
-    if impersonator(request):
-        raise PermissionDenied(
-            f"Po přihlášení přes administraci nejde {what} za uživatele. Musí to udělat on sám."
-        )
 
 
 def start(request, target):

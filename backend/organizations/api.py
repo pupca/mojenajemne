@@ -9,7 +9,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from administration.impersonation import deny_if_impersonating, impersonator
+from administration.impersonation import impersonator
 from leasing.models import Lease
 from portal import invites
 
@@ -104,7 +104,6 @@ def password_check(request):
 @permission_classes([AllowAny])
 def password_set(request):
     """Sets the password from an invitation or reset link and logs the user in."""
-    deny_if_impersonating(request, "nastavit heslo")
     user = _user_from(str(request.data.get("uid", "")), str(request.data.get("token", "")))
     if user is None:
         return Response({"detail": INVALID_LINK}, status=status.HTTP_400_BAD_REQUEST)
@@ -122,7 +121,6 @@ def password_set(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def password_reset(request):
-    deny_if_impersonating(request, "žádat o nové heslo")
     email = str(request.data.get("email", "")).strip()
     if email:
         invites.send_password_reset(email)

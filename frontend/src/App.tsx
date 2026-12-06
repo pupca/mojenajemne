@@ -27,8 +27,7 @@ function ImpersonationBanner() {
       className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warning-bg px-4 py-2 text-center text-sm text-warning-fg"
     >
       <span>
-        Jste přihlášeni jako <strong>{me.name || me.email}</strong> přes administraci ({me.impersonated_by}). Podpisy a
-        hesla jsou zablokované.
+        Jste přihlášeni jako <strong>{me.name || me.email}</strong> přes administraci ({me.impersonated_by}).
       </span>
       <button type="button" className="font-semibold underline underline-offset-4" onClick={() => void logout()}>
         Odhlásit se
