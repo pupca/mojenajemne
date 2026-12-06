@@ -7,6 +7,7 @@ import datetime as dt
 import uuid
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.shortcuts import get_object_or_404
@@ -560,3 +561,113 @@ class EmailViewSet(AdminViewSet):
                 "results": EmailSerializer(emails[: self.LIMIT], many=True).data,
             }
         )
+
+
+class BankViewSet(AdminViewSet):
+    """Avíza (#94): per organization whether notices arrive and get processed, and the notices
+    the app refused. ?resolved=1 lists the resolved ones instead."""
+
+    STALE_DAYS = 14
+
+    def list(self, request):
+        from banking.models import BankTransaction, RejectedNotice
+        from banking.services import OPEN
+
+        now = timezone.now()
+        month = now - dt.timedelta(days=30)
+        orgs = Organization.objects.annotate(
+            last_notice=Max("banktransaction__received_at"),
+            review=Count(
+                "banktransaction",
+                filter=Q(banktransaction__status__in=OPEN),
+                distinct=True,
+            ),
+            unverified=Count(
+                "banktransaction",
+                filter=Q(
+                    banktransaction__verified=False,
+                    banktransaction__received_at__gte=month,
+                    banktransaction__source=BankTransaction.Source.EMAIL,
+                ),
+                distinct=True,
+            ),
+        ).order_by("name")
+        rejected = dict(
+            RejectedNotice.objects.filter(created_at__gte=month, organization__isnull=False)
+            .values_list("organization")
+            .annotate(n=Count("pk"))
+        )
+        stale = now - dt.timedelta(days=self.STALE_DAYS)
+        notices = RejectedNotice.objects.select_related("organization", "transaction").filter(
+            resolved_at__isnull=not request.query_params.get("resolved")
+        )
+        return Response(
+            {
+                "organizations": [
+                    {
+                        "id": o.pk,
+                        "name": o.name,
+                        "suspended": o.suspended_at is not None,
+                        "last_notice": o.last_notice,
+                        "stale": bool(o.last_notice and o.last_notice < stale),
+                        "review": o.review,
+                        "unverified": o.unverified,
+                        "rejected": rejected.get(o.pk, 0),
+                    }
+                    for o in orgs
+                ],
+                "unassigned": RejectedNotice.objects.filter(
+                    created_at__gte=month, organization__isnull=True
+                ).count(),
+                "rejected": [self._notice(n) for n in notices[:200]],
+            }
+        )
+
+    def _notice(self, n) -> dict:
+        tx = n.transaction
+        return {
+            "id": n.pk,
+            "created_at": n.created_at,
+            "last_seen_at": n.last_seen_at,
+            "source": n.source,
+            "source_label": n.get_source_display(),
+            "reason": n.reason,
+            "subject": n.subject,
+            "sender": n.sender,
+            "organization": {"id": n.organization_id, "name": n.organization.name}
+            if n.organization
+            else None,
+            "resolved_at": n.resolved_at,
+            "transaction": {"amount": tx.amount, "status_label": tx.get_status_display()}
+            if tx
+            else None,
+        }
+
+    def _get(self, pk):
+        from banking.models import RejectedNotice
+
+        try:
+            return RejectedNotice.objects.select_related("organization").get(pk=pk)
+        except (RejectedNotice.DoesNotExist, ValueError, ValidationError) as exc:
+            raise NotFound() from exc
+
+    @action(detail=True, methods=["get"])
+    def source(self, request, pk=None):
+        """The original message as text; personal and bank data, so every view is audited."""
+        notice = self._get(pk)
+        record(
+            AuditEntry.Action.VIEW_NOTICE,
+            actor=request.user,
+            organization=notice.organization,
+            detail=f"{notice.subject or 'bez předmětu'} ({notice.reason})",
+            request=request,
+        )
+        return Response({"raw": notice.raw})
+
+    @action(detail=True, methods=["post"])
+    def reprocess(self, request, pk=None):
+        from banking.services import reprocess
+
+        notice, tx = reprocess(self._get(pk), request.user, request)
+        notice.refresh_from_db()
+        return Response({"processed": tx is not None, "notice": self._notice(notice)})

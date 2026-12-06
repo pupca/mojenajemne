@@ -7,6 +7,7 @@ import {
   Check,
   ChevronsUpDown,
   History,
+  Landmark,
   LogOut,
   Mail,
   ShieldCheck,
@@ -45,6 +46,7 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/admin/organizace', label: 'Organizace', icon: Building2 },
   { to: '/admin/uzivatele', label: 'Uživatelé', icon: Users },
   { to: '/admin/emaily', label: 'E-maily', icon: Mail },
+  { to: '/admin/aviza', label: 'Avíza', icon: Landmark },
   { to: '/admin/audit', label: 'Audit', icon: History },
 ]
 

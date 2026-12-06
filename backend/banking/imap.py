@@ -54,6 +54,7 @@ def fetch(client=None) -> dict[str, int]:
                 _, created = services.ingest(raw)
             except services.BankError as exc:
                 log.warning("Bank notice %s not processed: %s", uid.decode(), exc)
+                services.record_rejected(raw, "imap", str(exc))
                 counts["failed"] += 1
                 _move(client, uid, FAILED)
                 continue

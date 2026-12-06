@@ -25,6 +25,8 @@ class AuditEntry(models.Model):
         SEND_PASSWORD_LINK = "send_password_link", "Odkaz na heslo"
         DEACTIVATE_USER = "deactivate_user", "Deaktivace účtu"
         ACTIVATE_USER = "activate_user", "Aktivace účtu"
+        VIEW_NOTICE = "view_notice", "Zobrazení zdroje avíza"
+        REPROCESS_NOTICE = "reprocess_notice", "Opakované zpracování avíza"
 
     id = uuid_pk()
     created_at = models.DateTimeField(auto_now_add=True)

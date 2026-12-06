@@ -251,3 +251,46 @@ test('administrace: e-maily napříč organizacemi i bez organizace', async ({ p
     await page.getByRole('button', { name: 'Zobrazit nebo skrýt navigaci' }).click()
   await expect(page.getByRole('link', { name: 'E-maily' })).toBeVisible()
 })
+
+test('administrace: avíza podle organizací, zdroj a opakované zpracování', async ({ page, demo }) => {
+  await signIn(page, demo.email('platforma@example.test'), '/admin/aviza')
+  await expect(page.getByRole('heading', { level: 1, name: 'Avíza' })).toBeVisible()
+  await expect(
+    page
+      .getByRole('table', { name: 'Avíza podle organizací' })
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: `Pilot ${demo.ns}`, exact: true }) }),
+  ).toBeVisible()
+
+  const rejected = page.getByRole('table', { name: 'Odmítnutá avíza' })
+  // Fresh namespaces of other tests start with this one: match the whole organization cell.
+  const row = rejected
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: `Pilot ${demo.ns}`, exact: true }) })
+  await expect(row).toContainText(`Akce tydne ${demo.ns}`)
+  await expect(row).toContainText('není avízo podporované banky')
+  await expectAccessible(page)
+
+  await row.getByRole('button', { name: 'Zdroj' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('osobní a bankovní údaje')
+  await dialog.getByRole('button', { name: 'Zobrazit zdroj' }).click()
+  await expect(dialog.getByLabel('Původní e-mail')).toContainText('Syntetický e-mail')
+  await page.keyboard.press('Escape')
+
+  // Still not a notice: it stays refused, and the attempt is audited.
+  await row.getByRole('button', { name: 'Zpracovat znovu' }).click()
+  await expect(page.getByText(/Avízo se znovu nepodařilo zpracovat/)).toBeVisible()
+  await expect(row).toBeVisible()
+
+  await page.goto('/admin/audit')
+  const audit = page.getByRole('table', { name: 'Audit' })
+  for (const action of ['Zobrazení zdroje avíza', 'Opakované zpracování avíza'])
+    await expect(
+      audit
+        .getByRole('row')
+        .filter({ hasText: action })
+        .filter({ has: page.getByRole('cell', { name: `Pilot ${demo.ns}`, exact: true }) })
+        .first(),
+    ).toBeVisible()
+})

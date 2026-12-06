@@ -97,3 +97,40 @@ class BankTransaction(models.Model):
 
     def __str__(self) -> str:
         return f"{self.booked_on} {self.amount / 100:.2f} {self.currency} {self.counter_name}"
+
+
+class RejectedNotice(models.Model):
+    """An incoming notice the app refused (#94): kept for the platform administration.
+
+    `raw` is untrusted input with personal and bank data; shown only as text to superadmins,
+    and every view is audited. The same message is stored once (`digest` of its bytes)."""
+
+    class Source(models.TextChoices):
+        INBOX = "inbox", "Doručená pošta (SES)"
+        IMAP = "imap", "Schránka IMAP"
+
+    id = uuid_pk()
+    created_at = models.DateTimeField("přijato", auto_now_add=True)
+    last_seen_at = models.DateTimeField("naposledy načteno", auto_now=True)
+    source = models.CharField("zdroj", max_length=10, choices=Source.choices)
+    digest = models.CharField("otisk", max_length=64, unique=True)
+    reason = models.CharField("důvod", max_length=300)
+    subject = models.CharField("předmět", max_length=300, blank=True)
+    sender = models.CharField("odesílatel", max_length=300, blank=True)
+    # Found by the recipient address when possible; none for an unknown address.
+    organization = models.ForeignKey(
+        Organization, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    raw = models.TextField("původní zpráva")
+    resolved_at = models.DateTimeField("vyřízeno", null=True, blank=True)
+    transaction = models.ForeignKey(
+        BankTransaction, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = "odmítnuté avízo"
+        verbose_name_plural = "odmítnutá avíza"
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.reason}"

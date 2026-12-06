@@ -21,6 +21,7 @@ import { formatDateTime } from '../lib/format'
 import type { AdminOrganization, AdminUser, AuditEntry } from '../lib/types'
 import { ApiError, api } from '../lib/api'
 import { useApi } from '../lib/useApi'
+import { AdminBankPage } from './AdminBank'
 import { AdminEmailsPage } from './AdminEmails'
 import { AdminOrganizationDetailPage, CreateOrganizationButton } from './AdminOrganization'
 
@@ -469,6 +470,14 @@ export function AdminApp() {
           element={
             <Page title="E-maily" description="Všechny e-maily, které aplikace odeslala nebo nedokázala odeslat.">
               <AdminEmailsPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/admin/aviza"
+          element={
+            <Page title="Avíza" description="Bankovní avíza napříč organizacemi: zda chodí a co se nezpracovalo.">
+              <AdminBankPage />
             </Page>
           }
         />

@@ -648,6 +648,35 @@ export type AdminEmails = {
   results: AdminEmail[]
 }
 
+export type AdminRejectedNotice = {
+  id: string
+  created_at: string
+  last_seen_at: string
+  source: 'inbox' | 'imap'
+  source_label: string
+  reason: string
+  subject: string
+  sender: string
+  organization: { id: string; name: string } | null
+  resolved_at: string | null
+  transaction: { amount: number; status_label: string } | null
+}
+
+export type AdminBank = {
+  organizations: {
+    id: string
+    name: string
+    suspended: boolean
+    last_notice: string | null
+    stale: boolean
+    review: number
+    unverified: number
+    rejected: number
+  }[]
+  unassigned: number
+  rejected: AdminRejectedNotice[]
+}
+
 export type AuditEntry = {
   id: string
   created_at: string
