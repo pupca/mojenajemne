@@ -28,7 +28,7 @@ import type {
 } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
 
-const ROLE = { tenant: 'Nájemník', landlord: 'Pronajímatel' } as const
+const ROLE = { tenant: 'Nájemník', co_tenant: 'Další nájemník', landlord: 'Pronajímatel' } as const
 
 function documentBadge(doc: PortalDocument) {
   const s = doc.signature
@@ -342,22 +342,38 @@ function SignDialog({
   const [declining, setDeclining] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  // The tenant signs first, then each co-tenant in this account (#80).
+  const signer = doc?.signature?.next_signer ?? null
+  const coTenant = signer?.role === 'co_tenant'
 
   function close() {
     setAgree(false)
     setDeclining(false)
     setReason('')
     setError('')
+    setNotice('')
     onClose()
   }
 
-  async function post(path: string, json: unknown, success: string) {
+  async function post(path: string, json: Record<string, unknown>, success: string) {
     if (!doc) return
     setBusy(true)
     setError('')
     try {
-      await api(`${base}documents/${doc.id}/${path}`, { method: 'POST', json })
+      const updated = await api<PortalDocument>(`${base}documents/${doc.id}/${path}`, {
+        method: 'POST',
+        json: { ...json, signer: signer?.id },
+      })
+      const next = updated.signature?.status === 'pending' ? updated.signature.next_signer : null
+      if (path === 'sign/' && next) {
+        // Stay open for the next person; the lists reload underneath.
+        setAgree(false)
+        setNotice(`${success} Teď podepisuje další nájemník ${next.name}.`)
+        await onChanged(success)
+        return
+      }
       close()
       await onChanged(success)
     } catch (e) {
@@ -382,6 +398,12 @@ function SignDialog({
               <DialogTitle className="[overflow-wrap:anywhere]">{doc.title}</DialogTitle>
               <DialogDescription>{doc.kind_label} · přečtěte si dokument celý, než ho podepíšete.</DialogDescription>
             </DialogHeader>
+            {notice && <Notice tone="success">{notice}</Notice>}
+            {signer && (
+              <p className="font-semibold">
+                {coTenant ? `Podpis dalšího nájemníka: ${signer.name}` : `Podepisuje: ${signer.name}`}
+              </p>
+            )}
             <iframe
               title={`Náhled dokumentu ${doc.title}`}
               src={`${doc.url}?inline=1`}
@@ -414,7 +436,9 @@ function SignDialog({
                     className="mt-1"
                   />
                   <Label htmlFor="sign-agree" className="text-base leading-snug font-normal">
-                    Přečetl/a jsem dokument a souhlasím s ním.
+                    {coTenant
+                      ? `Já, ${signer?.name}, jsem dokument přečetl/a a souhlasím s ním.`
+                      : 'Přečetl/a jsem dokument a souhlasím s ním.'}
                   </Label>
                 </div>
                 <p className="text-sm text-muted-foreground">
@@ -427,10 +451,18 @@ function SignDialog({
                   </Button>
                   <Button
                     disabled={busy || !agree}
-                    onClick={() => void post('sign/', { agree: true }, `Dokument ${doc.title} jste podepsali.`)}
+                    onClick={() =>
+                      void post(
+                        'sign/',
+                        { agree: true },
+                        coTenant
+                          ? `${signer?.name} podepsal/a dokument ${doc.title}.`
+                          : `Dokument ${doc.title} jste podepsali.`,
+                      )
+                    }
                   >
                     <PenLine aria-hidden="true" />
-                    Podepsat dokument
+                    {coTenant ? `Podepsat za ${signer?.name}` : 'Podepsat dokument'}
                   </Button>
                 </DialogFooter>
               </>

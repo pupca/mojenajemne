@@ -364,7 +364,7 @@ type SignatureHistoryItem = {
 
 type SignatureSigner = {
   id: string
-  role: 'tenant' | 'landlord'
+  role: 'tenant' | 'co_tenant' | 'landlord'
   name: string
   email: string
   status: 'pending' | 'signed' | 'declined'
@@ -454,6 +454,8 @@ export type PortalDocument = {
     completed_at: string | null
     signed_on: string | null
     my_status: SignatureSigner['status'] | null
+    /** Who signs next in this portal account: the tenant, then each co-tenant (#80). */
+    next_signer: { id: string; name: string; role: 'tenant' | 'co_tenant' } | null
     signers: {
       name: string
       role: SignatureSigner['role']

@@ -29,11 +29,12 @@ import {
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Button, Field, Notice, Panel, SelectField, ToneBadge } from './app-ui'
+import { CoTenantSigners } from './LeasePeople'
 import { DocumentDialog } from './DocumentDialog'
 import { fileSize, signatureBadge } from '../lib/documents'
 import { ApiError, api } from '../lib/api'
 import { formatDate } from '../lib/format'
-import type { Amendment, DocumentKind, Lease, LeaseDocument } from '../lib/types'
+import type { Amendment, CoTenant, DocumentKind, Lease, LeaseDocument } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useSubmit } from '../lib/useSubmit'
 
@@ -59,7 +60,15 @@ function canRequestSignature(doc: LeaseDocument) {
   return doc.content_type === 'application/pdf' && !doc.locked
 }
 
-export function LeaseDocuments({ base, contact }: { base: string; contact: Lease['tenant_detail'] }) {
+export function LeaseDocuments({
+  base,
+  contact,
+  coTenants,
+}: {
+  base: string
+  contact: Lease['tenant_detail']
+  coTenants: CoTenant[]
+}) {
   const url = `${base}documents/`
   const { data: documents, error, reload } = useApi<LeaseDocument[]>(url)
   const { data: amendments } = useApi<Amendment[]>(`${base}amendments/`)
@@ -265,6 +274,7 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
         open={uploading}
         url={url}
         contact={contact}
+        coTenants={coTenants}
         amendments={amendments ?? []}
         onClose={() => setUploading(false)}
         onUploaded={(text) => {
@@ -285,6 +295,7 @@ export function LeaseDocuments({ base, contact }: { base: string; contact: Lease
         startWithRequest={opened.request}
         url={url}
         contact={contact}
+        coTenants={coTenants}
         onClose={() => {
           setOpened((o) => ({ ...o, id: null }))
           if (params.has('dokument')) setParams({}, { replace: true })
@@ -303,6 +314,7 @@ function UploadDialog({
   open,
   url,
   contact,
+  coTenants,
   amendments,
   onClose,
   onUploaded,
@@ -310,6 +322,7 @@ function UploadDialog({
   open: boolean
   url: string
   contact: Lease['tenant_detail']
+  coTenants: CoTenant[]
   amendments: Amendment[]
   onClose: () => void
   onUploaded: (message: string) => void
@@ -318,6 +331,10 @@ function UploadDialog({
   const [amendment, setAmendment] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [signing, setSigning] = useState<UploadSigning>('none')
+  // Who is left out; everyone else signs, also co-tenants added while this stays mounted.
+  const [excluded, setExcluded] = useState<string[]>([])
+  const chosen = coTenants.map((c) => c.id).filter((id) => !excluded.includes(id))
+  const setChosen = (ids: string[]) => setExcluded(coTenants.map((c) => c.id).filter((id) => !ids.includes(id)))
   const [signNow, setSignNow] = useState(false)
   const [published, setPublished] = useState(true)
   const [signedOn, setSignedOn] = useState('')
@@ -369,6 +386,9 @@ function UploadDialog({
       if (signing === 'request') {
         body.append('request_signature', '1')
         if (signNow) body.append('sign_now', '1')
+        // The chosen co-tenants; an empty value means none of them (#80).
+        if (chosen.length) for (const id of chosen) body.append('co_tenants', id)
+        else body.append('co_tenants', '')
       }
       try {
         await api(url, { method: 'POST', body })
@@ -521,6 +541,7 @@ function UploadDialog({
               ) : (
                 <Notice tone="danger">Nájemník smlouvy nemá e-mail. Doplňte ho v jeho detailu.</Notice>
               )}
+              <CoTenantSigners idPrefix="upload" coTenants={coTenants} value={chosen} onChange={setChosen} />
               <div className="flex min-h-11 items-center gap-2">
                 <Checkbox id="upload-sign-now" checked={signNow} onCheckedChange={(v) => setSignNow(v === true)} />
                 <Label htmlFor="upload-sign-now" className="text-base font-normal">

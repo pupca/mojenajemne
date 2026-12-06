@@ -1,9 +1,10 @@
 """Electronic signatures of lease documents.
 
-A manager asks the lease's contact person (and optionally themself) to sign a PDF. The
-contact signs in the tenant portal, the manager in the app; both are confirmed by being
-logged in. The document is locked from the request on and its SHA-256 is
-checked again at every signature, so everybody signs exactly the same bytes.
+A manager asks the lease's tenant (and optionally themself) to sign a PDF. The tenant
+signs in the tenant portal, the manager in the app; both are confirmed by being logged in.
+Co-tenants of the lease sign in the tenant's portal account, one after another (#80).
+The document is locked from the request on and its SHA-256 is checked again at every
+signature, so everybody signs exactly the same bytes.
 """
 
 import hashlib
@@ -14,7 +15,7 @@ from django.db import models
 from django.db.models import Q
 
 from config.ids import uuid_pk
-from leasing.models import LeaseDocument, Tenant
+from leasing.models import LeaseCoTenant, LeaseDocument, Tenant
 from organizations.models import Organization
 
 
@@ -93,6 +94,7 @@ class Signer(models.Model):
 
     class Role(models.TextChoices):
         TENANT = "tenant", "Nájemník"
+        CO_TENANT = "co_tenant", "Další nájemník"
         LANDLORD = "landlord", "Pronajímatel"
 
     class Status(models.TextChoices):
@@ -102,7 +104,11 @@ class Signer(models.Model):
 
     request = models.ForeignKey(SignatureRequest, on_delete=models.CASCADE, related_name="signers")
     role = models.CharField(max_length=20, choices=Role.choices)
+    # The portal account signs: the tenant's, also for a co-tenant (#80).
     tenant = models.ForeignKey(Tenant, on_delete=models.SET_NULL, null=True, blank=True)
+    co_tenant = models.ForeignKey(
+        LeaseCoTenant, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )

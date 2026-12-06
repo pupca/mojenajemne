@@ -34,7 +34,7 @@ def _when(value) -> str:
 
 
 # In documents the legal term is "nájemce" (the app says "nájemník").
-ROLE = {"landlord": "Pronajímatel", "tenant": "Nájemce"}
+ROLE = {"landlord": "Pronajímatel", "tenant": "Nájemce", "co_tenant": "Nájemce"}
 INK = (22, 44, 140)  # Ballpoint blue.
 MUTED = (100, 108, 104)
 
@@ -117,7 +117,10 @@ def _signature_block(pdf: FPDF, signer, x: float, y: float, w: float) -> None:
     pdf.set_x(x)
     pdf.set_font("DejaVu", "", 7.5)
     pdf.set_text_color(*MUTED)
-    method = "přihlášením do portálu" if signer.role == "tenant" else "přihlášením do aplikace"
+    method = {
+        "tenant": "přihlášením do portálu",
+        "co_tenant": "v portálu nájemníka, společný účet smlouvy",
+    }.get(signer.role, "přihlášením do aplikace")
     pdf.multi_cell(
         w, 4, f"podepsáno elektronicky {_date(signer.signed_at)}, ověřeno {method}", align="L"
     )
@@ -149,7 +152,7 @@ def _signatures_page(pdf: FPDF, request) -> None:
         new_y="NEXT",
     )
     pdf.set_text_color(20, 24, 22)
-    order = {"landlord": 0, "tenant": 1}
+    order = {"landlord": 0, "tenant": 1, "co_tenant": 2}
     signers = sorted(request.signers.all(), key=lambda s: (order.get(s.role, 9), s.pk))
     gap, column = 12, (width - 12) / 2
     top = pdf.get_y() + 4
