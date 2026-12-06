@@ -12,6 +12,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from mailing import Action, Email, app_url, b
+from organizations.landlord import address_tenant
 from organizations.models import Membership
 
 from .models import Kind, Reminder
@@ -126,17 +127,20 @@ def payment_received(payment) -> None:
             state = "Vše je zaplaceno, děkujeme."
         org = lease.organization
         send_mail(
-            Email(
-                subject=f"Platba přijata: {kc(payment.amount)} · {lease.property.name}",
-                preheader=f"Přijali jsme vaši platbu {kc(payment.amount)}.",
-                paragraphs=[
-                    f"přijali jsme vaši platbu {b(kc(payment.amount))} ze dne "
-                    f"{_date(payment.received_on)} k nájmu {b(lease.property.name)}.",
-                    state,
-                ],
-                action=Action("Otevřít portál nájemníka", app_url(f"/portal/{lease.pk}")),
-                organization=org.name,
-                settings_url=portal_settings_url(lease),
+            address_tenant(
+                Email(
+                    subject=f"Platba přijata: {kc(payment.amount)} · {lease.property.name}",
+                    preheader=f"Přijali jsme vaši platbu {kc(payment.amount)}.",
+                    paragraphs=[
+                        f"přijali jsme vaši platbu {b(kc(payment.amount))} ze dne "
+                        f"{_date(payment.received_on)} k nájmu {b(lease.property.name)}.",
+                        state,
+                    ],
+                    action=Action("Otevřít portál nájemníka", app_url(f"/portal/{lease.pk}")),
+                    organization=org.name,
+                    settings_url=portal_settings_url(lease),
+                ),
+                org,
             ),
             [lease.tenant.email],
             organization=org,
@@ -168,15 +172,18 @@ def extra_charge(charge) -> None:
             "a se stejným variabilním symbolem jako nájemné."
         )
         send_mail(
-            Email(
-                subject=f"Nový předpis: {charge.label} · {lease.property.name}",
-                preheader=(
-                    f"{charge.label}: {kc(charge.amount)}, splatnost {_date(charge.due_date)}."
+            address_tenant(
+                Email(
+                    subject=f"Nový předpis: {charge.label} · {lease.property.name}",
+                    preheader=(
+                        f"{charge.label}: {kc(charge.amount)}, splatnost {_date(charge.due_date)}."
+                    ),
+                    paragraphs=paragraphs,
+                    action=Action("Otevřít portál nájemníka", app_url(f"/portal/{lease.pk}")),
+                    organization=org.name,
+                    settings_url=portal_settings_url(lease),
                 ),
-                paragraphs=paragraphs,
-                action=Action("Otevřít portál nájemníka", app_url(f"/portal/{lease.pk}")),
-                organization=org.name,
-                settings_url=portal_settings_url(lease),
+                org,
             ),
             [lease.tenant.email],
             organization=org,
@@ -439,19 +446,22 @@ def send_reminder(reminder: Reminder, user) -> Reminder:
         payment.append(f"Variabilní symbol: {b(lease.variable_symbol)}")
     try:
         send_mail(
-            Email(
-                subject=f"Upomínka: nájemné po splatnosti · {lease.property.name}",
-                preheader=f"Po splatnosti je {kc(reminder.overdue)}.",
-                paragraphs=[
-                    f"k nájmu {b(lease.property.name)} evidujeme po splatnosti "
-                    f"{b(kc(reminder.overdue))}, nejstarší částka byla splatná "
-                    f"{_date(reminder.oldest_due)}.",
-                    "Prosíme o úhradu. Pokud jste už zaplatili, tento e-mail ignorujte, "
-                    "platba se brzy objeví v portálu.",
-                    *payment,
-                ],
-                action=Action("Zaplatit přes portál", app_url(f"/portal/{lease.pk}")),
-                organization=org.name,
+            address_tenant(
+                Email(
+                    subject=f"Upomínka: nájemné po splatnosti · {lease.property.name}",
+                    preheader=f"Po splatnosti je {kc(reminder.overdue)}.",
+                    paragraphs=[
+                        f"k nájmu {b(lease.property.name)} evidujeme po splatnosti "
+                        f"{b(kc(reminder.overdue))}, nejstarší částka byla splatná "
+                        f"{_date(reminder.oldest_due)}.",
+                        "Prosíme o úhradu. Pokud jste už zaplatili, tento e-mail ignorujte, "
+                        "platba se brzy objeví v portálu.",
+                        *payment,
+                    ],
+                    action=Action("Zaplatit přes portál", app_url(f"/portal/{lease.pk}")),
+                    organization=org.name,
+                ),
+                org,
             ),
             [lease.tenant.email],
             organization=org,

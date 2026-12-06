@@ -15,6 +15,7 @@ from django.utils.http import urlsafe_base64_encode
 
 import mailing
 from mailing import Action, Email, app_url, b, password_days
+from organizations.landlord import address_tenant
 
 
 class InviteError(Exception):
@@ -86,17 +87,20 @@ def invite(tenant, document=None) -> None:
             notes.append(f"Můžete se také přihlásit přes Google s e-mailem {b(user.email)}.")
     subject = "Dokument k podpisu" if document is not None else "Pozvánka do portálu nájemníka"
     mailing.send(
-        Email(
-            subject=f"{subject} · {organization}",
-            preheader=(
-                f"{organization} vás žádá o podpis dokumentu {document.title}."
-                if document is not None
-                else f"{organization} vás zve do portálu nájemníka."
+        address_tenant(
+            Email(
+                subject=f"{subject} · {organization}",
+                preheader=(
+                    f"{organization} vás žádá o podpis dokumentu {document.title}."
+                    if document is not None
+                    else f"{organization} vás zve do portálu nájemníka."
+                ),
+                paragraphs=paragraphs,
+                action=action,
+                notes=notes,
+                organization=organization,
             ),
-            paragraphs=paragraphs,
-            action=action,
-            notes=notes,
-            organization=organization,
+            lease.organization if lease else tenant.organization,
         ),
         [user.email],
         organization=lease.organization if lease else tenant.organization,

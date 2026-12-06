@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { ChevronLeft, ChevronRight, Download, FileCheck, FileText, PenLine } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileCheck, FileText, Mail, PenLine, Phone } from 'lucide-react'
 import { useParams } from 'react-router'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -22,6 +22,7 @@ import type {
   PortalDocument,
   PortalDocuments,
   PortalHistoryRow,
+  PortalLandlord,
   PortalLease as Lease,
   PortalNotifySettings,
   PortalPage,
@@ -258,10 +259,71 @@ export function PortalLease() {
         {documents && <Pager label="Dokumenty" data={documents} onPage={go('documents')} />}
       </Panel>
       <NotificationsPanel base={base} />
-      <p className="text-center text-sm text-muted-foreground">Dotazy k platbám a dokumentům řešte s pronajímatelem.</p>
+      <LandlordPanel landlord={lease.landlord} />
 
       <SignDialog document={signing} base={base} onClose={() => setSigningId(null)} onChanged={changed} />
     </>
+  )
+}
+
+/** A phone number and an e-mail as links the phone can open; either may be missing. */
+function Reach({ phone, email }: { phone: string; email: string }) {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1">
+      {phone && (
+        <a
+          href={`tel:${phone.replace(/[^+0-9]/g, '')}`}
+          className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
+        >
+          <Phone aria-hidden="true" className="size-4" />
+          {phone}
+        </a>
+      )}
+      {email && (
+        <a
+          href={`mailto:${email}`}
+          className="inline-flex items-center gap-1.5 font-medium break-all text-primary underline-offset-4 hover:underline"
+        >
+          <Mail aria-hidden="true" className="size-4" />
+          {email}
+        </a>
+      )}
+    </div>
+  )
+}
+
+/** Váš pronajímatel (#101): who the tenant rents from and whom to call. */
+function LandlordPanel({ landlord }: { landlord: PortalLandlord }) {
+  const company = landlord.kind === 'company'
+  const ids = [landlord.ico && `IČ ${landlord.ico}`, landlord.dic && `DIČ ${landlord.dic}`].filter(Boolean).join(' · ')
+  return (
+    <Panel aria-labelledby="landlord-heading" className="space-y-4">
+      <div>
+        <h2 id="landlord-heading" className="font-display text-lg font-bold">
+          Váš pronajímatel
+        </h2>
+        <p className="text-sm text-muted-foreground">S dotazy k platbám, dokumentům a bytu se obraťte sem.</p>
+      </div>
+      <div className="space-y-1">
+        <p className="font-semibold">{landlord.name}</p>
+        {company && ids && <p className="text-sm text-muted-foreground">{ids}</p>}
+        {landlord.address && <p className="text-sm text-muted-foreground">{landlord.address}</p>}
+        <Reach phone={landlord.phone} email={landlord.email} />
+      </div>
+      {landlord.contacts.length > 0 && (
+        <ul className="divide-y border-t" aria-label="Kontaktní osoby">
+          {landlord.contacts.map((c, index) => (
+            <li key={index} className="space-y-1 py-3 last:pb-0">
+              <p className="font-medium">
+                {c.name}
+                {c.role && <span className="font-normal text-muted-foreground"> · {c.role}</span>}
+              </p>
+              <Reach phone={c.phone} email={c.email} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   )
 }
 
@@ -338,8 +400,8 @@ function NotificationsPanel({ base }: { base: string }) {
         Upozornění e-mailem
       </h2>
       <p className="text-sm text-muted-foreground">
-        {data.email ? `Posíláme na ${data.email}.` : 'Nemáte vyplněný e-mail, upozornění nechodí.'} Upomínky
-        a dokumenty k podpisu chodí vždy.
+        {data.email ? `Posíláme na ${data.email}.` : 'Nemáte vyplněný e-mail, upozornění nechodí.'} Upomínky a dokumenty
+        k podpisu chodí vždy.
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
       {data.items.map((item) => (

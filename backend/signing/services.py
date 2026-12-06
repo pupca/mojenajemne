@@ -16,6 +16,7 @@ import mailing
 from leasing.models import LeaseDocument
 from mailing import Action, Email, b
 from notifications import services as notify
+from organizations.landlord import address_tenant
 from portal import invites
 
 from . import pdf
@@ -45,17 +46,20 @@ def _notify_tenant(signer: Signer) -> None:
         return
     organization = signer.request.organization.name
     mailing.send(
-        Email(
-            subject=f"Dokument k podpisu: {document.title}",
-            preheader=f"{organization} vás žádá o podpis dokumentu {document.title}.",
-            paragraphs=[
-                f"{b(organization)} vás žádá o podpis dokumentu {b(document.title)} "
-                f"k nájmu {b(document.lease.property.name)}.",
-                "Dokument si v portálu nájemníka přečtěte a podepište, nebo podpis odmítněte "
-                "s uvedením důvodu.",
-            ],
-            action=Action("Otevřít dokument v portálu", invites.portal_link(document.lease)),
-            organization=organization,
+        address_tenant(
+            Email(
+                subject=f"Dokument k podpisu: {document.title}",
+                preheader=f"{organization} vás žádá o podpis dokumentu {document.title}.",
+                paragraphs=[
+                    f"{b(organization)} vás žádá o podpis dokumentu {b(document.title)} "
+                    f"k nájmu {b(document.lease.property.name)}.",
+                    "Dokument si v portálu nájemníka přečtěte a podepište, nebo podpis odmítněte "
+                    "s uvedením důvodu.",
+                ],
+                action=Action("Otevřít dokument v portálu", invites.portal_link(document.lease)),
+                organization=organization,
+            ),
+            signer.request.organization,
         ),
         [signer.email],
         organization=signer.request.organization,
@@ -245,16 +249,19 @@ def _send_signed(title: str, content: bytes, recipients: list[str], organization
     if not recipients:
         return
     mailing.send(
-        Email(
-            subject=f"Podepsáno: {title}",
-            preheader=f"Dokument {title} podepsaly všechny strany.",
-            paragraphs=[
-                f"dokument {b(title)} podepsaly všechny strany.",
-                "Podepsané PDF je v příloze. Za původními stránkami najdete stránku Podpisy "
-                "a záznam o podpisu s časem a způsobem ověření každé strany.",
-            ],
-            notes=["PDF si uložte. Najdete ho i v aplikaci u dokumentu ke smlouvě."],
-            organization=organization.name,
+        address_tenant(
+            Email(
+                subject=f"Podepsáno: {title}",
+                preheader=f"Dokument {title} podepsaly všechny strany.",
+                paragraphs=[
+                    f"dokument {b(title)} podepsaly všechny strany.",
+                    "Podepsané PDF je v příloze. Za původními stránkami najdete stránku Podpisy "
+                    "a záznam o podpisu s časem a způsobem ověření každé strany.",
+                ],
+                notes=["PDF si uložte. Najdete ho i v aplikaci u dokumentu ke smlouvě."],
+                organization=organization.name,
+            ),
+            organization,
         ),
         recipients,
         attachments=[(f"{title} - podepsáno.pdf", content, "application/pdf")],
