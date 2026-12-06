@@ -69,6 +69,33 @@ def leases(request):
     return Response([_lease_summary(lease) for lease in _leases(request.user)])
 
 
+def _deposit(lease: Lease) -> dict | None:
+    """The deposit the tenant pays (#42), with a QR payment while it is unpaid."""
+    deposit = lease.deposits.first()
+    if deposit is None:
+        return None
+    qr = None
+    if deposit.status == "pending" and lease.bank_account:
+        try:
+            qr = spayd(
+                lease.bank_account,
+                deposit.amount,
+                lease.variable_symbol,
+                f"Jistota {lease.property.name}",
+            )
+        except BankAccountError:
+            qr = None
+    return {
+        "amount": deposit.amount,
+        "due_date": deposit.due_date,
+        "status": deposit.status,
+        "received_on": deposit.received_on,
+        "returned_on": deposit.returned_on,
+        "returned_amount": deposit.returned_amount,
+        "qr_payment": qr,
+    }
+
+
 @api_view(["GET"])
 def lease_detail(request, lease_id):
     lease = _lease(request.user, lease_id)
@@ -112,6 +139,7 @@ def lease_detail(request, lease_id):
             "qr_payment": qr,
             "qr_for": qr_for if qr else None,
             "qr_amount": qr_amount if qr else None,
+            "deposit": _deposit(lease),
             "documents_to_sign": _documents(lease, request.user)
             .filter(
                 signature_requests__status=SignatureRequest.Status.PENDING,

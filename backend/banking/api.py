@@ -26,6 +26,7 @@ class BankTransactionSerializer(serializers.ModelSerializer):
     bank_label = serializers.SerializerMethodField()
     suggested_lease = serializers.SerializerMethodField()
     lease = serializers.SerializerMethodField()
+    as_deposit = serializers.SerializerMethodField()
 
     class Meta:
         model = BankTransaction
@@ -49,6 +50,7 @@ class BankTransactionSerializer(serializers.ModelSerializer):
             "suggested_lease",
             "reason",
             "auto",
+            "as_deposit",
             "lease",
             "received_at",
             "decided_at",
@@ -61,7 +63,12 @@ class BankTransactionSerializer(serializers.ModelSerializer):
         return _lease_ref(obj.suggested_lease)
 
     def get_lease(self, obj):
+        if obj.deposit_id:
+            return _lease_ref(obj.deposit.lease)
         return _lease_ref(obj.payment.lease if obj.payment_id else None)
+
+    def get_as_deposit(self, obj) -> bool:
+        return obj.deposit_id is not None
 
 
 class BankTransactionViewSet(
@@ -79,6 +86,7 @@ class BankTransactionViewSet(
             BankTransaction.objects.filter(organization=self.organization)
             .select_related("suggested_lease__property", "payment__lease__property")
             .select_related("suggested_lease__tenant", "payment__lease__tenant")
+            .select_related("deposit__lease__property", "deposit__lease__tenant")
         )
         if self.action != "list":
             return qs
@@ -117,6 +125,20 @@ class BankTransactionViewSet(
             return Response({"lease": ["Vyberte smlouvu."]}, status=400)
         try:
             tx = services.confirm(tx, lease, request.user)
+        except services.BankError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return self._done(tx)
+
+    @action(detail=True, methods=["post"])
+    def deposit(self, request, *args, **kwargs):
+        """Records the payment as the lease's deposit received (#42)."""
+        tx = self.get_object()
+        lease_id = parse_id(request.data.get("lease") or tx.suggested_lease_id)
+        lease = Lease.objects.filter(organization=self.organization, pk=lease_id).first()
+        if lease is None:
+            return Response({"lease": ["Vyberte smlouvu."]}, status=400)
+        try:
+            tx = services.confirm_deposit(tx, lease, request.user)
         except services.BankError as exc:
             return Response({"detail": str(exc)}, status=409)
         return self._done(tx)

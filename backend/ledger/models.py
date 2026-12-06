@@ -99,7 +99,10 @@ class Payment(models.Model):
 
 
 class Deposit(models.Model):
-    """Jistota. Tracked on its own and never part of the lease balance."""
+    """Jistota. Tracked on its own and never part of the lease balance (#42).
+
+    One per lease. `received_on` is the day the money arrived (the bank's booking date when it
+    came with a notice): the start for interest later (#84)."""
 
     id = uuid_pk()
 
@@ -110,6 +113,7 @@ class Deposit(models.Model):
     received_on = models.DateField("přijato dne", null=True, blank=True)
     returned_on = models.DateField("vráceno dne", null=True, blank=True)
     returned_amount = models.BigIntegerField("vrácená částka v haléřích", null=True, blank=True)
+    return_note = models.CharField("důvod nižšího vrácení", max_length=300, blank=True)
     note = models.TextField("poznámka", blank=True)
 
     class Meta:
@@ -117,6 +121,17 @@ class Deposit(models.Model):
         verbose_name_plural = "jistoty"
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="deposit_amount_positive"),
+            models.UniqueConstraint(fields=["lease"], name="deposit_one_per_lease"),
+            models.CheckConstraint(
+                condition=Q(returned_on__isnull=True)
+                | Q(
+                    received_on__isnull=False,
+                    returned_amount__isnull=False,
+                    returned_amount__gte=0,
+                    returned_amount__lte=models.F("amount"),
+                ),
+                name="deposit_returned_after_received",
+            ),
         ]
 
     def __str__(self) -> str:

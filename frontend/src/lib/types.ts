@@ -22,6 +22,8 @@ export type BankTransaction = {
   reason: string
   /** Credited by the matching rules without the manager (#77); `reason` says which rule. */
   auto: boolean
+  /** Matched as the lease's deposit received (#42), not as rent. */
+  as_deposit: boolean
   lease: LeaseRef | null
   received_at: string
   decided_at: string | null
@@ -255,12 +257,19 @@ type Payment = {
   cancel_reason: string
 }
 
-type Deposit = {
+/** Jistota (#42): one per lease, outside the balance. `received_on` starts interest later (#84). */
+export type Deposit = {
   id: string
   amount: number
+  due_date: string | null
   received_on: string | null
   returned_on: string | null
+  returned_amount: number | null
+  return_note: string
+  note: string
   status: 'pending' | 'received' | 'returned'
+  /** Received with a bank notice: undone in Platby a banka, not by editing the date. */
+  from_bank: boolean
 }
 
 export type Balance = {
@@ -281,6 +290,7 @@ type OverviewItemKind =
   | 'overdue'
   | 'sign_me'
   | 'no_charges'
+  | 'deposit'
   | 'due'
   | 'unsigned'
   | 'awaiting_tenant'
@@ -423,6 +433,16 @@ export type PortalLease = PortalLeaseSummary & {
   /** What the QR pays: the debt, or with nothing owed the monthly payment (#66). */
   qr_for: 'outstanding' | 'monthly' | null
   qr_amount: number | null
+  /** The deposit (#42), paid separately; `qr_payment` only while it is unpaid. */
+  deposit: {
+    amount: number
+    due_date: string | null
+    status: 'pending' | 'received' | 'returned'
+    received_on: string | null
+    returned_on: string | null
+    returned_amount: number | null
+    qr_payment: string | null
+  } | null
   documents_to_sign: number
 }
 

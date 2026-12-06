@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from leasing.models import Lease, Tenant
 from ledger import services as ledger
-from ledger.models import Payment
+from ledger.models import Deposit, Payment
 from organizations.models import Organization
 
 from . import accounts, airbank, mail
@@ -70,6 +70,9 @@ def _debt(lease: Lease, today) -> tuple[int, object]:
 
 def _pick_by_debt(leases: list[Lease], amount: int, today) -> tuple[Lease | None, str]:
     """Among one payer's leases: the one owing exactly the amount, else the oldest debt."""
+    deposits = [x for x in leases if _pending_deposit(x, amount)]
+    if len(deposits) == 1:
+        return deposits[0], "čeká na jistotu v této výši"
     debts = {lease.pk: _debt(lease, today) for lease in leases}
     exact = [x for x in leases if debts[x.pk][0] == amount]
     if len(exact) == 1:
@@ -84,10 +87,31 @@ def _pick_by_debt(leases: list[Lease], amount: int, today) -> tuple[Lease | None
     return None, ""
 
 
+DEPOSIT_NOTE = " Částka odpovídá nezaplacené jistotě, zapsáno jako její přijetí."
+
+
+def _pending_deposit(lease: Lease, amount: int) -> Deposit | None:
+    """The lease's unpaid deposit when the payment is exactly its amount (#42)."""
+    return Deposit.objects.filter(lease=lease, received_on__isnull=True, amount=amount).first()
+
+
 def decide(
     organization, notice: airbank.Notice, verified: bool, today=None
+) -> tuple[str, Lease | None, str, Deposit | None]:
+    """Status (MATCHED = credit automatically, or REVIEW), the lease, the reason shown and the
+    deposit when the payment is the lease's deposit rather than rent."""
+    status, lease, reason = _decide_lease(organization, notice, verified, today)
+    deposit = None
+    if status == BankTransaction.Status.MATCHED:
+        deposit = _pending_deposit(lease, notice.amount)
+        if deposit:
+            reason += DEPOSIT_NOTE
+    return status, lease, reason, deposit
+
+
+def _decide_lease(
+    organization, notice: airbank.Notice, verified: bool, today=None
 ) -> tuple[str, Lease | None, str]:
-    """Status (MATCHED = credit automatically, or REVIEW), the lease and the reason shown."""
     review = BankTransaction.Status.REVIEW
     matched = BankTransaction.Status.MATCHED
     today = today or timezone.localdate()
@@ -176,7 +200,7 @@ def ingest(
     existing = same.first()
     if existing:
         return existing, False
-    status, lease, reason = decide(organization, notice, bool(verified_banks))
+    status, lease, reason, deposit = decide(organization, notice, bool(verified_banks))
     try:
         with transaction.atomic():
             tx = BankTransaction.objects.create(
@@ -200,7 +224,15 @@ def ingest(
                 suggested_lease=lease,
                 reason=reason[:300],
             )
-            if status == BankTransaction.Status.MATCHED:
+            if deposit is not None:
+                try:
+                    with transaction.atomic():
+                        _record_deposit(tx, deposit, None, auto=True)
+                except BankError:  # Received meanwhile by another notice: this one is rent.
+                    deposit = None
+                    tx.reason = reason.removesuffix(DEPOSIT_NOTE)[:300]
+                    tx.save(update_fields=["reason"])
+            if deposit is None and status == BankTransaction.Status.MATCHED:
                 _record(tx, lease, None, auto=True)
     except IntegrityError:  # The same notice stored concurrently.
         return same.first(), False
@@ -254,12 +286,76 @@ def _record(tx: BankTransaction, lease: Lease, user, auto=False) -> BankTransact
     return tx
 
 
+def _record_deposit(tx: BankTransaction, deposit: Deposit, user, auto=False) -> BankTransaction:
+    """The deposit is received on the bank's booking date. Runs in the caller's transaction."""
+    deposit = Deposit.objects.select_for_update().get(pk=deposit.pk)
+    if deposit.received_on:
+        raise BankError("Jistota této smlouvy už je přijatá.")
+    if deposit.amount != tx.amount:
+        raise BankError(
+            "Částka platby se liší od výše jistoty. Upravte jistotu u smlouvy, "
+            "nebo platbu zapište jako nájemné."
+        )
+    deposit.received_on = tx.booked_on
+    deposit.save(update_fields=["received_on"])
+    tx.deposit = deposit
+    tx.status = BankTransaction.Status.MATCHED
+    tx.auto = auto
+    tx.decided_at, tx.decided_by = timezone.now(), user
+    tx.save(update_fields=["deposit", "status", "auto", "decided_at", "decided_by"])
+    return tx
+
+
+@transaction.atomic
+def confirm_deposit(tx: BankTransaction, lease: Lease, user) -> BankTransaction:
+    """The manager records an incoming payment as the lease's deposit received."""
+    tx = BankTransaction.objects.select_for_update().get(pk=tx.pk)
+    if tx.status not in OPEN:
+        raise BankError("Platba už je vyřízená.")
+    if tx.direction != BankTransaction.Direction.IN or tx.currency != "CZK":
+        raise BankError("Jako jistotu jde zapsat jen příchozí platbu v korunách.")
+    if lease.organization_id != tx.organization_id:
+        raise BankError("Smlouva patří jiné organizaci.")
+    deposit = Deposit.objects.filter(lease=lease).first()
+    if deposit is None:
+        raise BankError("Smlouva nemá jistotu. Nejdřív ji zadejte u smlouvy.")
+    return _record_deposit(tx, deposit, user)
+
+
 @transaction.atomic
 def unmatch(tx: BankTransaction, user) -> BankTransaction:
     """Cancels the payment and returns the transaction to the queue (to credit it elsewhere)."""
     tx = BankTransaction.objects.select_for_update().get(pk=tx.pk)
     if tx.status != BankTransaction.Status.MATCHED:
         raise BankError("Zrušit jde jen přiřazení zapsané platby.")
+    if tx.deposit_id:
+        deposit = Deposit.objects.select_for_update().get(pk=tx.deposit_id)
+        if deposit.returned_on:
+            raise BankError("Jistota už je vrácená, přijetí nejde zrušit.")
+        deposit.received_on = None
+        deposit.save(update_fields=["received_on"])
+        label = lease_label(deposit.lease)
+        tx.deposit = None
+        tx.status = BankTransaction.Status.REVIEW
+        tx.auto = False
+        tx.suggested_lease = None
+        tx.decided_at, tx.decided_by = None, None
+        tx.reason = (
+            f"Přijetí jistoty ke smlouvě {label} je zrušené. Vyberte smlouvu, "
+            "nebo platbu označte jako nesouvisející."
+        )[:300]
+        tx.save(
+            update_fields=[
+                "deposit",
+                "status",
+                "auto",
+                "suggested_lease",
+                "decided_at",
+                "decided_by",
+                "reason",
+            ]
+        )
+        return tx
     label = lease_label(tx.payment.lease)
     ledger.cancel_payment(tx.payment, "Přiřazení zrušeno v Platby a banka.", user)
     tx.refresh_from_db()

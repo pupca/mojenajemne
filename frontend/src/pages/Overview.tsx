@@ -78,6 +78,16 @@ function describe(item: OverviewItem): { reason: string; status: string; tone: T
         action: 'Vystavit předpis',
         to: lease,
       }
+    case 'deposit':
+      return {
+        reason: date ? `Jistota splatná ${date}` : 'Jistota',
+        status: item.days
+          ? `Jistota po splatnosti ${item.days} ${plural(item.days, 'den', 'dny', 'dní')}`
+          : 'Čeká na jistotu',
+        tone: item.days ? 'danger' : 'info',
+        action: 'Otevřít smlouvu',
+        to: lease,
+      }
     case 'due':
       return {
         reason: `Splatnost ${date}`,
