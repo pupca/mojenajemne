@@ -87,6 +87,18 @@ class LeaseDocumentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Vyplňte název.")
         return value
 
+    def validate_published(self, value):
+        document = self.instance
+        if (
+            not value
+            and document is not None
+            and document.signature_requests.filter(status=SignatureRequest.Status.PENDING).exists()
+        ):
+            raise serializers.ValidationError(
+                "Dokument čeká na podpis nájemníka, skrýt ho půjde po podpisu nebo zrušení žádosti."
+            )
+        return value
+
     def validate_amendment(self, value):
         lease = self.context["lease"]
         if value is not None and value.lease_id != lease.pk:
@@ -127,7 +139,8 @@ class LeaseDocumentViewSet(
             "kind": request.data.get("kind") or LeaseDocument.Kind.OTHER,
             "title": request.data.get("title") or documents.title_from_name(upload.name),
             "amendment": request.data.get("amendment") or None,
-            "published": str(request.data.get("published", "")).lower() in {"1", "true"},
+            # Visible to the tenant unless the manager unticks it (#72).
+            "published": str(request.data.get("published", "1")).lower() not in {"0", "false"},
         }
         serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)

@@ -39,7 +39,7 @@ def test_upload_list_download_and_delete(pilot, tmp_path, django_capture_on_comm
     assert (doc["title"], doc["kind_label"], doc["published"]) == (
         "01 - Nájemní smlouva",
         "Nájemní smlouva",
-        False,
+        True,  # Visible to the tenant by default (#72).
     )
     stored = LeaseDocument.objects.get()
     # A random path: the original name is not on disk.
@@ -54,9 +54,9 @@ def test_upload_list_download_and_delete(pilot, tmp_path, django_capture_on_comm
     assert download["Cache-Control"] == "private, no-store"
 
     patched = p["client"].patch(
-        url(p, f"{doc['id']}/"), {"title": "Smlouva podepsaná", "published": True}, format="json"
+        url(p, f"{doc['id']}/"), {"title": "Smlouva podepsaná", "published": False}, format="json"
     )
-    assert (patched.data["title"], patched.data["published"]) == ("Smlouva podepsaná", True)
+    assert (patched.data["title"], patched.data["published"]) == ("Smlouva podepsaná", False)
 
     path = tmp_path / stored.file.name
     assert path.exists()
