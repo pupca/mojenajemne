@@ -63,7 +63,7 @@ def test_invitation_and_password(pilot, jana, django_capture_on_commit_callbacks
     )
     assert again.status_code == 400
     lease = p["client"].get(f"/api/orgs/{p['org'].pk}/leases/{p['lease'].pk}/").data
-    assert lease["contact_detail"]["portal_status"] == "active"
+    assert lease["tenant_detail"]["portal_status"] == "active"
     # The portal login works with the e-mail and the new password.
     assert Client().login(username="jana@example.test", password="Pevne-heslo-2026")
 
@@ -112,12 +112,12 @@ def test_portal_shows_only_own_lease(pilot, outsider, jana, django_capture_on_co
     other = Lease.objects.create(
         organization=outsider["org"],
         property=Property.objects.create(organization=outsider["org"], name="Byt 1A"),
+        tenant=Tenant.objects.create(organization=outsider["org"], name="Ota Cizí"),
         start_date=dt.date(2026, 1, 1),
     )
     assert client.get(f"/api/portal/leases/{other.pk}/").status_code == 404
-    # Nor for someone who is not the contact person any more.
-    p["lease"].tenants.add(Tenant.objects.create(organization=p["org"], name="Petr Nový"))
-    p["lease"].contact = p["lease"].tenants.exclude(pk=jana.pk).first()
+    # Nor for someone who is not the lease's tenant any more.
+    p["lease"].tenant = Tenant.objects.create(organization=p["org"], name="Petr Nový")
     p["lease"].save()
     assert client.get(f"/api/portal/leases/{p['lease'].pk}/").status_code == 404
 

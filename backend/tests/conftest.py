@@ -18,19 +18,19 @@ def pilot(db):
     parking = Property.objects.create(
         organization=org, name="Stání G12", address="Pod Dvorem 12", kind=Property.Kind.PARKING
     )
+    tenant = Tenant.objects.create(
+        organization=org, name="Jana Nováková", email="jana@example.test", phone="777 000 001"
+    )
     lease = Lease.objects.create(
         organization=org,
         property=flat,
+        tenant=tenant,
         start_date=dt.date(2026, 6, 1),
         status=Lease.Status.ACTIVE,
         due_day=15,
         variable_symbol="2026002",
         bank_account="19-2000145399/0800",
     )
-    tenant = Tenant.objects.create(
-        organization=org, name="Jana Nováková", email="jana@example.test", phone="777 000 001"
-    )
-    lease.tenants.add(tenant)
     for key, kind, label, amount in [
         ("rent", "rent", "Nájemné", 25_000_00),
         ("advance-services", "advance", "Zálohy na služby", 3_000_00),

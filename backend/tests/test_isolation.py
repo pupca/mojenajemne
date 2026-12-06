@@ -29,7 +29,7 @@ def test_cannot_attach_foreign_objects(pilot, outsider):
         f"/api/orgs/{outsider['org'].pk}/leases/",
         {
             "property": pilot["lease"].property_id,
-            "new_tenants": [{"name": "X"}],
+            "new_tenant": {"name": "X", "email": "x@example.test", "phone": "1"},
             "start_date": "2026-01-01",
         },
         format="json",

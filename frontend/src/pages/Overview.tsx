@@ -8,7 +8,7 @@ import { Progress } from '@/components/ui/progress'
 import { OverviewSkeleton } from '../components/skeletons'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Amount, Notice, PageHeader, ToneBadge, TONE } from '../components/app-ui'
-import { TenantLinks } from '../components/domain'
+import { TenantLink } from '../components/domain'
 import { useBreadcrumbs } from '../components/Layout'
 import { formatCzk, formatDate, formatMonth, plural } from '../lib/format'
 import type { Overview as OverviewData, OverviewItem } from '../lib/types'
@@ -287,9 +287,9 @@ export function Overview() {
                           >
                             {item.property_name}
                           </Link>
-                          {item.tenants.length > 0 && (
+                          {item.tenant && (
                             <p className="mt-0.5 text-sm leading-6">
-                              <TenantLinks tenants={item.tenants} />
+                              <TenantLink tenant={item.tenant} />
                             </p>
                           )}
                           <p className="mt-1 text-sm md:hidden">{d.reason}</p>

@@ -3,7 +3,7 @@
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
-from leasing.models import Amendment, Lease, LeaseDocument, Property
+from leasing.models import Amendment, Lease, LeaseDocument, Property, Tenant
 
 PDF = b"%PDF-1.7\n% synthetic test document\n%%EOF\n"
 
@@ -12,7 +12,10 @@ PDF = b"%PDF-1.7\n% synthetic test document\n%%EOF\n"
 def outsider_lease(outsider):
     prop = Property.objects.create(organization=outsider["org"], name="Byt 1A")
     return Lease.objects.create(
-        organization=outsider["org"], property=prop, start_date="2026-01-01"
+        organization=outsider["org"],
+        property=prop,
+        tenant=Tenant.objects.create(organization=outsider["org"], name="Ota Cizí"),
+        start_date="2026-01-01",
     )
 
 

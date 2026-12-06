@@ -47,8 +47,8 @@ def _is_current(lease: Lease, today: dt.date) -> bool:
     )
 
 
-def _tenants(lease: Lease) -> list[dict]:
-    return [{"id": t.id, "name": t.name} for t in sorted(lease.tenants.all(), key=lambda t: t.id)]
+def _tenant(lease: Lease) -> dict:
+    return {"id": lease.tenant_id, "name": lease.tenant.name}
 
 
 def _item(kind: str, prop: Property, lease: Lease | None = None, **extra) -> dict:
@@ -58,7 +58,7 @@ def _item(kind: str, prop: Property, lease: Lease | None = None, **extra) -> dic
         "property_name": prop.name,
         "address": prop.address,
         "lease": lease.id if lease else None,
-        "tenants": _tenants(lease) if lease else [],
+        "tenant": _tenant(lease) if lease else None,
         "amount": None,
         "date": None,
         "days": None,
@@ -148,7 +148,8 @@ def _document_items(organization_id: int, user, today: dt.date) -> list[dict]:
             organization_id=organization_id, status=SignatureRequest.Status.PENDING
         )
         .select_related("document__lease__property")
-        .prefetch_related("signers", "document__lease__tenants")
+        .prefetch_related("signers")
+        .select_related("document__lease__tenant")
     )
     for request in pending:
         document = request.document
@@ -180,7 +181,7 @@ def _document_items(organization_id: int, user, today: dt.date) -> list[dict]:
             ]
         )
         .select_related("lease__property")
-        .prefetch_related("lease__tenants")
+        .select_related("lease__tenant")
         .distinct()
     )
     for document in unsigned:
@@ -206,7 +207,7 @@ def overview(organization_id: int, month: dt.date, today: dt.date, user=None) ->
         Lease.objects.filter(organization_id=organization_id)
         .exclude(status=Lease.Status.DRAFT)
         .select_related("property")
-        .prefetch_related("tenants")
+        .select_related("tenant")
     )
     properties = list(
         Property.objects.filter(organization_id=organization_id).prefetch_related("photos")
@@ -280,7 +281,7 @@ def overview(organization_id: int, month: dt.date, today: dt.date, user=None) ->
         effective_from__gt=today,
         effective_from__lte=today + AMENDMENT_WITHIN,
     ).select_related("lease__property")
-    for amendment in amendments.prefetch_related("lease__tenants"):
+    for amendment in amendments.select_related("lease__tenant"):
         items.append(
             _item(
                 "amendment",
@@ -322,7 +323,7 @@ def overview(organization_id: int, month: dt.date, today: dt.date, user=None) ->
     payments = (
         Payment.objects.filter(organization_id=organization_id, cancelled_at__isnull=True)
         .select_related("lease__property")
-        .prefetch_related("lease__tenants")
+        .select_related("lease__tenant")
         .order_by("-received_on", "-id")[:RECENT_PAYMENTS]
     )
     active_properties = [p for p in properties if p.status == Property.Status.ACTIVE]

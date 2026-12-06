@@ -3,7 +3,7 @@
 import pytest
 from django.db import IntegrityError, transaction
 
-from leasing.models import Lease, Property
+from leasing.models import Lease, Property, Tenant
 
 
 def leases_url(p):
@@ -15,7 +15,7 @@ def new_lease(p, vs):
         leases_url(p),
         {
             "new_property": {"name": f"Byt {vs or 'bez VS'}"},
-            "tenants": [p["tenant"].pk],
+            "tenant": p["tenant"].pk,
             "start_date": "2027-01-01",
             "variable_symbol": vs,
         },
@@ -42,6 +42,7 @@ def test_duplicate_vs_is_refused(pilot, outsider):
     other = Lease.objects.create(
         organization=outsider["org"],
         property=Property.objects.create(organization=outsider["org"], name="Byt 9"),
+        tenant=Tenant.objects.create(organization=outsider["org"], name="Ota Cizí"),
         start_date="2027-01-01",
         variable_symbol="2026002",
     )
@@ -54,6 +55,7 @@ def test_database_refuses_a_duplicate(pilot):
         Lease.objects.create(
             organization=p["org"],
             property=p["parking"],
+            tenant=p["tenant"],
             start_date="2027-01-01",
             variable_symbol="02026002",
         )

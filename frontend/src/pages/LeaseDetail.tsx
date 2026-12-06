@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { TenantLinks } from '../components/domain'
+import { TenantLink } from '../components/domain'
 import { useBreadcrumbs } from '../components/Layout'
 import { PageSkeleton } from '../components/skeletons'
 import { LeaseTerms } from '../components/LeaseTerms'
@@ -30,10 +30,10 @@ export function LeaseDetail() {
     (location.state as { message?: string } | null)?.message ?? '',
   )
   const navigate = useNavigate()
-  const firstTenant = lease?.tenant_list[0]
+  const tenant = lease?.tenant_detail
   useBreadcrumbs([
     { label: 'Nájemníci', to: '/najemnici' },
-    ...(firstTenant ? [{ label: firstTenant.name, to: `/najemnici/${firstTenant.id}` }] : []),
+    ...(tenant ? [{ label: tenant.name, to: `/najemnici/${tenant.id}` }] : []),
     { label: lease ? `Smlouva ${lease.property_name}` : 'Smlouva' },
   ])
 
@@ -88,7 +88,7 @@ export function LeaseDetail() {
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-[2rem]">{lease.property_name}</h1>
           <p className="text-muted-foreground">
-            <TenantLinks tenants={lease.tenant_list} /> ·{' '}
+            <TenantLink tenant={lease.tenant_detail} names={lease.tenant_names} /> ·{' '}
             <Link to={`/nemovitosti/${lease.property}`} className="hover:underline">
               {lease.address || 'Detail nemovitosti'}
             </Link>
@@ -169,7 +169,7 @@ export function LeaseDetail() {
 
       <Payments orgId={organization!.id} balance={balance} onDone={done} />
 
-      <LeaseDocuments base={base} contact={lease.contact_detail} />
+      <LeaseDocuments base={base} contact={lease.tenant_detail} />
 
       {balance.deposits.length > 0 && (
         <Panel>

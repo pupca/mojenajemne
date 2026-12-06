@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Field, Notice, PageHeader, Panel, SelectField } from '../components/app-ui'
-import { OccupancyBadge, PROPERTY_KINDS, TenantLinks, propertyKindLabel } from '../components/domain'
+import { OccupancyBadge, PROPERTY_KINDS, TenantLink, propertyKindLabel } from '../components/domain'
 import { useBreadcrumbs } from '../components/Layout'
 import { ApiError, api } from '../lib/api'
 import { formatCzk } from '../lib/format'
@@ -106,7 +106,7 @@ export function Properties() {
                   </TableCell>
                   <TableCell className="hidden whitespace-normal lg:table-cell" onClick={(e) => e.stopPropagation()}>
                     {p.current_lease ? (
-                      <TenantLinks tenants={p.current_lease.tenants} />
+                      <TenantLink tenant={p.current_lease.tenant} names={p.current_lease.tenant_names} />
                     ) : p.occupancy === 'vacant' && p.asking_rent !== null ? (
                       <span className="text-muted-foreground">Nabízeno za {formatCzk(p.asking_rent)}</span>
                     ) : (

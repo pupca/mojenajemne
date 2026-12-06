@@ -47,9 +47,7 @@ def lease_summary(lease: Lease) -> dict:
         "property": lease.property_id,
         "property_name": lease.property.name,
         "address": lease.property.address,
-        "tenants": [
-            {"id": t.id, "name": t.name} for t in sorted(lease.tenants.all(), key=lambda t: t.id)
-        ],
+        "tenant": {"id": lease.tenant_id, "name": lease.tenant.name},
         "tenant_names": lease.tenant_names,
         "start_date": lease.start_date,
         "end_date": lease.end_date,
@@ -60,8 +58,8 @@ def lease_summary(lease: Lease) -> dict:
 # Leases with everything lease_summary needs, newest first.
 LEASES_FOR_SUMMARY = Prefetch(
     "leases",
-    queryset=Lease.objects.select_related("property")
-    .prefetch_related("tenants")
+    queryset=Lease.objects.select_related("property", "tenant")
+    .prefetch_related("co_tenants")
     .order_by("-start_date", "-id"),
 )
 
@@ -70,10 +68,10 @@ CONTACT_FIELDS = {"email": "e-mail", "phone": "telefon"}
 
 
 def missing_contact_fields(data) -> dict[str, str]:
-    """Errors for the contact person's missing e-mail or phone (the first tenant of a lease)."""
+    """Errors for a lease tenant's missing e-mail or phone: the app writes to them."""
     get = data.get if isinstance(data, dict) else lambda key: getattr(data, key, "")
     return {
-        key: f"Kontaktní osoba (první nájemník) musí mít {label}."
+        key: f"Nájemník smlouvy musí mít {label}."
         for key, label in CONTACT_FIELDS.items()
         if not (get(key) or "").strip()
     }

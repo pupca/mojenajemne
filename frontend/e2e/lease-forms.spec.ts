@@ -18,8 +18,8 @@ test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ pag
   await page.getByRole('link', { name: 'Nový nájemník' }).click()
   await expect(page.getByRole('heading', { name: 'Nový nájemník' })).toBeVisible()
   await page.getByLabel('Jméno a příjmení').fill('Kristýna Dvořáková-Procházková')
-  await page.getByRole('button', { name: 'Přidat spolunájemníka' }).click()
-  await page.getByLabel('Spolunájemník', { exact: true }).fill('Václav Dvořák')
+  await page.getByRole('button', { name: 'Přidat dalšího nájemníka' }).click()
+  await page.getByLabel('Další nájemník', { exact: true }).fill('Václav Dvořák')
   await page.getByLabel('Nová nemovitost').check()
   await page.getByLabel('Název nemovitosti').fill(unit)
   await page.getByLabel('Adresa').fill('Dlouhá 1, 110 00 Praha 1')
@@ -37,10 +37,10 @@ test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ pag
   await page.getByRole('button', { name: 'Uložit nájemníka a smlouvu' }).click()
   await expect(page.getByText('Variabilní symbol může obsahovat jen číslice.')).toBeVisible()
   await page.getByLabel('Variabilní symbol').fill('2027005')
-  // The first tenant is the contact person: e-mail and phone are required, co-tenants optional.
+  // The app writes to the tenant: e-mail and phone are required, for co-tenants optional.
   await expect(page.getByLabel('E-mail (nepovinné)')).toBeVisible()
   await page.getByRole('button', { name: 'Uložit nájemníka a smlouvu' }).click()
-  await expect(page.getByText('Kontaktní osoba (první nájemník) musí mít telefon.')).toBeVisible()
+  await expect(page.getByText('Nájemník smlouvy musí mít telefon.')).toBeVisible()
   await page.getByLabel('E-mail', { exact: true }).fill('kristyna@example.test')
   await page.getByLabel('Telefon', { exact: true }).fill('+420 777 000 004')
   await page.getByRole('button', { name: 'Uložit nájemníka a smlouvu' }).click()
@@ -50,6 +50,20 @@ test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ pag
   const terms = page.getByRole('region', { name: 'Smlouva a dodatky' })
   await expect(terms.getByText('Měsíční položky od 1. 1. 2027')).toBeVisible()
   await expect(terms.getByText('21 000 Kč')).toBeVisible()
+
+  // The co-tenant is a detail of the lease (#78): edited here, not listed among the tenants.
+  await expect(terms).toContainText('Další nájemníci: Václav Dvořák')
+  await terms.getByRole('button', { name: 'Upravit další nájemníky' }).click()
+  const people = page.getByRole('dialog', { name: 'Další nájemníci' })
+  await people.getByRole('button', { name: 'Přidat dalšího nájemníka' }).click()
+  await people.getByRole('button', { name: 'Uložit' }).click()
+  await expect(people.getByText('Zadejte jméno a příjmení.')).toBeVisible()
+  await people.getByLabel('Další nájemník', { exact: true }).nth(1).fill('Ota Dvořák')
+  await expectAccessible(page)
+  await people.getByRole('button', { name: 'Uložit' }).click()
+  await expect(page.getByRole('status')).toContainText('Další nájemníci jsou uložení.')
+  await expect(terms).toContainText('Další nájemníci: Václav Dvořák, Ota Dvořák')
+  await expect(page.getByRole('main')).toContainText('Kristýna Dvořáková-Procházková, Václav Dvořák, Ota Dvořák')
 
   // Amendment: rent up from March, parking spot for March–June.
   await terms.getByRole('button', { name: 'Nový dodatek' }).click()
@@ -111,7 +125,11 @@ test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ pag
   // The tenant is a person with this lease, and the property lists her in its history.
   await page.getByRole('link', { name: 'Kristýna Dvořáková-Procházková' }).first().click()
   await expect(page.getByRole('heading', { name: 'Kristýna Dvořáková-Procházková' })).toBeVisible()
-  await expect(page.getByText('spolu s Václav Dvořák')).toBeVisible()
+  await expect(page.getByText('spolu s Václav Dvořák, Ota Dvořák')).toBeVisible()
+  await page.goto('/najemnici')
+  await expect(page.getByRole('link', { name: 'Kristýna Dvořáková-Procházková' })).toBeVisible()
+  await expect(page.getByText('Václav Dvořák')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Kristýna Dvořáková-Procházková' }).click()
   await page.getByRole('link', { name: unit, exact: true }).click()
   await expect(page.getByRole('heading', { name: unit })).toBeVisible()
   const history = page.getByRole('region', { name: 'Historie nájemníků' })

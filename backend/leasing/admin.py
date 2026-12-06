@@ -5,6 +5,7 @@ from .models import (
     AmendmentChange,
     ChargeRule,
     Lease,
+    LeaseCoTenant,
     LeaseDocument,
     Property,
     Tenant,
@@ -41,13 +42,17 @@ class ChargeRuleInline(admin.TabularInline):
     readonly_fields = ["amendment"]
 
 
+class LeaseCoTenantInline(admin.TabularInline):
+    model = LeaseCoTenant
+    extra = 0
+
+
 @admin.register(Lease)
 class LeaseAdmin(admin.ModelAdmin):
     list_display = ["__str__", "start_date", "end_date", "status", "organization"]
     list_filter = ["organization", "status"]
-    search_fields = ["tenants__name", "property__name", "variable_symbol"]
-    filter_horizontal = ["tenants"]
-    inlines = [ChargeRuleInline]
+    search_fields = ["tenant__name", "property__name", "variable_symbol"]
+    inlines = [ChargeRuleInline, LeaseCoTenantInline]
 
 
 class AmendmentChangeInline(admin.TabularInline):

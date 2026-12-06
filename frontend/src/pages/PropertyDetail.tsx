@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Notice, PageHeader, Panel } from '../components/app-ui'
-import { LeaseStatusBadge, OccupancyBadge, TenantLinks, leasePeriod, propertyKindLabel } from '../components/domain'
+import { LeaseStatusBadge, OccupancyBadge, TenantLink, leasePeriod, propertyKindLabel } from '../components/domain'
 import { useBreadcrumbs } from '../components/Layout'
 import { ListingCard, PropertyParameters, PropertyPhotos } from '../components/PropertyListing'
 import type { PropertyDetail as PropertyDetailData } from '../lib/types'
@@ -99,7 +99,7 @@ export function PropertyDetail() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-lg">
-                  <TenantLinks tenants={current.tenants} />
+                  <TenantLink tenant={current.tenant} names={current.tenant_names} />
                 </p>
                 <p className="text-muted-foreground">{leasePeriod(current)}</p>
               </div>
@@ -147,7 +147,7 @@ export function PropertyDetail() {
                 {prop.leases.map((lease) => (
                   <TableRow key={lease.id}>
                     <TableCell className="py-3 pl-3 whitespace-normal">
-                      <TenantLinks tenants={lease.tenants} />
+                      <TenantLink tenant={lease.tenant} names={lease.tenant_names} />
                       <p className="text-sm text-muted-foreground tabular sm:hidden">{leasePeriod(lease)}</p>
                     </TableCell>
                     <TableCell className="hidden tabular sm:table-cell">{leasePeriod(lease)}</TableCell>

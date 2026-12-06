@@ -21,27 +21,25 @@ def test_lease_needs_a_tenant(pilot):
         format="json",
     )
     assert response.status_code == 400
-    assert "tenants" in response.data
+    assert "tenant" in response.data
 
 
-def test_lease_with_existing_and_new_cotenant(pilot):
+def test_lease_with_existing_tenant_and_a_cotenant(pilot):
     p = pilot
     response = p["client"].post(
         org_url(p, "leases/"),
         {
             "property": p["parking"].pk,
-            "tenants": [p["tenant"].pk],
-            "new_tenants": [{"name": "  Václav Dvořák ", "phone": "+420 600 000 003"}],
+            "tenant": p["tenant"].pk,
+            "co_tenants": [{"name": "  Václav Dvořák ", "phone": "+420 600 000 003"}],
             "start_date": "2027-01-01",
         },
         format="json",
     )
     assert response.status_code == 201, response.data
     assert response.data["tenant_names"] == "Jana Nováková, Václav Dvořák"
-    assert [t for t in response.data["tenants"]] == [
-        p["tenant"].pk,
-        Tenant.objects.get(name="Václav Dvořák").pk,
-    ]
+    assert response.data["tenant"] == p["tenant"].pk
+    assert not Tenant.objects.filter(name__contains="Dvořák").exists()
     # Jana now has two leases.
     assert p["tenant"].leases.count() == 2
 
@@ -70,14 +68,14 @@ def test_tenant_list_shows_leases_and_debt(pilot):
 def test_property_history_and_occupancy(pilot):
     p = pilot
     flat = p["lease"].property
-    former = Lease.objects.create(
+    Lease.objects.create(
         organization=p["org"],
         property=flat,
+        tenant=Tenant.objects.create(organization=p["org"], name="Tomáš Beneš"),
         start_date=dt.date(2024, 3, 1),
         end_date=dt.date(2025, 12, 31),
         status=Lease.Status.ENDED,
     )
-    former.tenants.add(Tenant.objects.create(organization=p["org"], name="Tomáš Beneš"))
 
     detail = p["client"].get(org_url(p, f"properties/{flat.pk}/")).data
     assert detail["occupancy"] == "occupied"
@@ -147,7 +145,7 @@ def test_tenants_are_isolated_per_organization(pilot, outsider):
     prop = Property.objects.create(organization=outsider["org"], name="Byt 1A")
     response = c.post(
         f"/api/orgs/{outsider['org'].pk}/leases/",
-        {"property": prop.pk, "tenants": [pilot["tenant"].pk], "start_date": "2027-01-01"},
+        {"property": prop.pk, "tenant": pilot["tenant"].pk, "start_date": "2027-01-01"},
         format="json",
     )
-    assert response.status_code == 400 and "tenants" in response.data
+    assert response.status_code == 400 and "tenant" in response.data

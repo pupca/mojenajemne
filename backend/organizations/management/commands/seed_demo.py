@@ -92,11 +92,17 @@ class Command(BaseCommand):
             name="Stání G12",
             defaults={"address": "Pod Dvorem 12, Praha", "kind": Property.Kind.PARKING},
         )
+        jana, _ = Tenant.objects.get_or_create(
+            organization=pilot,
+            name="Jana Nováková",
+            defaults={"email": mail("jana.novakova@example.test"), "phone": "+420 600 000 001"},
+        )
         lease, created = Lease.objects.get_or_create(
             organization=pilot,
             property=flat,
             start_date=dt.date(2026, 1, 1),
             defaults={
+                "tenant": jana,
                 "status": Lease.Status.ACTIVE,
                 "due_day": 15,
                 "variable_symbol": "2026002",
@@ -105,13 +111,7 @@ class Command(BaseCommand):
             },
         )
         if created:
-            jana, _ = Tenant.objects.get_or_create(
-                organization=pilot,
-                name="Jana Nováková",
-                defaults={"email": mail("jana.novakova@example.test"), "phone": "+420 600 000 001"},
-            )
-            lease.tenants.add(jana)
-            # Demo tenant portal account for the contact person of Byt 2B.
+            # Demo tenant portal account for the tenant of Byt 2B.
             jana.user = user("jana.novakova@example.test", "Jana", "Nováková")
             jana.save(update_fields=["user"])
             for key, kind, label, amount in [
@@ -129,11 +129,17 @@ class Command(BaseCommand):
                 )
 
         # A former tenant of the same flat, so the flat has a history.
-        former, created = Lease.objects.get_or_create(
+        tomas, _ = Tenant.objects.get_or_create(
+            organization=pilot,
+            name="Tomáš Beneš",
+            defaults={"email": mail("tomas.benes@example.test"), "phone": "+420 600 000 002"},
+        )
+        Lease.objects.get_or_create(
             organization=pilot,
             property=flat,
             start_date=dt.date(2024, 3, 1),
             defaults={
+                "tenant": tomas,
                 "end_date": dt.date(2025, 12, 31),
                 "status": Lease.Status.ENDED,
                 "due_day": 15,
@@ -141,13 +147,6 @@ class Command(BaseCommand):
                 "bank_account": "19-2000145399/0800",
             },
         )
-        if created:
-            tomas, _ = Tenant.objects.get_or_create(
-                organization=pilot,
-                name="Tomáš Beneš",
-                defaults={"email": mail("tomas.benes@example.test"), "phone": "+420 600 000 002"},
-            )
-            former.tenants.add(tomas)
 
         # A vacant flat with listing parameters and generated (synthetic) photos.
         vacant, _ = Property.objects.get_or_create(
@@ -242,11 +241,17 @@ class Command(BaseCommand):
         prop, _ = Property.objects.get_or_create(
             organization=org, name=name, defaults=property_defaults
         )
+        person, _ = Tenant.objects.get_or_create(
+            organization=org,
+            name=tenant[0],
+            defaults={"email": tenant[1], "phone": "+420 600 000 100"},
+        )
         lease, created = Lease.objects.get_or_create(
             organization=org,
             property=prop,
             start_date=start,
             defaults={
+                "tenant": person,
                 "end_date": end,
                 "status": Lease.Status.ACTIVE,
                 "due_day": 15,
@@ -256,12 +261,6 @@ class Command(BaseCommand):
         )
         if not created:
             return
-        person, _ = Tenant.objects.get_or_create(
-            organization=org,
-            name=tenant[0],
-            defaults={"email": tenant[1], "phone": "+420 600 000 100"},
-        )
-        lease.tenants.add(person)
         for key, kind, label, amount in rules:
             ChargeRule.objects.create(
                 organization=org,

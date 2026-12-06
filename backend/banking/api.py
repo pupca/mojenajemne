@@ -77,7 +77,7 @@ class BankTransactionViewSet(
         qs = (
             BankTransaction.objects.filter(organization=self.organization)
             .select_related("suggested_lease__property", "payment__lease__property")
-            .prefetch_related("suggested_lease__tenants", "payment__lease__tenants")
+            .select_related("suggested_lease__tenant", "payment__lease__tenant")
         )
         if self.action != "list":
             return qs

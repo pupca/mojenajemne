@@ -98,7 +98,7 @@ def test_start_through_the_api(pilot, outsider):
         leases,
         {
             "property": p["parking"].pk,
-            "tenants": [p["tenant"].pk],
+            "tenant": p["tenant"].pk,
             "start_date": month_start(today).isoformat(),
             "initial_rules": [{"kind": "rent", "label": "Nájemné", "amount": 1_500 * KC}],
         },
@@ -132,7 +132,7 @@ def test_created_as_active_issues_right_away(pilot):
         f"/api/orgs/{p['org'].pk}/leases/",
         {
             "property": p["parking"].pk,
-            "tenants": [p["tenant"].pk],
+            "tenant": p["tenant"].pk,
             "start_date": month_start(today).isoformat(),
             "status": "active",
             "initial_rules": [{"kind": "rent", "label": "Nájemné", "amount": 1_500 * KC}],

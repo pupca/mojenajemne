@@ -57,7 +57,7 @@ def test_month_numbers_and_worklist_order(pilot):
         51,
     )
     assert overdue["lease"] == p["lease"].pk
-    assert overdue["tenants"] == [{"id": p["tenant"].pk, "name": "Jana Nováková"}]
+    assert overdue["tenant"] == {"id": p["tenant"].pk, "name": "Jana Nováková"}
     assert [row["amount"] for row in data["recent_payments"]] == [20_000 * KC, 140_000 * KC]
 
     # December's cash is the January rent (due 15 December). Not issued yet: nothing is
@@ -102,16 +102,17 @@ def test_upcoming_events_and_ignored_drafts(pilot):
         effective_from=dt.date(2027, 1, 1),
         status=Amendment.Status.CONFIRMED,
     )
-    starting = Lease.objects.create(
-        organization=p["org"],
-        property=p["parking"],
-        start_date=dt.date(2026, 12, 20),
-        status=Lease.Status.ACTIVE,
-    )
-    starting.tenants.add(p["tenant"])
     Lease.objects.create(
         organization=p["org"],
         property=p["parking"],
+        tenant=p["tenant"],
+        start_date=dt.date(2026, 12, 20),
+        status=Lease.Status.ACTIVE,
+    )
+    Lease.objects.create(
+        organization=p["org"],
+        property=p["parking"],
+        tenant=p["tenant"],
         start_date=dt.date(2026, 12, 6),
         status=Lease.Status.DRAFT,
     )

@@ -64,15 +64,15 @@ def test_wizard_saves_the_details_of_every_person(pilot):
         {
             "property": p["parking"].pk,
             "start_date": "2027-01-01",
-            "new_tenants": [
-                {
-                    "name": "Olena Kovalenko",
-                    "email": "olena@example.test",
-                    "phone": "+380 50 000 0000",
-                    "id_kind": "passport",
-                    "id_number": "FX000001",
-                    "birth_date": "1995-02-03",
-                },
+            "new_tenant": {
+                "name": "Olena Kovalenko",
+                "email": "olena@example.test",
+                "phone": "+380 50 000 0000",
+                "id_kind": "passport",
+                "id_number": "FX000001",
+                "birth_date": "1995-02-03",
+            },
+            "co_tenants": [
                 {"name": "Taras Kovalenko", "permanent_address": "Krátká 2, 110 00 Praha 1"},
             ],
         },
@@ -85,21 +85,20 @@ def test_wizard_saves_the_details_of_every_person(pilot):
         "FX000001",
         "1995-02-03",
     )
-    assert Tenant.objects.get(name="Taras Kovalenko").permanent_address.startswith("Krátká")
+    assert response.data["co_tenants"][0]["permanent_address"].startswith("Krátká")
+    assert not Tenant.objects.filter(name="Taras Kovalenko").exists()
 
     refused = p["client"].post(
         f"/api/orgs/{p['org'].pk}/leases/",
         {
             "property": p["parking"].pk,
             "start_date": "2027-01-01",
-            "new_tenants": [
-                {"name": "A", "email": "a@example.test", "phone": "1"},
-                {"name": "B", "id_kind": "birth_number", "id_number": "x"},
-            ],
+            "new_tenant": {"name": "A", "email": "a@example.test", "phone": "1"},
+            "co_tenants": [{"name": "B", "id_kind": "birth_number", "id_number": "x"}],
         },
         format="json",
     )
-    assert refused.status_code == 400 and "id_number" in refused.data["new_tenants"][1]
+    assert refused.status_code == 400 and "id_number" in refused.data["co_tenants"][0]
 
 
 @pytest.mark.parametrize(
@@ -151,18 +150,20 @@ def test_wizard_fills_in_the_birth_date(pilot):
         {
             "property": p["parking"].pk,
             "start_date": "2027-01-01",
-            "new_tenants": [
-                {
-                    "name": "Petra Malá",
-                    "email": "petra@example.test",
-                    "phone": "1",
-                    "id_kind": "birth_number",
-                    "id_number": "8551011234",
-                    "birth_date": None,
-                }
+            "new_tenant": {
+                "name": "Petra Malá",
+                "email": "petra@example.test",
+                "phone": "1",
+                "id_kind": "birth_number",
+                "id_number": "8551011234",
+                "birth_date": None,
+            },
+            "co_tenants": [
+                {"name": "Pavel Malý", "id_kind": "birth_number", "id_number": "8001011234"}
             ],
         },
         format="json",
     )
     assert response.status_code == 201, response.data
     assert str(Tenant.objects.get(name="Petra Malá").birth_date) == "1985-01-01"
+    assert response.data["co_tenants"][0]["birth_date"] == "1980-01-01"

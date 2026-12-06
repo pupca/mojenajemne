@@ -1,6 +1,6 @@
 """Tenant portal API under /api/portal/.
 
-A portal user sees only the leases where their tenant record is the contact person; every
+A portal user sees only the leases where their tenant record is the lease tenant; every
 lookup goes through `_leases(user)`, so another lease is reported as not found.
 """
 
@@ -42,8 +42,8 @@ def _page(request, items) -> dict:
 
 
 def _leases(user):
-    return Lease.objects.filter(contact__user=user).select_related(
-        "property", "organization", "contact"
+    return Lease.objects.filter(tenant__user=user).select_related(
+        "property", "organization", "tenant"
     )
 
 
@@ -97,7 +97,7 @@ def lease_detail(request, lease_id):
     return Response(
         {
             **_lease_summary(lease),
-            "tenant_name": lease.contact.name,
+            "tenant_name": lease.tenant.name,
             "due_day": lease.due_day,
             "bank_account": lease.bank_account,
             "variable_symbol": lease.variable_symbol,

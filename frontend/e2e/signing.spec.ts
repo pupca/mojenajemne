@@ -97,7 +97,7 @@ test('nájemník podepíše smlouvu v portálu a pronajímatel v aplikaci', asyn
   // The table offers the request right in the row; the dialog opens on it.
   await item.getByRole('button', { name: `Vyžádat podpis: ${title}` }).click()
   const dialog = page.getByRole('dialog', { name: title })
-  await expect(dialog).toContainText('kontaktní osoba Tereza Malá v portálu nájemníka')
+  await expect(dialog).toContainText('nájemník Tereza Malá v portálu nájemníka')
   await expect(dialog.getByLabel('Podepsat hned za pronajímatele')).not.toBeChecked()
   await expectAccessible(page)
   await dialog.getByRole('button', { name: 'Odeslat k podpisu' }).click()
