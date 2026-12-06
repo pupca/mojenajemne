@@ -14,7 +14,13 @@ import { cn } from '@/lib/utils'
 import { formatCzk } from '../lib/format'
 import type { MonthStatus } from '../lib/types'
 
-const VARIANT = { primary: 'default', secondary: 'outline', ghost: 'ghost', link: 'link', danger: 'destructive' } as const
+const VARIANT = {
+  primary: 'default',
+  secondary: 'outline',
+  ghost: 'ghost',
+  link: 'link',
+  danger: 'destructive',
+} as const
 
 /** shadcn Button with the app's variant names and a comfortable default height. */
 export function Button({
@@ -115,13 +121,21 @@ export const TONE = {
   brand: 'bg-brand text-brand-foreground',
 } as const
 
-export function ToneBadge({ tone, children, className }: { tone: keyof typeof TONE; children: ReactNode; className?: string }) {
+export function ToneBadge({
+  tone,
+  children,
+  className,
+}: {
+  tone: keyof typeof TONE
+  children: ReactNode
+  className?: string
+}) {
   return <Badge className={cn('h-6 px-2.5 text-[0.8rem]', TONE[tone], className)}>{children}</Badge>
 }
 
 const STATUS: Record<MonthStatus, { label: string; tone: keyof typeof TONE }> = {
   paid: { label: 'Zaplaceno', tone: 'success' },
-  partially_paid: { label: 'Částečně uhrazeno', tone: 'warning' },
+  partially_paid: { label: 'Částečně uhrazeno', tone: 'info' },
   partially_paid_overdue: { label: 'Částečně uhrazeno · po splatnosti', tone: 'danger' },
   overdue: { label: 'Po splatnosti', tone: 'danger' },
   due: { label: 'Čeká na úhradu', tone: 'info' },
@@ -145,7 +159,15 @@ export function Notice({ tone, children }: { tone: 'success' | 'danger'; childre
   )
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string
+  description?: ReactNode
+  actions?: ReactNode
+}) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1">

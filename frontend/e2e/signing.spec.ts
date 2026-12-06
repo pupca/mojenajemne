@@ -165,10 +165,12 @@ test('portál nájemnice: přehled, zaplatit, platby po měsících a dokumenty'
   await signIn(page, demo.email('jana.novakova@example.test'), '/')
   await expect(page.getByRole('heading', { name: 'Byt 2B', level: 1 })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Měsíční platba', level: 3 })).toBeVisible()
-  // One button pays: the debt, or with nothing owed the monthly payment (#66), with the QR inside (#103).
+  // One button pays: what is overdue, the next payment, or with nothing to pay the monthly payment (#66), with the QR inside (#103).
   await page.getByRole('button', { name: /^Zaplatit( měsíční platbu)?$/ }).click()
   const pay = page.getByRole('dialog', { name: /^Zaplatit/ })
-  await expect(pay.getByRole('img', { name: /^QR platba na (dlužnou částku|měsíční platbu)$/ })).toBeVisible()
+  await expect(
+    pay.getByRole('img', { name: /^QR platba na (dlužnou částku|příští platbu|měsíční platbu)$/ }),
+  ).toBeVisible()
   await expect(pay.getByRole('button', { name: 'Zkopírovat variabilní symbol' })).toBeVisible()
   await expectAccessible(page)
   await pay.getByRole('button', { name: 'Zavřít' }).first().click()
@@ -200,15 +202,13 @@ test('portál stránkuje dokumenty po deseti', async ({ page, browser, freshDemo
   await page.getByRole('region', { name: 'Dokumenty' }).getByRole('button', { name: 'Nahrát dokumenty' }).click()
   const upload = page.getByRole('dialog', { name: 'Nahrát dokumenty' })
   await upload.getByLabel('Typ').selectOption('other')
-  await upload
-    .getByLabel('Soubory')
-    .setInputFiles(
-      Array.from({ length: 11 }, (_, n) => ({
-        name: `Příloha ${n} ${id}.pdf`,
-        mimeType: 'application/pdf',
-        buffer: PDF,
-      })),
-    )
+  await upload.getByLabel('Soubory').setInputFiles(
+    Array.from({ length: 11 }, (_, n) => ({
+      name: `Příloha ${n} ${id}.pdf`,
+      mimeType: 'application/pdf',
+      buffer: PDF,
+    })),
+  )
   await upload.getByRole('button', { name: 'Nahrát', exact: true }).click()
   await expect(upload).toBeHidden()
 

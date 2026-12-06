@@ -130,11 +130,20 @@ function Overview() {
   }, [lease])
 
   const monthlyTotal = lease.monthly.reduce((sum, m) => sum + m.amount, 0)
+  // An issued charge is not a debt until its due date passes: only overdue money is "dlužná".
+  const overdue = lease.overdue > 0
+  const upcoming = lease.outstanding - lease.overdue
+  const payFor =
+    lease.qr_for === 'monthly'
+      ? { title: 'Zaplatit měsíční platbu', qr: 'QR platba na měsíční platbu' }
+      : overdue
+        ? { title: 'Zaplatit dlužnou částku', qr: 'QR platba na dlužnou částku' }
+        : { title: 'Zaplatit příští platbu', qr: 'QR platba na příští platbu' }
   const rent: PayTarget = {
-    title: lease.qr_for === 'monthly' ? 'Zaplatit měsíční platbu' : 'Zaplatit dlužnou částku',
+    title: payFor.title,
     amount: lease.qr_amount ?? (lease.outstanding || monthlyTotal),
     qr: lease.qr_payment,
-    qrLabel: lease.qr_for === 'monthly' ? 'QR platba na měsíční platbu' : 'QR platba na dlužnou částku',
+    qrLabel: payFor.qr,
     account: lease.bank_account,
     variableSymbol: lease.variable_symbol,
   }
@@ -164,16 +173,26 @@ function Overview() {
         </ActionCard>
       )}
 
-      {lease.outstanding > 0 ? (
-        <ActionCard id="pay-heading" title="K úhradě" tone={lease.overdue > 0 ? 'danger' : 'warning'}>
-          <p className="font-display text-4xl font-extrabold tabular">{formatCzk(lease.outstanding)}</p>
+      {overdue ? (
+        <ActionCard id="pay-heading" title="Po splatnosti" tone="danger">
+          <p className="font-display text-4xl font-extrabold tabular">{formatCzk(lease.overdue)}</p>
           <p>
-            {lease.overdue > 0
-              ? `Po splatnosti ${formatCzk(lease.overdue)}.`
-              : lease.next_due && `Nejbližší splatnost ${formatDate(lease.next_due.date)}.`}
+            Zaplaťte prosím co nejdřív.
+            {upcoming > 0 &&
+              lease.next_due &&
+              ` Spolu s příští platbou splatnou ${formatDate(lease.next_due.date)} je to ${formatCzk(lease.outstanding)}.`}
           </p>
           {canPay && <Button onClick={() => pay(rent)}>Zaplatit</Button>}
         </ActionCard>
+      ) : lease.outstanding > 0 ? (
+        <Panel aria-labelledby="pay-heading" className="space-y-3">
+          <h2 id="pay-heading" className="font-display text-lg font-bold">
+            Příští platba
+          </h2>
+          <p className="font-display text-4xl font-extrabold tabular">{formatCzk(lease.outstanding)}</p>
+          {lease.next_due && <p className="text-muted-foreground">Splatná do {formatDate(lease.next_due.date)}.</p>}
+          {canPay && <Button onClick={() => pay(rent)}>Zaplatit</Button>}
+        </Panel>
       ) : (
         <Panel aria-labelledby="pay-heading" className="space-y-3">
           <h2 id="pay-heading" className="font-display text-lg font-bold">
