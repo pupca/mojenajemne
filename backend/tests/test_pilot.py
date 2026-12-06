@@ -178,5 +178,5 @@ def test_qr_payment_for_outstanding_amount(pilot):
     pay(p, "2026-12-10", 20_000 * KC)
     data = balance(p)
     assert data["qr_payment"] == (
-        "SPA*1.0*ACC:CZ6508000000192000145399*AM:8000.00*CC:CZK*MSG:Najem Byt 2B*X-VS:2026002"
+        "SPD*1.0*ACC:CZ6508000000192000145399*AM:8000.00*CC:CZK*MSG:Najem Byt 2B*X-VS:2026002"
     )
