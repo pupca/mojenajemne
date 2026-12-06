@@ -69,7 +69,7 @@ def decide(organization, notice: airbank.Notice, verified: bool) -> tuple[str, L
         for lease in Lease.objects.filter(organization=organization)
         .exclude(status=Lease.Status.DRAFT)
         .select_related("property")
-        .prefetch_related("tenants")
+        .select_related("tenant")
         if accounts.normalize(lease.bank_account) == own
     ]
     paid_before = _leases_paid_from(organization, notice.counter_account)

@@ -35,13 +35,16 @@ def _send_all() -> list[tuple[str, object]]:
     )
     Membership.objects.create(user=owner, organization=org, role=Membership.Role.OWNER)
     flat = Property.objects.create(organization=org, name="Byt 2B", address="Pod Dvorem 12")
-    lease = Lease.objects.create(
-        organization=org, property=flat, start_date=dt.date(2026, 6, 1), variable_symbol="2026002"
-    )
     tenant = Tenant.objects.create(
         organization=org, name="Jana Nováková", email="jana@example.test"
     )
-    lease.tenants.add(tenant)
+    lease = Lease.objects.create(
+        organization=org,
+        property=flat,
+        tenant=tenant,
+        start_date=dt.date(2026, 6, 1),
+        variable_symbol="2026002",
+    )
     document = LeaseDocument(organization=org, lease=lease, title="Dodatek č. 1 – nové nájemné")
 
     sent = []

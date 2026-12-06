@@ -7,7 +7,7 @@ from .models import Charge, Deposit, Payment
 class ChargeAdmin(admin.ModelAdmin):
     list_display = ["label", "lease", "period", "due_date", "amount", "kind"]
     list_filter = ["organization", "kind", "period"]
-    search_fields = ["label", "lease__tenants__name"]
+    search_fields = ["label", "lease__tenant__name"]
     readonly_fields = ["rule", "created_at", "created_by"]
 
 

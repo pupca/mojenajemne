@@ -108,11 +108,8 @@ export function TenantDetail() {
                 </Link>
                 <p className="text-sm text-muted-foreground tabular">
                   {leasePeriod(lease)}
-                  {lease.tenants.length > 1 &&
-                    ` · spolu s ${lease.tenants
-                      .filter((t) => t.id !== tenant.id)
-                      .map((t) => t.name)
-                      .join(', ')}`}
+                  {lease.tenant_names !== lease.tenant.name &&
+                    ` · spolu s ${lease.tenant_names.slice(lease.tenant.name.length + 2)}`}
                 </p>
               </div>
               <div className="flex items-center gap-3">

@@ -7,6 +7,7 @@ import { FormShell } from './forms'
 import { Amount, Button, Field, Notice, Panel, SelectField } from './app-ui'
 import { PanelSkeleton } from './skeletons'
 import { LeaseEditDialog } from './LeaseEditDialog'
+import { CoTenantsDialog } from './LeasePeople'
 
 type Props = { orgId: string; lease: Lease; onChanged: (message: string) => Promise<void> | void }
 
@@ -511,15 +512,14 @@ function AmendmentReview({
   )
 }
 
-/** The one tenant the app talks to (e-mails, signatures, portal): always the first tenant (#58). */
+/** The tenant the app talks to (e-mails, signatures, portal) and the co-tenants (#78). */
 function ContactPerson({ orgId, lease, onChanged }: Props) {
   const [error, setError] = useState('')
   const [inviting, setInviting] = useState(false)
-  const contact = lease.contact_detail
-  if (!contact) return null
+  const [editing, setEditing] = useState(false)
+  const contact = lease.tenant_detail
 
   async function invite() {
-    if (!contact) return
     setError('')
     setInviting(true)
     try {
@@ -535,14 +535,33 @@ function ContactPerson({ orgId, lease, onChanged }: Props) {
   return (
     <div className="mt-4 space-y-2">
       <p>
-        <span className="text-muted-foreground">Kontaktní osoba:</span> <span className="font-medium">{contact.name}</span>
+        <span className="text-muted-foreground">Nájemník:</span> <span className="font-medium">{contact.name}</span>
         {contact.phone && <span className="text-muted-foreground"> · {contact.phone}</span>}
       </p>
       <p className="text-sm text-muted-foreground">
         {contact.email
           ? `E-maily a žádosti o podpis chodí na ${contact.email}.`
-          : 'Kontaktní osoba nemá e-mail. Doplňte ho u nájemníka, jinak ji nepůjde pozvat do portálu ani vyžádat podpis.'}
+          : 'Nájemník nemá e-mail. Doplňte ho v jeho detailu, jinak ho nepůjde pozvat do portálu ani vyžádat podpis.'}
       </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p>
+          <span className="text-muted-foreground">Další nájemníci:</span>{' '}
+          {lease.co_tenants.length ? lease.co_tenants.map((c) => c.name).join(', ') : 'žádní'}
+        </p>
+        <Button variant="secondary" size="sm" className="min-h-8" onClick={() => setEditing(true)}>
+          {lease.co_tenants.length ? 'Upravit další nájemníky' : 'Přidat dalšího nájemníka'}
+        </Button>
+      </div>
+      <CoTenantsDialog
+        orgId={orgId}
+        lease={lease}
+        open={editing}
+        onClose={() => setEditing(false)}
+        onSaved={async (message) => {
+          setEditing(false)
+          await onChanged(message)
+        }}
+      />
       {contact.email && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <span>

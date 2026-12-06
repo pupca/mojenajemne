@@ -42,17 +42,15 @@ export function leasePeriod(lease: Pick<LeaseSummary, 'start_date' | 'end_date'>
   return `${formatDate(lease.start_date)} – ${lease.end_date ? formatDate(lease.end_date) : 'dosud'}`
 }
 
-export function TenantLinks({ tenants }: { tenants: TenantRef[] }) {
+/** The tenant as a link, then the co-tenants (in `names`, after the tenant) as plain text. */
+export function TenantLink({ tenant, names }: { tenant: TenantRef; names?: string }) {
+  const others = names?.startsWith(tenant.name) ? names.slice(tenant.name.length) : ''
   return (
     <>
-      {tenants.map((t, i) => (
-        <span key={t.id}>
-          {i > 0 && ', '}
-          <Link to={`/najemnici/${t.id}`} className="font-medium text-primary hover:underline">
-            {t.name}
-          </Link>
-        </span>
-      ))}
+      <Link to={`/najemnici/${tenant.id}`} className="font-medium text-primary hover:underline">
+        {tenant.name}
+      </Link>
+      {others}
     </>
   )
 }

@@ -102,9 +102,9 @@ def request_signature(
             pdf.check_readable(handle)
     except pdf.UnreadablePdf as exc:
         raise SigningError(f"{exc} K podpisu nahrajte běžné PDF bez hesla.", 400) from exc
-    contact = document.lease.contact
-    if contact is None or not contact.email:
-        raise SigningError("Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.", 400)
+    contact = document.lease.tenant
+    if not contact.email:
+        raise SigningError("Nájemník smlouvy nemá e-mail. Doplňte ho v jeho detailu.", 400)
     if not document.published:  # The tenant reads and later keeps what they signed (#72).
         document.published = True
         document.save(update_fields=["published"])

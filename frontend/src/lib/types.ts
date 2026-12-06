@@ -74,7 +74,8 @@ export type LeaseSummary = {
   property: string
   property_name: string
   address: string
-  tenants: TenantRef[]
+  /** The tenant the app talks to; tenant_names adds the co-tenants. */
+  tenant: TenantRef
   tenant_names: string
   start_date: string
   end_date: string | null
@@ -142,6 +143,20 @@ export type Tenant = {
   portal_invited_at: string | null
 }
 
+/** A co-tenant of a lease: no account, no portal, only written into the contract. */
+export type CoTenant = {
+  id: string
+  name: string
+  email: string
+  phone: string
+  birth_date: string | null
+  id_kind: IdKind
+  id_number: string
+  permanent_address: string
+  delivery_address: string
+  vat_payer: boolean
+}
+
 export type AmendmentChange = {
   id?: string
   kind: 'set_amount' | 'add_item'
@@ -189,18 +204,19 @@ export type Lease = {
   property: string
   property_name: string
   address: string
-  tenants: string[]
-  tenant_names: string
-  tenant_list: TenantRef[]
-  contact: string | null
-  contact_detail: {
+  /** The one tenant the app talks to (e-mails, signatures, portal). */
+  tenant: string
+  tenant_detail: {
     id: string
     name: string
     email: string
     phone: string
     portal_status: PortalStatus
     portal_invited_at: string | null
-  } | null
+  }
+  /** Other people renting with the tenant: details of this lease only (#78). */
+  co_tenants: CoTenant[]
+  tenant_names: string
   start_date: string
   end_date: string | null
   status: LeaseStatus
@@ -276,7 +292,7 @@ export type OverviewItem = {
   property_name: string
   address: string
   lease: string | null
-  tenants: TenantRef[]
+  tenant: TenantRef | null
   amount: number | null
   date: string | null
   days: number | null

@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useBreadcrumbs } from '../components/Layout'
@@ -14,9 +13,8 @@ import { parseCzk } from '../lib/format'
 import type { ChargeRuleKind, Lease, Property, Tenant } from '../lib/types'
 import { PROPERTY_KINDS } from '../components/domain'
 import { useSession } from '../session'
-import { TenantContractFields } from '../components/TenantContractFields'
+import { CoTenantsEditor, PersonFields, type Person, person, personPayload } from '../components/LeasePeople'
 import { VariableSymbolField } from '../components/VariableSymbolField'
-import { type ContractDetails, detailsPayload, emptyDetails, withBirthDate } from '../lib/tenantDetails'
 
 const RULE_KINDS: [ChargeRuleKind, string][] = [
   ['rent', 'Nájemné'],
@@ -35,10 +33,6 @@ function nextMonthIso() {
   return new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleDateString('sv-SE')
 }
 
-type Person = { id: number; name: string; email: string; phone: string; details: ContractDetails }
-let nextPersonId = 1
-const person = (): Person => ({ id: nextPersonId++, name: '', email: '', phone: '', details: emptyDetails() })
-
 /** New tenant: the person (or an existing one), then the property and the lease terms. */
 export function TenantNew() {
   const [params] = useSearchParams()
@@ -49,8 +43,8 @@ export function TenantNew() {
   const orgBase = `/api/orgs/${organization?.id}/`
   const [tenants, setTenants] = useState<Tenant[]>([])
   const [tenantMode, setTenantMode] = useState<'new' | 'existing'>(presetTenant ? 'existing' : 'new')
-  const [people, setPeople] = useState<Person[]>(() => [person()])
-  const [openDetails, setOpenDetails] = useState<Set<number>>(() => new Set())
+  const [newTenant, setNewTenant] = useState<Person>(() => person())
+  const [coTenants, setCoTenants] = useState<Person[]>([])
   const [properties, setProperties] = useState<Property[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [propertyMode, setPropertyMode] = useState<'existing' | 'new'>('existing')
@@ -91,7 +85,10 @@ export function TenantNew() {
       else if (!r.label.trim()) local[`initial_rules.${i}.label`] = 'Zadejte popis položky.'
       else initialRules.push({ item_key: r.item_key, kind: r.kind, label: r.label.trim(), amount })
     })
-    if (tenantMode === 'new' && !people[0].name.trim()) local['new_tenants.0.name'] = 'Zadejte jméno a příjmení.'
+    if (tenantMode === 'new' && !newTenant.name.trim()) local['new_tenant.name'] = 'Zadejte jméno a příjmení.'
+    coTenants.forEach((p, i) => {
+      if (!p.name.trim()) local[`co_tenants.${i}.name`] = 'Zadejte jméno a příjmení.'
+    })
     if (Object.keys(local).length) {
       setErrors(local)
       return
@@ -105,12 +102,10 @@ export function TenantNew() {
       variable_symbol: text('variable_symbol'),
       bank_account: text('bank_account'),
       initial_rules: initialRules,
+      co_tenants: coTenants.map(personPayload),
     }
-    if (tenantMode === 'existing') payload.tenants = [String(form.get('tenant'))]
-    else
-      payload.new_tenants = people
-        .filter((p, i) => i === 0 || p.name.trim())
-        .map((p) => ({ name: p.name.trim(), email: p.email.trim(), phone: p.phone.trim(), ...detailsPayload(p.details) }))
+    if (tenantMode === 'existing') payload.tenant = String(form.get('tenant'))
+    else payload.new_tenant = personPayload(newTenant)
     if (propertyMode === 'existing') payload.property = (form.get('property') as string) || undefined
     else
       payload.new_property = {
@@ -170,7 +165,7 @@ export function TenantNew() {
           )}
           {tenantMode === 'existing' ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField label="Nájemník" name="tenant" id="tenant" defaultValue={presetTenant ?? tenants[0]?.id} error={errors.tenants}>
+              <SelectField label="Nájemník" name="tenant" id="tenant" defaultValue={presetTenant ?? tenants[0]?.id} error={errors.tenant}>
                 {tenants.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -179,91 +174,23 @@ export function TenantNew() {
               </SelectField>
             </div>
           ) : (
-            <ul className="space-y-4">
-              {people.map((p, i) => (
-                <li key={p.id} className="grid items-start gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0 sm:grid-cols-[1fr_1fr_12rem_auto]">
-                  <Field
-                    label={i === 0 ? 'Jméno a příjmení' : 'Spolunájemník'}
-                    id={`person-${p.id}-name`}
-                    autoComplete="off"
-                    value={p.name}
-                    onChange={(e) => setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))}
-                    error={errors[`new_tenants.${i}.name`] ?? (i === 0 ? errors.tenants : undefined)}
-                  />
-                  <Field
-                    label={i === 0 ? 'E-mail' : 'E-mail (nepovinné)'}
-                    id={`person-${p.id}-email`}
-                    type="email"
-                    required={i === 0}
-                    autoComplete="off"
-                    value={p.email}
-                    onChange={(e) => setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, email: e.target.value } : x)))}
-                    error={errors[`new_tenants.${i}.email`]}
-                  />
-                  <Field
-                    label={i === 0 ? 'Telefon' : 'Telefon (nepovinné)'}
-                    id={`person-${p.id}-phone`}
-                    type="tel"
-                    required={i === 0}
-                    autoComplete="off"
-                    value={p.phone}
-                    onChange={(e) => setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, phone: e.target.value } : x)))}
-                    error={errors[`new_tenants.${i}.phone`]}
-                  />
-                  {i > 0 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="text-muted-foreground sm:mt-5.5"
-                      aria-label={`Odebrat spolunájemníka ${p.name || i + 1}`}
-                      onClick={() => setPeople((ps) => ps.filter((x) => x.id !== p.id))}
-                    >
-                      <Trash2 aria-hidden="true" />
-                      <span className="sm:sr-only">Odebrat</span>
-                    </Button>
-                  ) : (
-                    <span className="hidden w-10 sm:block" />
-                  )}
-                  <Collapsible
-                    className="sm:col-span-4"
-                    // Opens by itself when the server finds a mistake inside.
-                    open={openDetails.has(p.id) || Object.keys(errors).some((k) => k.startsWith(`new_tenants.${i}.`) && !/\.(name|email|phone)$/.test(k))}
-                    onOpenChange={(open) =>
-                      setOpenDetails((s) => {
-                        const next = new Set(s)
-                        if (open) next.add(p.id)
-                        else next.delete(p.id)
-                        return next
-                      })
-                    }
-                  >
-                    <CollapsibleTrigger asChild>
-                      <Button type="button" variant="ghost" size="sm" className="group -ml-2 text-muted-foreground">
-                        <ChevronRight aria-hidden="true" className="transition-transform group-data-[state=open]:rotate-90" />
-                        Údaje do smlouvy (nepovinné)
-                      </Button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-3">
-                      <TenantContractFields
-                        idPrefix={`person-${p.id}`}
-                        value={p.details}
-                        onChange={(patch) =>
-                          setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, details: withBirthDate(x.details, patch) } : x)))
-                        }
-                        error={(field) => errors[`new_tenants.${i}.${field}`]}
-                      />
-                    </CollapsibleContent>
-                  </Collapsible>
-                </li>
-              ))}
-              <li>
-                <Button type="button" variant="secondary" onClick={() => setPeople((ps) => [...ps, person()])}>
-                  <Plus aria-hidden="true" />
-                  Přidat spolunájemníka
-                </Button>
-              </li>
-            </ul>
+            <PersonFields
+              value={newTenant}
+              onChange={(update) => setNewTenant(update)}
+              errors={{ ...errors, ...(errors.tenant ? { 'new_tenant.name': errors.tenant } : {}) }}
+              errorKey="new_tenant"
+              nameLabel="Jméno a příjmení"
+              contactRequired
+            />
           )}
+          <div className="space-y-2 border-t border-border pt-4">
+            <h3 className="font-semibold">Další nájemníci</h3>
+            <p className="text-sm text-muted-foreground">
+              Spolubydlící uvedení ve smlouvě. Nemají přístup do portálu ani nedostávají e-maily, píšou se jen do
+              smlouvy.
+            </p>
+            <CoTenantsEditor people={coTenants} setPeople={setCoTenants} errors={errors} />
+          </div>
         </Panel>
 
         <Panel className="space-y-4">

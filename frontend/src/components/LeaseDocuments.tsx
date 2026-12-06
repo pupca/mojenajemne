@@ -59,7 +59,7 @@ function canRequestSignature(doc: LeaseDocument) {
   return doc.content_type === 'application/pdf' && !doc.locked
 }
 
-export function LeaseDocuments({ base, contact }: { base: string; contact: Lease['contact_detail'] }) {
+export function LeaseDocuments({ base, contact }: { base: string; contact: Lease['tenant_detail'] }) {
   const url = `${base}documents/`
   const { data: documents, error, reload } = useApi<LeaseDocument[]>(url)
   const { data: amendments } = useApi<Amendment[]>(`${base}amendments/`)
@@ -309,7 +309,7 @@ function UploadDialog({
 }: {
   open: boolean
   url: string
-  contact: Lease['contact_detail']
+  contact: Lease['tenant_detail']
   amendments: Amendment[]
   onClose: () => void
   onUploaded: (message: string) => void
@@ -519,7 +519,7 @@ function UploadDialog({
                   ), vy v aplikaci. Dokument se zamkne a po podpisu půjde stáhnout jen podepsané PDF.
                 </p>
               ) : (
-                <Notice tone="danger">Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.</Notice>
+                <Notice tone="danger">Nájemník smlouvy nemá e-mail. Doplňte ho v jeho detailu.</Notice>
               )}
               <div className="flex min-h-11 items-center gap-2">
                 <Checkbox id="upload-sign-now" checked={signNow} onCheckedChange={(v) => setSignNow(v === true)} />

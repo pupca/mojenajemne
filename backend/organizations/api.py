@@ -22,8 +22,8 @@ def _me(user) -> dict:
         "email": user.email,
         "name": user.get_full_name() or user.get_username(),
         "is_staff": user.is_staff,
-        # Tenant portal: the user is the contact person of at least one lease.
-        "portal": Lease.objects.filter(contact__user=user).exists(),
+        # Tenant portal: the user is the tenant of at least one lease.
+        "portal": Lease.objects.filter(tenant__user=user).exists(),
         "organizations": [
             {"id": m.organization_id, "name": m.organization.name, "role": m.role}
             for m in memberships

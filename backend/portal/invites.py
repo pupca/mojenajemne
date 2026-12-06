@@ -1,6 +1,6 @@
 """Portal accounts for tenants.
 
-The lease's contact person logs into the tenant portal. A manager invites them (or the first
+The lease's tenant logs into the tenant portal. A manager invites them (or the first
 signature request does); the invitation creates an account without a password and e-mails a
 link to set one. Google login works too, for the same verified e-mail.
 """
@@ -67,7 +67,7 @@ def invite(tenant, document=None) -> None:
     tenant.portal_invited_at = timezone.now()
     tenant.save(update_fields=["user", "portal_invited_at"])
 
-    lease = tenant.contact_for.select_related("property", "organization").first()
+    lease = tenant.leases.select_related("property", "organization").first()
     organization = lease.organization.name if lease else tenant.organization.name
     paragraphs = [
         f"{b(organization)} vás zve do portálu nájemníka aplikace Moje nájemné.",

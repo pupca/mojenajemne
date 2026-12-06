@@ -68,7 +68,7 @@ export function DocumentDialog({
 }: {
   document: LeaseDocument | null
   url: string
-  contact: Lease['contact_detail']
+  contact: Lease['tenant_detail']
   onClose: () => void
   onChanged: () => Promise<void> | void
   /** Open straight on the signature request (the "Vyžádat podpis" button in the table). */
@@ -198,8 +198,8 @@ export function DocumentDialog({
                 <div className="space-y-3 rounded-lg p-4 ring-1 ring-border">
                   <p>
                     {contact?.email
-                      ? `Podepisují obě strany: kontaktní osoba ${contact.name} v portálu nájemníka, vy tady v aplikaci. Upozornění dostane na ${contact.email}${contact.portal_status === 'none' ? ' i s pozvánkou do portálu' : ''}.`
-                      : 'Kontaktní osoba smlouvy nemá e-mail. Doplňte ho u nájemníka.'}
+                      ? `Podepisují obě strany: nájemník ${contact.name} v portálu nájemníka, vy tady v aplikaci. Upozornění dostane na ${contact.email}${contact.portal_status === 'none' ? ' i s pozvánkou do portálu' : ''}.`
+                      : 'Nájemník smlouvy nemá e-mail. Doplňte ho v jeho detailu.'}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Od odeslání je dokument zamčený: nejde smazat, aby všichni podepsali stejný soubor. Po posledním

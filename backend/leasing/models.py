@@ -7,8 +7,6 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
 from django.db.models import F, Func, Q
-from django.db.models.signals import m2m_changed
-from django.dispatch import receiver
 
 from config.ids import uuid_pk
 from core.dates import add_months, due_date_in, month_start
@@ -151,16 +149,10 @@ class Lease(models.Model):
 
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="leases")
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="leases")
-    tenants = models.ManyToManyField(Tenant, related_name="leases", verbose_name="nájemníci")
-    # The one tenant the app talks to: e-mails, signatures and later the portal. Always one of
-    # `tenants` (kept so by `ensure_contact` whenever the tenants change).
-    contact = models.ForeignKey(
-        Tenant,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="contact_for",
-        verbose_name="kontaktní osoba",
+    # The one tenant the app talks to: e-mails, the portal, signatures, payments. Other people
+    # renting together are the lease's co-tenants, data of this lease only (#78).
+    tenant = models.ForeignKey(
+        Tenant, on_delete=models.PROTECT, related_name="leases", verbose_name="nájemník"
     )
     start_date = models.DateField("začátek")
     end_date = models.DateField("konec", null=True, blank=True)
@@ -197,17 +189,6 @@ class Lease(models.Model):
     def __str__(self) -> str:
         return f"{self.property.name} · {self.tenant_names}"
 
-    def ensure_contact(self) -> None:
-        """Keep the contact one of the tenants: the first tenant when unset or removed."""
-        ids = sorted(self.tenants.values_list("id", flat=True))
-        wanted = self.contact_id if self.contact_id in ids else (ids[0] if ids else None)
-        if wanted != self.contact_id:
-            self.contact_id = wanted
-            field = Lease._meta.get_field("contact")
-            if field.is_cached(self):
-                field.delete_cached_value(self)
-            Lease.objects.filter(pk=self.pk).update(contact_id=wanted)
-
     def charge_due_date(self, period: dt.date) -> dt.date:
         """When the charges for the month `period` are due. Rent is paid a month ahead: January
         is due on the due day in December. The first month is due on the day the lease starts."""
@@ -225,8 +206,36 @@ class Lease(models.Model):
     # `property` is a field on this model, so the decorator comes from builtins.
     @builtins.property
     def tenant_names(self) -> str:
-        # Ordered by id so co-tenants keep the order they were entered in.
-        return ", ".join(t.name for t in sorted(self.tenants.all(), key=lambda t: t.id))
+        """The tenant, then the co-tenants, as the contract lists them."""
+        return ", ".join([self.tenant.name, *(c.name for c in self.co_tenants.all())])
+
+
+class LeaseCoTenant(models.Model):
+    """Another person renting together with the tenant (#78): only details for the contract,
+    e.g. for a residence permit. Not a tenant of the organization; no portal, no e-mails."""
+
+    id = uuid_pk()
+    lease = models.ForeignKey(Lease, on_delete=models.CASCADE, related_name="co_tenants")
+    position = models.PositiveSmallIntegerField("pořadí", default=0)
+    name = models.CharField("jméno a příjmení", max_length=200)
+    email = models.EmailField("e-mail", blank=True)
+    phone = models.CharField("telefon", max_length=30, blank=True)
+    birth_date = models.DateField("datum narození", null=True, blank=True)
+    id_kind = models.CharField(
+        "druh dokladu", max_length=20, choices=Tenant.IdKind.choices, blank=True
+    )
+    id_number = models.CharField("číslo dokladu", max_length=30, blank=True)
+    permanent_address = models.CharField("trvalé bydliště", max_length=300, blank=True)
+    delivery_address = models.CharField("adresa pro doručování", max_length=300, blank=True)
+    vat_payer = models.BooleanField("plátce DPH", default=False)
+
+    class Meta:
+        verbose_name = "další nájemník"
+        verbose_name_plural = "další nájemníci"
+        ordering = ["position", "id"]
+
+    def __str__(self) -> str:
+        return self.name
 
 
 class Amendment(models.Model):
@@ -391,17 +400,3 @@ class LeaseDocument(models.Model):
 
     def __str__(self) -> str:
         return self.title
-
-
-@receiver(m2m_changed, sender=Lease.tenants.through)
-def _lease_tenants_changed(sender, instance, action, reverse, pk_set, **kwargs):
-    if action not in ("post_add", "post_remove", "post_clear"):
-        return
-    if reverse:  # Changed from the tenant's side: check every affected lease.
-        leases = Lease.objects.filter(pk__in=pk_set) if pk_set else instance.leases.all()
-        if action == "post_clear":
-            leases = Lease.objects.filter(contact=instance)
-        for lease in leases:
-            lease.ensure_contact()
-    else:
-        instance.ensure_contact()

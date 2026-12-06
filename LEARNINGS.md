@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — Datová migrace a změna tabulek v jedné transakci na PostgreSQL
+
+- **Příznak** — Migrace s `RunPython` (přesun a mazání řádků) a po ní `RemoveField` / `AlterField` spadla s `cannot ALTER TABLE "leasing_tenant" because it has pending trigger events`. SQLite ani testy bez migrace to neukážou.
+- **Příčina** — Django vytváří cizí klíče jako `DEFERRABLE INITIALLY DEFERRED`. Mazání v `RunPython` nechá v transakci čekající kontroly a PostgreSQL pak odmítne `ALTER TABLE` na dotčené tabulce.
+- **Prevence** — Na konci `RunPython` spusť `SET CONSTRAINTS ALL IMMEDIATE`, nebo datovou část dej do samostatné migrace. Datovou migraci testuj přes `MigrationExecutor` nad PostgreSQL (`django_db(transaction=True)`), migrace z běžné testovací databáze ji neprověří.
+- **Ověření** — Test migrace z #78 selhal s chybou výše a po `SET CONSTRAINTS ALL IMMEDIATE` prošel. Migrace se pak resetovaly na čisté `0001_initial`, takže test už v repozitáři není (PROGRESS, #78).
+
 ### 6. prosince 2026 — Skript přes SSM skončil po prvním `docker compose exec`
 
 - **Příznak** — Kontrolní skript poslaný přes SSM (`echo $B64 | base64 -d | bash`) vypsal jen výstup prvního příkazu, další příkazy neproběhly a chyba nebyla žádná.

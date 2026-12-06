@@ -12,6 +12,7 @@ from portal import invites
 
 from ..models import (
     Lease,
+    LeaseCoTenant,
     Tenant,
 )
 from .common import (
@@ -129,7 +130,7 @@ class TenantSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         attrs = clean_identity(attrs, self.instance)
-        if self.instance is not None and self.instance.contact_for.exists():
+        if self.instance is not None and self.instance.leases.exists():
             keys = ("email", "phone")
             merged = {key: attrs.get(key, getattr(self.instance, key)) for key in keys}
             if errors := missing_contact_fields(merged):
@@ -186,6 +187,24 @@ class NewTenantSerializer(serializers.Serializer):
         return clean_identity(attrs)
 
 
+class CoTenantSerializer(serializers.ModelSerializer):
+    """Another person renting together with the tenant: contract details only (#78)."""
+
+    id = serializers.UUIDField(read_only=True)
+
+    class Meta:
+        model = LeaseCoTenant
+        fields = ["id", "name", "email", "phone", *DETAIL_FIELDS]
+
+    def validate_name(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Zadejte jméno a příjmení.")
+        return value.strip()
+
+    def validate(self, attrs):
+        return clean_identity(attrs)
+
+
 class TenantViewSet(OrgModelViewSet):
     model = Tenant
     serializer_class = TenantSerializer
@@ -206,9 +225,9 @@ class TenantViewSet(OrgModelViewSet):
     def portal_invite(self, request, *args, **kwargs):
         """Gives the tenant access to the tenant portal and e-mails how to log in."""
         tenant = self.get_object()
-        if not tenant.contact_for.exists():
+        if not tenant.leases.exists():
             return Response(
-                {"detail": "Do portálu se zve kontaktní osoba smlouvy."},
+                {"detail": "Do portálu se zve nájemník se smlouvou."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         try:
