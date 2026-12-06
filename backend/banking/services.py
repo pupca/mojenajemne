@@ -398,3 +398,77 @@ def reopen(tx: BankTransaction, user) -> BankTransaction:
     tx.decided_at, tx.decided_by = None, None
     tx.save(update_fields=["status", "decided_at", "decided_by"])
     return tx
+
+
+RAW_LIMIT = 1_000_000  # characters of the original message kept for a rejected notice
+
+
+def record_rejected(raw: bytes, source: str, reason: str):
+    """Stores a refused notice once for Administrace (#94); repeated loads only touch it."""
+    import hashlib
+
+    from .models import RejectedNotice
+
+    digest = hashlib.sha256(raw).hexdigest()
+    subject = sender = ""
+    organization = None
+    try:
+        message = mail.read(raw, lambda *a, **k: None)
+        subject = message.subject
+        sender = message.sender_domain
+        organization = Organization.objects.filter(
+            inbound_token__in=mail.inbound_tokens(message)
+        ).first()
+    except Exception:  # noqa: BLE001 - an unreadable message is still worth keeping
+        pass
+    notice, created = RejectedNotice.objects.get_or_create(
+        digest=digest,
+        defaults={
+            "source": source,
+            "reason": reason[:300],
+            "subject": subject[:300],
+            "sender": sender[:300],
+            "organization": organization,
+            "raw": raw.decode("utf-8", errors="replace")[:RAW_LIMIT],
+        },
+    )
+    if not created:
+        notice.reason = reason[:300]
+        notice.save(update_fields=["reason", "last_seen_at"])
+    return notice
+
+
+def reprocess(notice, actor=None, request=None):
+    """Zpracovat znovu (#94): the normal ingest again; deduplicated, so safe to repeat.
+
+    Returns (notice, transaction or None). A failure keeps the notice with the new reason."""
+    from django.utils import timezone
+
+    from administration.models import AuditEntry, record
+
+    try:
+        tx, created = ingest(notice.raw.encode("utf-8"))
+    except BankError as exc:
+        notice.reason = str(exc)[:300]
+        notice.save(update_fields=["reason", "last_seen_at"])
+        record(
+            AuditEntry.Action.REPROCESS_NOTICE,
+            actor=actor,
+            organization=notice.organization,
+            detail=f"Znovu odmítnuto: {exc}",
+            request=request,
+        )
+        return notice, None
+    notice.resolved_at = timezone.now()
+    notice.transaction = tx
+    notice.organization = tx.organization
+    notice.save(update_fields=["resolved_at", "transaction", "organization", "last_seen_at"])
+    record(
+        AuditEntry.Action.REPROCESS_NOTICE,
+        actor=actor,
+        organization=tx.organization,
+        detail=("Zpracováno" if created else "Už načtené dříve")
+        + f": {tx.amount / 100:.2f} {tx.currency}, {tx.get_status_display()}",
+        request=request,
+    )
+    return notice, tx

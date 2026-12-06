@@ -221,6 +221,19 @@ class Command(BaseCommand):
             organization=other, name="Byt 1A", defaults={"address": "Na Kopci 3, Brno"}
         )
 
+        # Administrace → Avíza (#94): one refused e-mail sent to the pilot's notice address.
+        from banking.services import record_rejected
+
+        record_rejected(
+            (
+                f"Subject: {org_name('Akce tydne')}\r\nFrom: obchod@example.test\r\n"
+                f"To: {pilot.inbound_address}\r\nMessage-ID: <akce-{ns or 'demo'}@example.test>"
+                "\r\n\r\nSyntetický e-mail, žádné bankovní údaje."
+            ).encode(),
+            "inbox",
+            "Tento e-mail není avízo podporované banky (zatím umíme Air Bank).",
+        )
+
         if ns:
             # For the e2e fixtures: where the namespace's data is.
             ids = {

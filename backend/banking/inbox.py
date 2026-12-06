@@ -62,6 +62,7 @@ def fetch(directory: str | Path | None = None) -> dict[str, int]:
             _, created = services.ingest(claimed.read_bytes())
         except services.BankError as exc:
             log.warning("Bank notice %s not processed: %s", path.name, exc)
+            services.record_rejected(claimed.read_bytes(), "inbox", str(exc))
             counts["failed"] += 1
             os.replace(claimed, dirs["failed"] / path.name)
             continue
