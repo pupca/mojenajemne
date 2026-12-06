@@ -163,7 +163,33 @@ def cancel_payment(payment: Payment, reason: str, user=None) -> Payment:
     payment.cancelled_by = user
     payment.cancel_reason = reason.strip()
     payment.save(update_fields=["cancelled_at", "cancelled_by", "cancel_reason"])
+    _return_to_bank_queue(payment)
     return payment
+
+
+def _return_to_bank_queue(payment: Payment) -> None:
+    """A cancelled bank payment: its notice waits in the queue again, to credit it elsewhere."""
+    tx = getattr(payment, "bank_transaction", None)
+    if tx is None:
+        return
+    label = f"{payment.lease.property.name} ({payment.lease.tenant_names})" if payment.lease else ""
+    tx.status = "review"
+    tx.payment = None
+    tx.auto = False
+    tx.suggested_lease = None
+    tx.decided_at, tx.decided_by = None, None
+    tx.reason = f"Přiřazení ke smlouvě {label} bylo zrušeno: {payment.cancel_reason}"[:300]
+    tx.save(
+        update_fields=[
+            "status",
+            "payment",
+            "auto",
+            "suggested_lease",
+            "decided_at",
+            "decided_by",
+            "reason",
+        ]
+    )
 
 
 # --- Saldo --------------------------------------------------------------------------------------

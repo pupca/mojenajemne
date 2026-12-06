@@ -66,16 +66,17 @@ def test_account_numbers_compare_without_zeros_and_spaces():
 # Ingesting -----------------------------------------------------------------------------------
 
 
-def test_routes_by_address_and_proposes_the_lease_by_vs(pilot):
+def test_routes_by_address_and_credits_the_lease_by_vs(pilot):
     p = pilot
     tx, created = services.ingest(notice(address(p)))
     assert created and tx.organization == p["org"] and tx.verified
-    assert tx.status == "proposed" and tx.suggested_lease == p["lease"]
-    assert tx.amount == 28_000_00 and "VS 2026002 patří ke smlouvě Byt 2B" in tx.reason
+    assert tx.status == "matched" and tx.auto and tx.payment.lease == p["lease"]
+    assert tx.decided_by is None and tx.payment.recorded_by is None
+    assert tx.amount == 28_000_00 and "Připsáno podle VS 2026002 ke smlouvě Byt 2B" in tx.reason
     # The same e-mail again, or the same bank transaction under another Message-ID: no duplicate.
     assert services.ingest(notice(address(p)))[1] is False
     assert services.ingest(notice(address(p), message_id="<other@x>"))[1] is False
-    assert BankTransaction.objects.count() == 1
+    assert BankTransaction.objects.count() == 1 and Payment.objects.count() == 1
 
 
 def test_unknown_address_and_other_banks_are_rejected(pilot):
@@ -93,7 +94,7 @@ def test_unknown_address_and_other_banks_are_rejected(pilot):
         ({"direction": "out"}, "Odchozí platba"),
         ({"own": "1000000005/3030"}, "který není u žádné smlouvy"),
         ({"vs": "777"}, "VS 777 nepatří žádné smlouvě"),
-        ({"vs": ""}, "Platba bez VS z neznámého účtu"),
+        ({"vs": ""}, "Platba bez VS a účet plátce neznáme"),
     ],
 )
 def test_doubtful_notices_wait_for_the_manager(pilot, kwargs, reason):
@@ -112,16 +113,12 @@ def test_payer_account_from_history(pilot):
         counter_account="2000145399/0300",
     )
     tx, _ = services.ingest(notice(address(p), vs=""))
-    assert tx.status == "proposed" and tx.suggested_lease == p["lease"]
-    assert "z tohoto účtu se dřív platilo" in tx.reason
-    # VS of the lease but from an account that paid another lease: the manager decides.
-    other = services.lease_label(p["lease"])
-    Payment.objects.filter(lease=p["lease"]).update(counter_account="111/0100")
-    tx, _ = services.ingest(
-        notice(address(p), message_id="<n2@x>", ref="2", counter_account="111/0100", vs="999")
-    )
-    assert tx.status == "review"
-    assert other  # label helper works for the queue
+    assert tx.status == "matched" and tx.payment.lease == p["lease"]
+    assert "Platba bez VS, připsáno podle účtu plátce ke smlouvě Byt 2B" in tx.reason
+    # An unknown VS from a known account: credited by the account, the reason says so.
+    tx, _ = services.ingest(notice(address(p), message_id="<n2@x>", ref="2", vs="999"))
+    assert tx.status == "matched" and tx.payment.lease == p["lease"]
+    assert tx.reason.startswith("VS 999 nepatří žádné smlouvě, připsáno podle účtu plátce")
 
 
 # API -----------------------------------------------------------------------------------------
@@ -129,19 +126,27 @@ def test_payer_account_from_history(pilot):
 
 def test_upload_confirm_and_balance(pilot):
     p = pilot
-    upload = SimpleUploadedFile("avizo.eml", notice("someone@example.test"), "message/rfc822")
+    raw = notice("someone@example.test", vs="")
+    upload = SimpleUploadedFile("avizo.eml", raw, "message/rfc822")
     response = p["client"].post(url(p, "transactions/upload/"), {"file": upload})
     assert response.status_code == 201 and response.data["created"] is True
-    assert response.data["suggested_lease"]["label"] == "Byt 2B (Jana Nováková)"
+    assert response.data["status"] == "review" and response.data["auto"] is False
     tx_id = response.data["id"]
     assert [t["id"] for t in p["client"].get(url(p, "transactions/?open=1")).data] == [tx_id]
 
-    response = p["client"].post(url(p, f"transactions/{tx_id}/confirm/"), {}, format="json")
+    response = p["client"].post(
+        url(p, f"transactions/{tx_id}/confirm/"), {"lease": p["lease"].pk}, format="json"
+    )
     assert response.status_code == 200 and response.data["status"] == "matched"
+    assert response.data["auto"] is False and response.data["lease"]["label"] == (
+        "Byt 2B (Jana Nováková)"
+    )
     payment = Payment.objects.get()
     assert (payment.lease, payment.amount, payment.source) == (p["lease"], 28_000_00, "bank")
     assert payment.received_on == dt.date(2026, 12, 5) and "kód 100000000001" in payment.note
-    again = p["client"].post(url(p, f"transactions/{tx_id}/confirm/"), {}, format="json")
+    again = p["client"].post(
+        url(p, f"transactions/{tx_id}/confirm/"), {"lease": p["lease"].pk}, format="json"
+    )
     assert again.status_code == 409 and Payment.objects.count() == 1
     assert p["client"].get(url(p, "transactions/?open=1")).data == []
     assert p["client"].get(url(p, "transactions/")).data[0]["lease"]["id"] == p["lease"].pk
@@ -170,10 +175,12 @@ def test_upload_rejects_other_files(pilot):
 
 def test_other_organizations_cannot_see_or_confirm(pilot, outsider):
     p = pilot
-    tx, _ = services.ingest(notice(address(p)))
+    tx, _ = services.ingest(notice(address(p), vs="777"))
     assert outsider["client"].get(url(p, "transactions/")).status_code == 404
     other = f"/api/orgs/{outsider['org'].pk}/bank/transactions/{tx.pk}/confirm/"
     assert outsider["client"].post(other).status_code == 404
+    unmatch = f"/api/orgs/{outsider['org'].pk}/bank/transactions/{tx.pk}/unmatch/"
+    assert outsider["client"].post(unmatch).status_code == 404
     assert not Payment.objects.exists()
 
 
@@ -234,7 +241,7 @@ def test_fetch_from_mailbox(pilot):
     assert imap.fetch(client) == {"new": 1, "known": 1, "failed": 1}
     assert len(client.folders["Zpracovano"]) == 2 and len(client.folders["Nerozpoznano"]) == 1
     assert client.messages == {} and client.logged_out
-    assert BankTransaction.objects.get().status == "proposed"
+    assert BankTransaction.objects.get().status == "matched"
 
 
 def test_fetch_does_nothing_without_a_mailbox(settings):
@@ -266,7 +273,7 @@ def test_fetch_from_inbox_directory(pilot, tmp_path):
         "c",
     ]
     assert not list(new.iterdir()) and not list((tmp_path / "processing").iterdir())
-    assert BankTransaction.objects.get().status == "proposed"
+    assert BankTransaction.objects.get().status == "matched"
     # Running again finds nothing new.
     assert inbox.fetch(tmp_path) == {"new": 0, "known": 0, "failed": 0}
 

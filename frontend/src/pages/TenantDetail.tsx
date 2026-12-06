@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { FileText, Mail, Pencil, Phone, Plus } from 'lucide-react'
+import { FileText, Landmark, Mail, Pencil, Phone, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -65,6 +65,12 @@ export function TenantDetail() {
               </a>
             )}
             {!tenant.email && !tenant.phone && 'Bez kontaktu'}
+            {tenant.payment_account && (
+              <span className="inline-flex items-center gap-1.5 tabular">
+                <Landmark aria-hidden="true" className="size-4" />
+                Platí z účtu {tenant.payment_account}
+              </span>
+            )}
           </span>
         }
         actions={
@@ -178,6 +184,7 @@ function EditTenantDialog({
           name: text('name'),
           email: text('email'),
           phone: text('phone'),
+          payment_account: text('payment_account'),
           note: text('note'),
           ...detailsPayload(details),
         },
@@ -210,6 +217,14 @@ function EditTenantDialog({
             type="tel"
             defaultValue={tenant.phone}
             error={errors.phone}
+          />
+          <Field
+            label="Účet, ze kterého platí (nepovinné)"
+            name="payment_account"
+            id="edit-payment-account"
+            defaultValue={tenant.payment_account}
+            error={errors.payment_account}
+            placeholder="19-2000145399/0800 nebo IBAN"
           />
           <fieldset className="grid gap-3">
             <legend className="mb-3 font-semibold">Údaje do smlouvy (nepovinné)</legend>

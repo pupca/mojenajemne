@@ -1,14 +1,15 @@
-"""Bank notices -> BankTransaction -> (after the manager confirms) Payment.
+"""Bank notices -> BankTransaction -> Payment.
 
-For now every match is only proposed: the manager confirms each payment, so the rules can be
-checked for a cycle before anything is recorded automatically (requirements, Bankovní import).
+A clear incoming payment is credited automatically (#77): by its VS, or without a VS by the payer's
+known account. Everything else waits for the manager in the queue, with the reason.
 """
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from leasing.models import Lease
+from leasing.models import Lease, Tenant
+from ledger import services as ledger
 from ledger.models import Payment
 from organizations.models import Organization
 
@@ -37,24 +38,59 @@ def receiving_accounts(organization) -> set[str]:
     return {accounts.normalize(v) for v in values if v}
 
 
-def _leases_paid_from(organization, counter_account: str) -> set[int]:
-    """Leases this payer's account paid before (confirmed by a manager or typed in)."""
+def _tenants_paying_from(organization, counter_account: str) -> set:
+    """Tenants who pay from this account: typed in at the tenant, or seen on a payment before."""
     if not counter_account:
         return set()
     wanted = accounts.normalize(counter_account)
+    tenants = {
+        pk
+        for pk, acc in Tenant.objects.filter(organization=organization)
+        .exclude(payment_account="")
+        .values_list("pk", "payment_account")
+        if accounts.normalize(acc) == wanted
+    }
     rows = Payment.objects.filter(
         organization=organization, lease__isnull=False, cancelled_at__isnull=True
     ).exclude(counter_account="")
-    return {
-        lease
-        for lease, acc in rows.values_list("lease_id", "counter_account")
+    tenants |= {
+        tenant
+        for tenant, acc in rows.values_list("lease__tenant_id", "counter_account")
         if accounts.normalize(acc) == wanted
     }
+    return tenants
 
 
-def decide(organization, notice: airbank.Notice, verified: bool) -> tuple[str, Lease | None, str]:
-    """Status, proposed lease and the reason the manager sees."""
+def _debt(lease: Lease, today) -> tuple[int, object]:
+    """What the lease owes today and the due date of its oldest unpaid month (or None)."""
+    balance = ledger.lease_balance(lease, as_of=today, today=today)
+    unpaid = [row["due_date"] for row in balance["history"] if row["remaining"]]
+    return balance["outstanding"], min(unpaid, default=None)
+
+
+def _pick_by_debt(leases: list[Lease], amount: int, today) -> tuple[Lease | None, str]:
+    """Among one payer's leases: the one owing exactly the amount, else the oldest debt."""
+    debts = {lease.pk: _debt(lease, today) for lease in leases}
+    exact = [x for x in leases if debts[x.pk][0] == amount]
+    if len(exact) == 1:
+        return exact[0], "částka přesně odpovídá dluhu"
+    owing = [x for x in leases if debts[x.pk][1] is not None]
+    if not owing:
+        return None, ""
+    oldest = min(debts[x.pk][1] for x in owing)
+    first = [x for x in owing if debts[x.pk][1] == oldest]
+    if len(first) == 1:
+        return first[0], "má nejstarší nezaplacený předpis"
+    return None, ""
+
+
+def decide(
+    organization, notice: airbank.Notice, verified: bool, today=None
+) -> tuple[str, Lease | None, str]:
+    """Status (MATCHED = credit automatically, or REVIEW), the lease and the reason shown."""
     review = BankTransaction.Status.REVIEW
+    matched = BankTransaction.Status.MATCHED
+    today = today or timezone.localdate()
     if not verified:
         return review, None, "Avízo nemá platný podpis banky. Ověřte platbu v bankovnictví."
     if notice.direction == "out":
@@ -68,44 +104,48 @@ def decide(organization, notice: airbank.Notice, verified: bool) -> tuple[str, L
         lease
         for lease in Lease.objects.filter(organization=organization)
         .exclude(status=Lease.Status.DRAFT)
-        .select_related("property")
-        .select_related("tenant")
+        .select_related("property", "tenant")
         if accounts.normalize(lease.bank_account) == own
     ]
-    paid_before = _leases_paid_from(organization, notice.counter_account)
-    if notice.variable_symbol:
-        hits = [
-            x
-            for x in leases
-            if x.variable_symbol and _vs(x.variable_symbol) == _vs(notice.variable_symbol)
-        ]
+    payers = _tenants_paying_from(organization, notice.counter_account)
+    known = [x for x in leases if x.tenant_id in payers]
+    vs = notice.variable_symbol
+    if vs:
+        hits = [x for x in leases if x.variable_symbol and _vs(x.variable_symbol) == _vs(vs)]
         if len(hits) > 1:
-            return review, None, f"VS {notice.variable_symbol} má více smluv, vyberte správnou."
-        if not hits:
-            return review, None, f"VS {notice.variable_symbol} nepatří žádné smlouvě, vyberte ji."
-        lease = hits[0]
-        if paid_before and lease.pk not in paid_before:
-            return (
-                review,
-                lease,
-                (
-                    f"VS ukazuje na {lease_label(lease)}, ale z tohoto účtu se dřív platilo "
-                    "za jinou smlouvu. Ověřte, ke které platba patří."
-                ),
-            )
-        return (
-            BankTransaction.Status.PROPOSED,
-            lease,
-            (f"VS {notice.variable_symbol} patří ke smlouvě {lease_label(lease)}."),
-        )
-    known = [x for x in leases if x.pk in paid_before]
+            return review, None, f"VS {vs} má více smluv, vyberte správnou."
+        if hits:
+            lease = hits[0]
+            reason = f"Připsáno podle VS {vs} ke smlouvě {lease_label(lease)}."
+            others = [x for x in known if x.tenant_id != lease.tenant_id]
+            if others:
+                reason += f" Z tohoto účtu se dřív platilo za {lease_label(others[0])}."
+            return matched, lease, reason
+        prefix = f"VS {vs} nepatří žádné smlouvě"
+    else:
+        prefix = "Platba bez VS"
+    if not known:
+        return review, None, f"{prefix} a účet plátce neznáme, vyberte smlouvu."
     if len(known) == 1:
+        lease = known[0]
         return (
-            BankTransaction.Status.PROPOSED,
-            known[0],
-            (f"Bez VS, ale z tohoto účtu se dřív platilo za {lease_label(known[0])}."),
+            matched,
+            lease,
+            f"{prefix}, připsáno podle účtu plátce ke smlouvě {lease_label(lease)}.",
         )
-    return review, None, "Platba bez VS z neznámého účtu, vyberte smlouvu."
+    lease, why = _pick_by_debt(known, notice.amount, today)
+    if lease is None:
+        return (
+            review,
+            None,
+            f"{prefix}, účet plátce má více smluv a podle dluhu nejde vybrat. Vyberte smlouvu.",
+        )
+    return (
+        matched,
+        lease,
+        f"{prefix}, účet plátce má více smluv. Připsáno ke smlouvě {lease_label(lease)}, "
+        f"která {why}.",
+    )
 
 
 def ingest(
@@ -156,10 +196,12 @@ def ingest(
                 bank_reference=notice.bank_reference,
                 subject=message.subject[:300],
                 raw=raw.decode("utf-8", errors="replace"),
-                status=status,
+                status=BankTransaction.Status.REVIEW,
                 suggested_lease=lease,
                 reason=reason[:300],
             )
+            if status == BankTransaction.Status.MATCHED:
+                _record(tx, lease, None, auto=True)
     except IntegrityError:  # The same notice stored concurrently.
         return same.first(), False
     return tx, True
@@ -179,6 +221,11 @@ def confirm(tx: BankTransaction, lease: Lease, user) -> BankTransaction:
         raise BankError("Platbu v cizí měně zaznamenejte ručně v korunách.")
     if lease.organization_id != tx.organization_id:
         raise BankError("Smlouva patří jiné organizaci.")
+    return _record(tx, lease, user)
+
+
+def _record(tx: BankTransaction, lease: Lease, user, auto=False) -> BankTransaction:
+    """The Payment for the transaction. Runs in the caller's transaction."""
     note = " · ".join(
         filter(
             None,
@@ -201,8 +248,26 @@ def confirm(tx: BankTransaction, lease: Lease, user) -> BankTransaction:
         recorded_by=user,
     )
     tx.status = BankTransaction.Status.MATCHED
+    tx.auto = auto
     tx.decided_at, tx.decided_by = timezone.now(), user
-    tx.save(update_fields=["payment", "status", "decided_at", "decided_by"])
+    tx.save(update_fields=["payment", "status", "auto", "decided_at", "decided_by"])
+    return tx
+
+
+@transaction.atomic
+def unmatch(tx: BankTransaction, user) -> BankTransaction:
+    """Cancels the payment and returns the transaction to the queue (to credit it elsewhere)."""
+    tx = BankTransaction.objects.select_for_update().get(pk=tx.pk)
+    if tx.status != BankTransaction.Status.MATCHED:
+        raise BankError("Zrušit jde jen přiřazení zapsané platby.")
+    label = lease_label(tx.payment.lease)
+    ledger.cancel_payment(tx.payment, "Přiřazení zrušeno v Platby a banka.", user)
+    tx.refresh_from_db()
+    tx.reason = (
+        f"Přiřazení ke smlouvě {label} je zrušené. Vyberte jinou smlouvu, "
+        "nebo platbu označte jako nesouvisející."
+    )[:300]
+    tx.save(update_fields=["reason"])
     return tx
 
 

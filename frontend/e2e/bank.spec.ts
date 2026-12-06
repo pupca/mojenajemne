@@ -58,6 +58,15 @@ test('správce nahraje avízo, ověří ho a zapíše platbu ke smlouvě', async
   await expect(page.getByText(/je zapsaná ke smlouvě Byt 2B \(Jana Nováková\)/)).toBeVisible()
   await expect(queue).toContainText('Všechny platby jsou vyřízené.')
 
+  // A matched payment can be taken back: the payment is cancelled and the notice waits again.
+  await done.getByRole('button', { name: /Zrušit přiřazení platby/ }).click()
+  await expect(page.getByText(/je zrušené, platba čeká ke kontrole/)).toBeVisible()
+  await expect(item).toContainText('je zrušené. Vyberte jinou smlouvu')
+  await expectAccessible(page)
+  await item.getByLabel('Smlouva').selectOption({ label: 'Byt 2B (Jana Nováková)' })
+  await item.getByRole('button', { name: 'Zapsat k vybrané' }).click()
+  await expect(queue).toContainText('Všechny platby jsou vyřízené.')
+
   await done.getByRole('link', { name: 'Byt 2B (Jana Nováková)' }).click()
   // Byt 2B has no charges in the demo, so the payment shows as credit.
   await expect(page.getByRole('heading', { name: 'Byt 2B', level: 1 })).toBeVisible()

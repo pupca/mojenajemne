@@ -17,7 +17,7 @@ class BankTransaction(models.Model):
         OUT = "out", "Odchozí"
 
     class Status(models.TextChoices):
-        PROPOSED = "proposed", "Návrh přiřazení"
+        PROPOSED = "proposed", "Návrh přiřazení"  # Before #77; new notices are not proposed.
         REVIEW = "review", "Ke kontrole"
         MATCHED = "matched", "Spárováno"
         IGNORED = "ignored", "Nesouvisí s nájmem"
@@ -50,6 +50,8 @@ class BankTransaction(models.Model):
         Lease, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     reason = models.CharField("důvod", max_length=300, blank=True)
+    # Credited by the rules without a manager (#77); `reason` says which rule.
+    auto = models.BooleanField("připsáno automaticky", default=False)
     payment = models.OneToOneField(
         "ledger.Payment",
         on_delete=models.PROTECT,

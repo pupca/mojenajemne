@@ -116,6 +116,9 @@ class Tenant(models.Model):
         help_text="Prázdná znamená trvalé bydliště.",
     )
     vat_payer = models.BooleanField("plátce DPH", default=False)
+    # Payments without a VS from this account are credited to this tenant's lease (#77).
+    # Stored normalized (19-2000145399/0800); a Czech IBAN is converted on input.
+    payment_account = models.CharField("účet, ze kterého platí", max_length=50, blank=True)
     note = models.TextField("interní poznámka", blank=True)
     # Tenant portal: the account this person logs in with (the same user may rent from
     # several organizations) and when the last invitation went out.

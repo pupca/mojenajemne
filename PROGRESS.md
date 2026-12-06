@@ -5,12 +5,22 @@
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
 | Evidence nájmu | Sloučeno | Korekce u dodatků se zpětnou účinností, nájemníci smlouvy v dialogu úpravy. |
-| Banka | Avíza Air Bank a fronta párování sloučené (PR #25) | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
+| Banka | Avíza Air Bank a fronta párování sloučené (PR #25); automatické připsání (#77) čeká na merge | Produkční catch-all schránka, parser Raiffeisenbank, import CSV výpisu. |
 | Portál | První verze v PR #18: přehled plateb, dokumenty a podpis | Vyúčtování, ukončení přístupu 12 měsíců po konci smlouvy, export údajů. |
 | Uzávěrka | Plánováno | Připravit referenční výpočty a podklady. |
 | Provoz | Web a aplikace na app.mojenajemne.cz nasazené jobem `production` (commit 0460f2b), HTTPS pro obě domény, Google klient zveřejněný (In production), avíza přes SES a přeposílání pošty ověřené doručením. SES mimo sandbox (5. 12., 50 000 zpráv za 24 h, 14/s). V produkci je organizace „Martin Popelák“ (ID 1) s vlastníkem zadavatelem (staff, bez hesla, přihlášení přes Google), založená přes SSM a `add_member`. | Ověřit `www.mojenajemne.cz` po nasazení přesměrování. |
 
 ## Dokončené kroky
+
+- **6. prosince 2026 — Automatické připsání plateb podle VS a účtu plátce** (#77; větev `auto-matching`, čeká na merge, **nenasazeno**).
+  - `banking.services.decide`: ověřené příchozí avízo v CZK na účet smlouvy se připíše samo (`BankTransaction.auto`, `decided_by` prázdné, `Payment.recorded_by` prázdné). Pořadí: VS jedné smlouvy (přednost i před účtem jiné smlouvy, důvod to zmíní) → známý účet plátce (pole nájemníka `payment_account` nebo nestornovaná platba z účtu; platí pro všechny smlouvy nájemníka) → u více smluv přesný dnešní dluh, jinak nejstarší nezaplacený předpis → jinak ke kontrole. Stav `proposed` už nové avízo nedostane.
+  - Avízo a platba vznikají v jedné transakci; souběh stejného avíza končí na unikátním omezení, platba je jen jedna.
+  - Zrušení: `POST bank/transactions/<id>/unmatch/` stornuje platbu a vrátí avízo ke kontrole. Storno bankovní platby u smlouvy (`ledger.cancel_payment`) dělá totéž.
+  - `accounts.normalize` převádí český IBAN na tvar `předčíslí-číslo/banka`; pole nájemníka se ověřuje `core.bank` (modulo 11).
+  - UI: pole „Účet, ze kterého platí (nepovinné)“ v dialogu nájemníka a „Platí z účtu …“ v hlavičce detailu. V Platby a banka u vyřízených štítek „Připsáno automaticky“ s důvodem a tlačítko „Zrušit přiřazení“.
+  - Migrace `leasing.0002_tenant_payment_account`, `banking.0002_auto_matched`. requirements.md (Bankovní import, body 4–6) upravené.
+  - *Ověření*: `tests/test_auto_matching.py` (IBAN, pole nájemníka, účet plátce, VS proti účtu, přesný dluh, nejstarší dluh a přeplatek, bez dluhu ke kontrole, naučený účet pro další smlouvu, neověřené avízo, zrušení a přeřazení přes API, storno u smlouvy, souběh 5 vláken nad PostgreSQL → 1 platba), upravené `tests/test_banking.py`. `uv run pytest` prošlo, `ruff check` čisté, `makemigrations --check` bez změn. E2E `bank.spec.ts` (zrušení přiřazení, axe) a `tenant-details.spec.ts` (účet plátce, IBAN): `npx playwright test` → 40 passed. Štítek automatického připsání a zrušení ručně ověřeny v lokální aplikaci na ukázkovém záznamu (podepsané avízo nejde v e2e nahrát, test klíč DKIM je jen v pytest).
+  - Po nasazení: první automaticky připsané avízo z produkce zkontrolovat ve frontě.
 
 - **6. prosince 2026 — Reset produkce a nasazení 1f49aa3** (#78, #80; nasazeno se souhlasem zadavatele).
   - Před resetem bylo v produkci jen testovací data: „Martin Popelák“ prázdná, v „Testovací organizaci“ 1 byt, 2 nájemníci a 1 koncept smlouvy, 0 plateb, dokumentů a bankovních transakcí.
@@ -30,12 +40,12 @@
     - seznam nájemníků vrací jen Adrianu;
     - všechny kontejnery běží, `csrf 200`, `app.mojenajemne.cz` 200, `mojenajemne.cz` 200.
   - Čeká na zadavatele: přihlášení přes Google a kontrola v aplikaci. Postup pro reset bez `reset.sh` je v `infra/README.md`.
-- **6. prosince 2026 — Podpis dalšího nájemníka pod účtem nájemníka** (#80; větev `co-tenant-signing`, čeká na merge, **nenasazeno**).
+- **6. prosince 2026 — Podpis dalšího nájemníka pod účtem nájemníka** (#80; mergnuto, nasazeno v `1f49aa3`).
   - `Signer`: role `co_tenant` a odkaz `co_tenant` na `LeaseCoTenant`; `tenant` je účet, pod kterým podepisuje (migrace `signing.0002`). `request_signature(..., co_tenants=None)`: vybraní další nájemníci (výchozí všichni, cizí id → 400). V multipartu prázdná hodnota znamená nikoho.
   - Portál: `next_signer` (nejdřív nájemník, pak další nájemníci), `sign/` a `decline/` berou `signer`. Další nájemník podepíše až po nájemníkovi (jinak 409), cizí nebo neplatné id → 403. Ověření je „portál nájemníka, společný účet smlouvy“. Podepsané PDF jde jen nájemníkovi a správci. Připomenutí a položka „Čeká na nájemníka“ v přehledu platí, dokud nepodepíšou všichni nájemníci.
   - UI: výběr „Podepisují také další nájemníci“ při vyžádání podpisu (dialog dokumentu i nahrání). Dialog v portálu po podpisu nájemníka zůstane otevřený pro dalšího nájemníka („Podpis dalšího nájemníka: …“, „Podepsat za …“). Role „Další nájemník“ v seznamu podepisujících a na stránce „Podpisy“ jako nájemce.
   - *Ověření*: `tests/test_co_tenant_signing.py` (výběr a cizí id, pořadí, neplatné id, `to_sign`, připomenutí, přehled, ověření a IP, PDF a příjemci e-mailu, výchozí všichni, odmítnutí dalším nájemníkem, nahrání bez dalších nájemníků). `uv run pytest` prošlo, `ruff check` čisté, `makemigrations --check` bez změn. `e2e/signing.spec.ts` „nájemnice podepíše v portálu za sebe i za dalšího nájemníka“ (axe). `npx playwright test` → 40 passed.
-- **6. prosince 2026 — Jeden nájemník na smlouvě, další nájemníci jako údaje smlouvy** (#78; větev `co-tenants`, čeká na merge, **nenasazeno**).
+- **6. prosince 2026 — Jeden nájemník na smlouvě, další nájemníci jako údaje smlouvy** (#78; mergnuto, nasazeno v `1f49aa3`).
   - Model: `Lease.tenant` (povinný FK, `PROTECT`) místo M2M `tenants` a pole `contact`. Nový `LeaseCoTenant` (jméno, nepovinně e-mail, telefon a údaje do smlouvy, pořadí). `Lease.tenant_names` = nájemník a další nájemníci.
   - API: `tenant` / `new_tenant` (právě jedno při založení, `new_tenant` jen při založení), `tenant_detail`, `co_tenants` (při zápisu nahradí celý seznam, bez něj zůstane). Přehledy a souhrny vrací `tenant: {id, name}`. Portál, podpis a pozvánky pracují jen s `lease.tenant`. Seznam nájemníků další nájemníky neobsahuje.
   - **Migrace resetované** (rozhodnutí zadavatele 6. 12. 2026): každá aplikace má jen čistou `0001_initial`, v `leasing` ručně doplněné `BtreeGistExtension`. Lokální databáze resetovaná (`DROP OWNED BY mojenajemne CASCADE`, `migrate`, `seed_demo`). **Produkci nelze nasadit běžně**: má zapsané staré migrace, před nasazením je potřeba záloha, smazání schématu, `migrate`, znovu založit vlastníka a organizaci (`add_member`) a testovací data. Jen se souhlasem zadavatele.

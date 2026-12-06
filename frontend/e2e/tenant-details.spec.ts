@@ -42,9 +42,16 @@ test('údaje nájemníka do smlouvy: pas v průvodci, rodné číslo v úpravě'
   await dialog.getByLabel('Datum narození').fill('')
   await dialog.getByLabel('Rodné číslo').fill('9552031234')
   await expect(dialog.getByLabel('Datum narození')).toHaveValue('1995-02-03')
+  // The account the tenant pays from (#77): checked, an IBAN is written as a Czech account.
+  const account = dialog.getByLabel('Účet, ze kterého platí (nepovinné)')
+  await account.fill('124/0800')
+  await dialog.getByRole('button', { name: 'Uložit' }).click()
+  await expect(dialog.getByText(/modulo 11/)).toBeVisible()
+  await account.fill('CZ65 0800 0000 1920 0014 5399')
   await dialog.getByRole('button', { name: 'Uložit' }).click()
   await expect(dialog).toBeHidden()
   await expect(details).toContainText('955203/1234')
+  await expect(page.getByText('Platí z účtu 19-2000145399/0800')).toBeVisible()
   await expectAccessible(page)
 
   // The list of tenants does not show the document.

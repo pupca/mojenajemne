@@ -66,7 +66,7 @@ export function Bank() {
     <div className="space-y-6">
       <PageHeader
         title="Platby a banka"
-        description="Platby z avíz banky. Nic se nezapíše ke smlouvě bez vašeho potvrzení."
+        description="Platby z avíz banky. Jasné platby se připíšou ke smlouvě samy, ostatní čekají na vaši kontrolu."
         actions={
           <>
             <input
@@ -143,8 +143,33 @@ export function Bank() {
                     tx.status_label
                   )}
                 </span>
+                {tx.auto && (
+                  <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <ToneBadge tone="info">
+                      <Sparkles aria-hidden="true" />
+                      Připsáno automaticky
+                    </ToneBadge>
+                    {tx.reason}
+                  </span>
+                )}
               </span>
               <span className="flex items-center gap-3">
+                {tx.status === 'matched' && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Zrušit přiřazení platby ${formatAmount(tx)} ke smlouvě ${tx.lease?.label ?? ''}`}
+                    onClick={() =>
+                      run(async () => {
+                        await post(tx, 'unmatch')
+                        return `Přiřazení platby ${formatAmount(tx)} je zrušené, platba čeká ke kontrole.`
+                      })
+                    }
+                  >
+                    Zrušit přiřazení
+                  </Button>
+                )}
                 {tx.status === 'ignored' && (
                   <Button
                     variant="ghost"
