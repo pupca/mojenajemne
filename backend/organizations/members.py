@@ -59,6 +59,8 @@ def send_invitation(membership: Membership, inviter) -> None:
             organization=org.name,
         ),
         [user.email],
+        organization=org,
+        kind="member_invite",
     )
     membership.invited_at = timezone.now()
     membership.invited_by = inviter

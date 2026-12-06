@@ -9,5 +9,6 @@
 {% endfor %}
 --
 Moje nájemné · {{ site_url }}
-Na tento e-mail neodpovídejte.{% if email.organization %} S dotazy se obraťte přímo na organizaci {{ email.organization }}.{% endif %}
+Na tento e-mail neodpovídejte.{% if email.organization %} S dotazy se obraťte přímo na organizaci {{ email.organization }}.{% endif %}{% if email.settings_url %}
+Nastavení upozornění: {{ email.settings_url }}{% endif %}
 {% endautoescape %}

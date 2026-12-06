@@ -1,5 +1,5 @@
 export type MemberRole = 'owner' | 'manager'
-type LeaseRef = { id: string; label: string }
+export type LeaseRef = { id: string; label: string }
 export type BankTransaction = {
   id: string
   source: 'email' | 'upload'
@@ -147,6 +147,9 @@ export type Tenant = {
   overdue: number
   portal_status: PortalStatus
   portal_invited_at: string | null
+  /** Optional e-mails (#44); the tenant switches them off in the portal. */
+  notify_payment_received?: boolean
+  notify_extra_charge?: boolean
 }
 
 /** A co-tenant of a lease: no account, no portal, only written into the contract. */
@@ -298,6 +301,7 @@ type OverviewItemKind =
   | 'starting'
   | 'amendment'
   | 'vacant'
+  | 'reminder'
 
 /** One thing to handle on the home screen, computed by the server. */
 export type OverviewItem = {
@@ -499,4 +503,60 @@ export type StartPreview = {
     past: boolean
     items: { label: string; amount: number }[]
   }[]
+}
+
+/* Notifications (#44) ---------------------------------------------------------------------- */
+
+export type OrganizationNotifySettings = {
+  notify_tenant_payment_received: boolean
+  notify_tenant_extra_charge: boolean
+  reminders_enabled: boolean
+  reminder_after_days: number
+  reminder_repeat_days: number
+}
+
+export type MyNotifySettings = {
+  notify_bank_review: boolean
+  notify_bank_auto: boolean
+  notify_tenant_signed: boolean
+}
+
+export type NotifySettings = {
+  organization: OrganizationNotifySettings
+  mine: MyNotifySettings
+  can_edit_organization: boolean
+}
+
+export type SentEmail = {
+  id: string
+  kind: string
+  kind_label: string
+  recipients: string
+  subject: string
+  status: 'sent' | 'failed'
+  status_label: string
+  error: string
+  lease: LeaseRef | null
+  created_at: string
+}
+
+export type ReminderStatus = 'proposed' | 'sending' | 'sent' | 'failed' | 'dismissed' | 'paid'
+
+export type Reminder = {
+  id: string
+  status: ReminderStatus
+  status_label: string
+  overdue: number
+  oldest_due: string
+  proposed_on: string
+  sent_at: string | null
+  decided_at: string | null
+  note: string
+  lease: LeaseRef
+  tenant_email: string
+}
+
+export type PortalNotifySettings = {
+  email: string
+  items: { kind: string; label: string; enabled: boolean }[]
 }

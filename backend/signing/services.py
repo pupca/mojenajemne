@@ -15,6 +15,7 @@ from django.utils import timezone
 import mailing
 from leasing.models import LeaseDocument
 from mailing import Action, Email, b
+from notifications import services as notify
 from portal import invites
 
 from . import pdf
@@ -57,6 +58,9 @@ def _notify_tenant(signer: Signer) -> None:
             organization=organization,
         ),
         [signer.email],
+        organization=signer.request.organization,
+        kind="signature_request",
+        lease=document.lease,
     )
 
 
@@ -232,11 +236,12 @@ def _complete_if_done(request: SignatureRequest) -> None:
     request.save(update_fields=["status", "completed_at", "signed_file", "signed_sha256"])
     recipients = sorted({s.email for s in request.signers.all() if s.email})
     title = request.document.title
-    organization = request.organization.name
-    transaction.on_commit(lambda: _send_signed(title, content, recipients, organization))
+    organization = request.organization
+    lease = request.document.lease
+    transaction.on_commit(lambda: _send_signed(title, content, recipients, organization, lease))
 
 
-def _send_signed(title: str, content: bytes, recipients: list[str], organization: str) -> None:
+def _send_signed(title: str, content: bytes, recipients: list[str], organization, lease) -> None:
     if not recipients:
         return
     mailing.send(
@@ -249,10 +254,13 @@ def _send_signed(title: str, content: bytes, recipients: list[str], organization
                 "a záznam o podpisu s časem a způsobem ověření každé strany.",
             ],
             notes=["PDF si uložte. Najdete ho i v aplikaci u dokumentu ke smlouvě."],
-            organization=organization,
+            organization=organization.name,
         ),
         recipients,
         attachments=[(f"{title} - podepsáno.pdf", content, "application/pdf")],
+        organization=organization,
+        kind="signed_document",
+        lease=lease,
     )
 
 
@@ -333,7 +341,9 @@ def sign_as_tenant(
         verified = CO_TENANT_VERIFIED
     else:
         verified = f"přihlášení do portálu nájemníka ({user.email or user.get_username()})"
-    return _mark(request, signer, user, verified, ip, user_agent)
+    request = _mark(request, signer, user, verified, ip, user_agent)
+    notify.tenant_signed(signer, declined=False)
+    return request
 
 
 @transaction.atomic
@@ -354,3 +364,4 @@ def decline(
     signer.save()
     request.status = SignatureRequest.Status.DECLINED
     request.save(update_fields=["status"])
+    notify.tenant_signed(signer, declined=True)

@@ -99,6 +99,9 @@ def invite(tenant, document=None) -> None:
             organization=organization,
         ),
         [user.email],
+        organization=lease.organization if lease else tenant.organization,
+        kind="signature_request" if document is not None else "portal_invite",
+        lease=lease,
     )
 
 
@@ -121,4 +124,5 @@ def send_password_reset(email: str) -> None:
             notes=["Pokud jste o nové heslo nežádali, e-mail ignorujte. Heslo zůstane beze změny."],
         ),
         [user.email],
+        kind="password_reset",
     )

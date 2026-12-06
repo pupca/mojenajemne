@@ -11,6 +11,7 @@ from django.utils import timezone
 from leasing.models import Lease, Tenant
 from ledger import services as ledger
 from ledger.models import Deposit, Payment
+from notifications import services as notify
 from organizations.models import Organization
 
 from . import accounts, airbank, mail
@@ -234,6 +235,8 @@ def ingest(
                     tx.save(update_fields=["reason"])
             if deposit is None and status == BankTransaction.Status.MATCHED:
                 _record(tx, lease, None, auto=True)
+            elif status != BankTransaction.Status.MATCHED:
+                notify.bank_review(tx)
     except IntegrityError:  # The same notice stored concurrently.
         return same.first(), False
     return tx, True
@@ -283,6 +286,9 @@ def _record(tx: BankTransaction, lease: Lease, user, auto=False) -> BankTransact
     tx.auto = auto
     tx.decided_at, tx.decided_by = timezone.now(), user
     tx.save(update_fields=["payment", "status", "auto", "decided_at", "decided_by"])
+    notify.payment_received(tx.payment)
+    if auto:
+        notify.bank_auto(tx, lease)
     return tx
 
 
@@ -303,6 +309,8 @@ def _record_deposit(tx: BankTransaction, deposit: Deposit, user, auto=False) -> 
     tx.auto = auto
     tx.decided_at, tx.decided_by = timezone.now(), user
     tx.save(update_fields=["deposit", "status", "auto", "decided_at", "decided_by"])
+    if auto:
+        notify.bank_auto(tx, deposit.lease)
     return tx
 
 

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { FileText, Landmark, Mail, Pencil, Phone, Plus } from 'lucide-react'
+import { BellOff, FileText, Landmark, Mail, Pencil, Phone, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -69,6 +69,18 @@ export function TenantDetail() {
               <span className="inline-flex items-center gap-1.5 tabular">
                 <Landmark aria-hidden="true" className="size-4" />
                 Platí z účtu {tenant.payment_account}
+              </span>
+            )}
+            {tenant.email && (tenant.notify_payment_received === false || tenant.notify_extra_charge === false) && (
+              <span className="inline-flex items-center gap-1.5">
+                <BellOff aria-hidden="true" className="size-4" />
+                Vypnuté e-maily:{' '}
+                {[
+                  tenant.notify_payment_received === false && 'platba přijata',
+                  tenant.notify_extra_charge === false && 'mimořádný předpis',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
               </span>
             )}
           </span>

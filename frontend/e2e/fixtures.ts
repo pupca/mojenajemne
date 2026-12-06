@@ -71,3 +71,13 @@ export async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze()
   expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target).join(', ')})`)).toEqual([])
 }
+
+/** The organization menu is in the sidebar, which phones open first. */
+export async function openOrganizationMenu(page: Page, testInfo: TestInfo) {
+  if (testInfo.project.name === 'mobile')
+    await page.getByRole('button', { name: 'Zobrazit nebo skrýt navigaci' }).click()
+  await page
+    .getByRole('button', { name: /Organizace/ })
+    .first()
+    .click()
+}

@@ -119,6 +119,9 @@ class Tenant(models.Model):
     # Payments without a VS from this account are credited to this tenant's lease (#77).
     # Stored normalized (19-2000145399/0800); a Czech IBAN is converted on input.
     payment_account = models.CharField("účet, ze kterého platí", max_length=50, blank=True)
+    # E-mails the tenant opted out of in the portal (#44); only kinds the organization sends.
+    notify_payment_received = models.BooleanField("e-mail: platba přijata", default=True)
+    notify_extra_charge = models.BooleanField("e-mail: mimořádný předpis", default=True)
     note = models.TextField("interní poznámka", blank=True)
     # Tenant portal: the account this person logs in with (the same user may rent from
     # several organizations) and when the last invitation went out.

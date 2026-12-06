@@ -27,6 +27,7 @@ ORDER = {
     "sign_me": 1,
     "no_charges": 2,
     "deposit": 2.5,
+    "reminder": 2.7,
     "due": 3,
     "unsigned": 4,
     "awaiting_tenant": 5,
@@ -270,6 +271,24 @@ def overview(organization_id: int, month: dt.date, today: dt.date, user=None) ->
                 amount=deposit.amount,
                 date=due,
                 days=(today - due).days if due and due < today else None,
+            )
+        )
+
+    # Reminders waiting for a manager (#44): to approve, failed or with an unclear outcome.
+    from notifications.models import Reminder
+
+    open_reminders = Reminder.objects.filter(
+        organization_id=organization_id, status__in=["proposed", "sending", "failed"]
+    ).select_related("lease__property", "lease__tenant")
+    for reminder in open_reminders:
+        items.append(
+            _item(
+                "reminder",
+                reminder.lease.property,
+                reminder.lease,
+                amount=reminder.overdue,
+                date=reminder.oldest_due,
+                label=reminder.get_status_display(),
             )
         )
 

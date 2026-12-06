@@ -5,6 +5,7 @@ from rest_framework.routers import SimpleRouter
 from banking import api as banking_api
 from leasing import api as leasing_api
 from ledger import api as ledger_api
+from notifications import api as notifications_api
 from organizations import api as org_api
 from organizations import members_api
 from organizations.auth_adapters import google_urlpatterns
@@ -18,6 +19,11 @@ org.register("overview", ledger_api.OverviewView, basename="overview")
 org.register("members", members_api.MemberViewSet, basename="member")
 org.register("bank/transactions", banking_api.BankTransactionViewSet, basename="bank-tx")
 org.register("bank/inbound", banking_api.InboundViewSet, basename="bank-inbound")
+org.register(
+    "notifications/settings", notifications_api.SettingsViewSet, basename="notify-settings"
+)
+org.register("notifications/emails", notifications_api.SentEmailViewSet, basename="notify-emails")
+org.register("notifications/reminders", notifications_api.ReminderViewSet, basename="reminder")
 
 lease = SimpleRouter()
 lease.register("rules", leasing_api.ChargeRuleViewSet, basename="lease-rule")

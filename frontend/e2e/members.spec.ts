@@ -1,15 +1,4 @@
-import { type Page, type TestInfo } from '@playwright/test'
-import { expect, expectAccessible, signIn, test } from './fixtures'
-
-/** The organization menu is in the sidebar, which phones open first. */
-async function openOrganizationMenu(page: Page, testInfo: TestInfo) {
-  if (testInfo.project.name === 'mobile')
-    await page.getByRole('button', { name: 'Zobrazit nebo skrýt navigaci' }).click()
-  await page
-    .getByRole('button', { name: /Organizace/ })
-    .first()
-    .click()
-}
+import { expect, expectAccessible, openOrganizationMenu, signIn, test } from './fixtures'
 
 test('vlastník pozve člověka, změní mu roli a odebere ho', async ({ page, freshDemo }, testInfo) => {
   await signIn(page, freshDemo.manager)

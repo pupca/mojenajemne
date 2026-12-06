@@ -227,6 +227,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 - **Prevence** — Popisy v `infra/terraform/network.tf` piš bez apostrofů a diakritiky.
 - **Důkaz** — Druhý `terraform apply` po úpravě popisů: 2 added; následný plan bez změn.
 
+### 6. prosince 2026 — Náhrada `timezone.localdate` v testu rozbila volání s argumentem
+
+- **Příznak** — Po `monkeypatch.setattr(timezone, "localdate", lambda: TODAY)` padaly testy upomínek s `TypeError: <lambda>() takes 0 positional arguments but 1 was given`.
+- **Příčina** — `timezone` je sdílený modul Djanga; náhrada platí pro celý proces, i pro kód, který volá `localdate(value)` (převod času odeslání na datum).
+- **Prevence** — Pevné „dnes“ nahrazuj funkcí se stejnou signaturou: `lambda value=None, *a, **k: real(value) if value else TODAY`. Test, který posílá e-mail, potřebuje fixture `db`, protože `mailing.send` zapisuje `SentEmail`.
+- **Ověření** — `backend/tests/test_notifications.py` (fixture `fixed_today`), `tests/test_mailing.py` s `db`.
+
 ## Šablona záznamu
 
 ### Datum — stručný popis problému

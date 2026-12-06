@@ -10,6 +10,7 @@ import { Tenants } from './pages/Tenants'
 import { Login } from './pages/Login'
 import { Overview } from './pages/Overview'
 import { OrganizationMembers } from './pages/OrganizationMembers'
+import { OrganizationNotifications } from './pages/OrganizationNotifications'
 import { ForgotPassword, SetPassword } from './pages/SetPassword'
 import { PortalApp } from './pages/portal/PortalApp'
 import { Bank } from './pages/Bank'
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/najemnici/:tenantId" element={<TenantDetail />} />
         <Route path="/smlouvy/:leaseId" element={<LeaseDetail />} />
         <Route path="/organizace/lide" element={<OrganizationMembers />} />
+        <Route path="/organizace/upozorneni" element={<OrganizationNotifications />} />
         {/* The lease list moved under Nájemníci. */}
         <Route path="/smlouvy" element={<Navigate to="/najemnici" replace />} />
         {/* Design drafts with demo data, not wired to the API yet. */}
