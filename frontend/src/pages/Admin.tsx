@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router'
-import { LogIn, Search } from 'lucide-react'
+import { KeyRound, LogIn, MoreHorizontal, Search, ShieldCheck, UserCheck, UserX } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import {
   Dialog,
   DialogClose,
@@ -79,7 +80,7 @@ function Organizations() {
 function Users() {
   const [query, setQuery] = useState('')
   const [submitted, setSubmitted] = useState('')
-  const { data, error } = useApi<{ more: boolean; results: AdminUser[] }>(
+  const { data, error, reload } = useApi<{ more: boolean; results: AdminUser[] }>(
     `/api/admin/users/?q=${encodeURIComponent(submitted)}`,
   )
   // Search as you type, a moment after the last key.
@@ -94,6 +95,21 @@ function Users() {
   }
 
   const [switching, setSwitching] = useState<AdminUser | null>(null)
+  const [confirming, setConfirming] = useState<{ user: AdminUser; change: Change } | null>(null)
+  const [message, setMessage] = useState('')
+  const [actionError, setActionError] = useState('')
+
+  async function sendLink(user: AdminUser) {
+    setMessage('')
+    setActionError('')
+    try {
+      await api(`/api/admin/users/${user.id}/password-link/`, { method: 'POST' })
+      setMessage(`Odkaz pro nastavení hesla odešel na ${user.email}.`)
+    } catch (e) {
+      setActionError(e instanceof ApiError ? e.message : 'Odkaz se nepodařilo poslat.')
+    }
+  }
+
   return (
     <div className="space-y-4">
       <form role="search" onSubmit={search} className="flex max-w-xl items-end gap-2">
@@ -112,6 +128,8 @@ function Users() {
           Hledat
         </Button>
       </form>
+      {message && <Notice tone="success">{message}</Notice>}
+      {actionError && <Notice tone="danger">{actionError}</Notice>}
       {!data ? (
         <Loading error={error} />
       ) : data.results.length === 0 ? (
@@ -153,11 +171,52 @@ function Users() {
                   </TableCell>
                   <TableCell className="tabular">{when(u.last_login)}</TableCell>
                   <TableCell className="text-right">
-                    {!u.is_superuser && u.is_active && (
-                      <Button variant="secondary" size="sm" onClick={() => setSwitching(u)}>
-                        <LogIn aria-hidden="true" />
-                        Přihlásit se jako
-                      </Button>
+                    {!u.is_me && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon-sm" aria-label={`Akce pro ${u.name || u.email}`}>
+                            <MoreHorizontal aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-60">
+                          {u.is_active && !u.is_superuser && (
+                            <DropdownMenuItem onSelect={() => setSwitching(u)}>
+                              <LogIn aria-hidden="true" />
+                              Přihlásit se jako
+                            </DropdownMenuItem>
+                          )}
+                          {u.is_active && (
+                            <DropdownMenuItem onSelect={() => void sendLink(u)}>
+                              <KeyRound aria-hidden="true" />
+                              Poslat odkaz na heslo
+                            </DropdownMenuItem>
+                          )}
+                          {u.is_active && (
+                            <DropdownMenuItem
+                              onSelect={() => setConfirming({ user: u, change: u.is_superuser ? 'revoke' : 'grant' })}
+                            >
+                              <ShieldCheck aria-hidden="true" />
+                              {u.is_superuser ? 'Odebrat superadmina' : 'Udělat superadminem'}
+                            </DropdownMenuItem>
+                          )}
+                          {!u.is_active ? (
+                            <DropdownMenuItem onSelect={() => setConfirming({ user: u, change: 'activate' })}>
+                              <UserCheck aria-hidden="true" />
+                              Znovu aktivovat
+                            </DropdownMenuItem>
+                          ) : (
+                            !u.is_superuser && (
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onSelect={() => setConfirming({ user: u, change: 'deactivate' })}
+                              >
+                                <UserX aria-hidden="true" />
+                                Deaktivovat
+                              </DropdownMenuItem>
+                            )
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </TableCell>
                 </TableRow>
@@ -168,7 +227,113 @@ function Users() {
         </div>
       )}
       <SwitchDialog user={switching} onClose={() => setSwitching(null)} />
+      <ChangeDialog
+        target={confirming}
+        onClose={() => setConfirming(null)}
+        onDone={(text) => {
+          setConfirming(null)
+          setActionError('')
+          setMessage(text)
+          void reload()
+        }}
+      />
     </div>
+  )
+}
+
+type Change = 'grant' | 'revoke' | 'deactivate' | 'activate'
+
+const CHANGES: Record<
+  Change,
+  { title: string; text: string; button: string; path: string; json?: object; done: string; danger?: boolean }
+> = {
+  grant: {
+    title: 'Udělat superadminem',
+    text: 'Uvidí Administraci: všechny organizace a uživatele, audit, a může se přihlásit jako kdokoli. Zapíše se do auditu.',
+    button: 'Udělat superadminem',
+    path: 'superadmin',
+    json: { grant: true },
+    done: 'je teď superadmin.',
+  },
+  revoke: {
+    title: 'Odebrat superadmina',
+    text: 'Přijde o Administraci. Členství v organizacích a nájmy mu zůstanou. Zapíše se do auditu.',
+    button: 'Odebrat',
+    path: 'superadmin',
+    json: { grant: false },
+    done: 'už není superadmin.',
+  },
+  deactivate: {
+    title: 'Deaktivovat',
+    text: 'Nepřihlásí se heslem ani přes Google a jeho otevřená přihlášení hned přestanou platit. Členství, nájmy a data zůstanou, účet jde znovu aktivovat. Zapíše se do auditu.',
+    button: 'Deaktivovat',
+    path: 'deactivate',
+    done: 'je deaktivovaný.',
+    danger: true,
+  },
+  activate: {
+    title: 'Znovu aktivovat',
+    text: 'Bude se moct znovu přihlásit jako dřív. Zapíše se do auditu.',
+    button: 'Aktivovat',
+    path: 'activate',
+    done: 'je znovu aktivní.',
+  },
+}
+
+function ChangeDialog({
+  target,
+  onClose,
+  onDone,
+}: {
+  target: { user: AdminUser; change: Change } | null
+  onClose: () => void
+  onDone: (text: string) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const change = target ? CHANGES[target.change] : null
+  const who = target ? target.user.name || target.user.email : ''
+  async function confirm() {
+    if (!target || !change) return
+    setBusy(true)
+    setError('')
+    try {
+      await api(`/api/admin/users/${target.user.id}/${change.path}/`, { method: 'POST', json: change.json ?? {} })
+      onDone(`${who} ${change.done}`)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Změna se nepodařila.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => {
+        if (!open) {
+          setError('')
+          onClose()
+        }
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {change?.title}: {who}?
+          </DialogTitle>
+          <DialogDescription>{change?.text}</DialogDescription>
+        </DialogHeader>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="secondary">Zrušit</Button>
+          </DialogClose>
+          <Button variant={change?.danger ? 'danger' : 'primary'} disabled={busy} onClick={() => void confirm()}>
+            {change?.button}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -196,8 +361,8 @@ function SwitchDialog({ user, onClose }: { user: AdminUser | null; onClose: () =
           <DialogDescription>
             Uvidíte aplikaci přesně tak, jak ji vidí tento uživatel
             {user && user.leases.length > 0 && user.organizations.length === 0 ? ' (portál nájemníka)' : ''}. Vaše
-            přihlášení do administrace skončí, zpět se dostanete odhlášením a novým přihlášením. Podepisovat dokumenty
-            ani nastavovat heslo za uživatele nepůjde. Přepnutí se zapíše do auditu.
+            přihlášení do administrace skončí, zpět se dostanete odhlášením a novým přihlášením. Můžete všechno, co
+            uživatel, včetně podpisu; úkony se zapíší za něj. Přepnutí se zapíše do auditu.
           </DialogDescription>
         </DialogHeader>
         {error && <Notice tone="danger">{error}</Notice>}

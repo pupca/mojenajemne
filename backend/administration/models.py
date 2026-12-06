@@ -22,6 +22,9 @@ class AuditEntry(models.Model):
         RESEND_INVITE = "resend_invite", "Nová pozvánka do organizace"
         SUSPEND_ORGANIZATION = "suspend_organization", "Pozastavení organizace"
         RESUME_ORGANIZATION = "resume_organization", "Obnovení organizace"
+        SEND_PASSWORD_LINK = "send_password_link", "Odkaz na heslo"
+        DEACTIVATE_USER = "deactivate_user", "Deaktivace účtu"
+        ACTIVATE_USER = "activate_user", "Aktivace účtu"
 
     id = uuid_pk()
     created_at = models.DateTimeField(auto_now_add=True)

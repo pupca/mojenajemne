@@ -47,7 +47,8 @@ test('přihlásit se jako správce a jako nájemník, s pruhem a návratem odhl�
     await page.getByLabel('Hledat podle e-mailu nebo jména').fill(email)
     const users = page.getByRole('table', { name: 'Uživatelé' })
     await expect(users.getByRole('row')).toHaveCount(2)
-    await users.getByRole('button', { name: 'Přihlásit se jako' }).click()
+    await users.getByRole('button', { name: /^Akce pro/ }).click()
+    await page.getByRole('menuitem', { name: 'Přihlásit se jako' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('Přepnutí se zapíše do auditu.')
     await dialog.getByRole('button', { name: 'Přihlásit se', exact: true }).click()
@@ -168,4 +169,57 @@ test('administrace: pozastavit a obnovit organizaci', async ({ page, demo }, tes
   const audit = page.getByRole('table', { name: 'Audit' })
   for (const action of ['Pozastavení organizace', 'Obnovení organizace'])
     await expect(audit.getByRole('row').filter({ hasText: action }).filter({ hasText: name })).toBeVisible()
+})
+
+test('administrace: odkaz na heslo, superadmin a deaktivace uživatele', async ({ page, freshDemo }) => {
+  const demo = freshDemo
+  await signIn(page, demo.email('platforma@example.test'), '/admin/uzivatele')
+  await page.getByLabel('Hledat podle e-mailu nebo jména').fill(demo.manager)
+  const users = page.getByRole('table', { name: 'Uživatelé' })
+  await expect(users.getByRole('row')).toHaveCount(2)
+  const row = users.getByRole('row').nth(1)
+  const act = async (item: string) => {
+    await row.getByRole('button', { name: /^Akce pro/ }).click()
+    await page.getByRole('menuitem', { name: item }).click()
+  }
+
+  await act('Poslat odkaz na heslo')
+  await expect(page.getByText(`Odkaz pro nastavení hesla odešel na ${demo.manager}.`)).toBeVisible()
+
+  await act('Udělat superadminem')
+  await page.getByRole('dialog').getByRole('button', { name: 'Udělat superadminem' }).click()
+  await expect(row.getByText('Superadmin')).toBeVisible()
+  await expect(page.getByText(/je teď superadmin\./)).toBeVisible()
+  await act('Odebrat superadmina')
+  await page.getByRole('dialog').getByRole('button', { name: 'Odebrat' }).click()
+  await expect(row.getByText('Superadmin')).toHaveCount(0)
+
+  await act('Deaktivovat')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Nepřihlásí se heslem ani přes Google')
+  await expectAccessible(page)
+  await dialog.getByRole('button', { name: 'Deaktivovat' }).click()
+  await expect(row.getByText('Deaktivovaný')).toBeVisible()
+  const refused = await page.request.post('/api/auth/login/', {
+    data: { username: demo.manager, password: 'x' },
+    headers: { 'X-CSRFToken': (await page.context().cookies()).find((c) => c.name === 'csrftoken')?.value ?? '' },
+  })
+  expect(refused.status()).toBe(400)
+
+  await act('Znovu aktivovat')
+  await page.getByRole('dialog').getByRole('button', { name: 'Aktivovat' }).click()
+  await expect(row.getByText('Deaktivovaný')).toHaveCount(0)
+
+  await page.goto('/admin/audit')
+  const audit = page.getByRole('table', { name: 'Audit' })
+  for (const action of [
+    'Odkaz na heslo',
+    'Udělení superadmina',
+    'Odebrání superadmina',
+    'Deaktivace účtu',
+    'Aktivace účtu',
+  ])
+    await expect(
+      audit.getByRole('row').filter({ hasText: action }).filter({ hasText: demo.manager }).first(),
+    ).toBeVisible()
 })

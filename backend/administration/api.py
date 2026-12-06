@@ -310,7 +310,9 @@ class UserViewSet(AdminViewSet):
             .order_by("username")[: self.LIMIT + 1]
         )
         more = len(users) > self.LIMIT
-        users = users[: self.LIMIT]
+        return Response({"more": more, "results": self._rows(users[: self.LIMIT], request)})
+
+    def _rows(self, users, request):
         ids = [u.pk for u in users]
         memberships = {}
         for m in Membership.objects.filter(user_id__in=ids).select_related("organization"):
@@ -333,27 +335,123 @@ class UserViewSet(AdminViewSet):
         names = dict(
             Tenant.objects.filter(user_id__in=ids).values_list("user_id", "name").distinct()
         )
-        return Response(
+        return [
             {
-                "more": more,
-                "results": [
-                    {
-                        "id": u.pk,
-                        "email": u.email or u.username,
-                        "name": u.get_full_name() or names.get(u.pk, ""),
-                        "is_superuser": u.is_superuser,
-                        "is_active": u.is_active,
-                        "last_login": u.last_login,
-                        "date_joined": u.date_joined,
-                        "password": u.has_usable_password(),
-                        "google": bool(u.google),
-                        "organizations": memberships.get(u.pk, []),
-                        "leases": rentals.get(u.pk, []),
-                    }
-                    for u in users
-                ],
+                "id": u.pk,
+                "email": u.email or u.username,
+                "name": u.get_full_name() or names.get(u.pk, ""),
+                "is_superuser": u.is_superuser,
+                "is_active": u.is_active,
+                "is_me": u.pk == request.user.pk,
+                "last_login": u.last_login,
+                "date_joined": u.date_joined,
+                "password": u.has_usable_password(),
+                "google": bool(u.google),
+                "organizations": memberships.get(u.pk, []),
+                "leases": rentals.get(u.pk, []),
             }
+            for u in users
+        ]
+
+    def _target(self, pk):
+        target = get_user_model().objects.filter(pk=pk).first()
+        if target is None:
+            raise NotFound()
+        return target
+
+    def _refuse(self, message):
+        return Response({"detail": message}, status=status.HTTP_409_CONFLICT)
+
+    def _done(self, request, target, action_, detail=""):
+        record(action_, actor=request.user, target_user=target, detail=detail, request=request)
+        return Response(self._row(target, request))
+
+    @action(detail=True, methods=["post"], url_path="password-link")
+    def password_link(self, request, pk=None):
+        """Odkaz na heslo (#92): the user sets the password; the superadmin never sees it."""
+        from portal.invites import send_password_link
+
+        target = self._target(pk)
+        if not target.is_active:
+            return self._refuse("Účet je deaktivovaný, nejdřív ho aktivujte.")
+        if not target.email:
+            return self._refuse("Účet nemá e-mail.")
+        send_password_link(target, by_operator=True)
+        return self._done(request, target, AuditEntry.Action.SEND_PASSWORD_LINK, target.email)
+
+    @action(detail=True, methods=["post"])
+    def deactivate(self, request, pk=None):
+        """No sign-in (password or Google); open sessions stop working at once."""
+        target = self._target(pk)
+        if target.pk == request.user.pk:
+            return self._refuse("Sám sebe deaktivovat nejde.")
+        if target.is_superuser:
+            return self._refuse("Superadmina nejde deaktivovat, nejdřív mu odeberte roli.")
+        if target.is_active:
+            with transaction.atomic():
+                type(target).objects.filter(pk=target.pk).update(is_active=False)
+                target.is_active = False
+                record(
+                    AuditEntry.Action.DEACTIVATE_USER,
+                    actor=request.user,
+                    target_user=target,
+                    request=request,
+                )
+        return Response(self._row(target, request))
+
+    @action(detail=True, methods=["post"])
+    def activate(self, request, pk=None):
+        target = self._target(pk)
+        if not target.is_active:
+            with transaction.atomic():
+                type(target).objects.filter(pk=target.pk).update(is_active=True)
+                target.is_active = True
+                record(
+                    AuditEntry.Action.ACTIVATE_USER,
+                    actor=request.user,
+                    target_user=target,
+                    request=request,
+                )
+        return Response(self._row(target, request))
+
+    @action(detail=True, methods=["post"], url_path="superadmin")
+    def superadmin(self, request, pk=None):
+        """{"grant": true|false}: Administrace for another person; never for oneself."""
+        target = self._target(pk)
+        grant = request.data.get("grant")
+        if not isinstance(grant, bool):
+            return Response(
+                {"grant": ["Zadejte true nebo false."]}, status=status.HTTP_400_BAD_REQUEST
+            )
+        if target.pk == request.user.pk:
+            return self._refuse("Svoji roli superadmina měnit nejde.")
+        if grant and not target.is_active:
+            return self._refuse("Účet je deaktivovaný, nejdřív ho aktivujte.")
+        if target.is_superuser != grant:
+            with transaction.atomic():
+                type(target).objects.filter(pk=target.pk).update(is_superuser=grant)
+                target.is_superuser = grant
+                record(
+                    AuditEntry.Action.GRANT_SUPERADMIN
+                    if grant
+                    else AuditEntry.Action.REVOKE_SUPERADMIN,
+                    actor=request.user,
+                    target_user=target,
+                    detail="Z administrace.",
+                    request=request,
+                )
+        return Response(self._row(target, request))
+
+    def _row(self, user, request):
+        """One user as in the list (after an action the row is replaced)."""
+        user = (
+            get_user_model()
+            .objects.annotate(
+                google=Count("socialaccount", filter=Q(socialaccount__provider="google"))
+            )
+            .get(pk=user.pk)
         )
+        return self._rows([user], request)[0]
 
     @action(detail=True, methods=["post"])
     def impersonate(self, request, pk=None):
