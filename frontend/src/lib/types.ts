@@ -620,6 +620,7 @@ export type AdminUser = {
   name: string
   is_superuser: boolean
   is_active: boolean
+  is_me: boolean
   last_login: string | null
   date_joined: string
   password: boolean

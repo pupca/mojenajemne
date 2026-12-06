@@ -115,13 +115,24 @@ def send_password_reset(email: str) -> None:
     user = User.objects.filter(email__iexact=email.strip(), is_active=True).first()
     if user is None:
         return
+    send_password_link(user)
+
+
+def send_password_link(user, *, by_operator: bool = False) -> None:
+    """The e-mail with a link to set a new password; the password itself never passes here."""
+    first = (
+        f"provozovatel aplikace MojeNajemne.cz vám posílá odkaz pro nastavení hesla k účtu "
+        f"{b(user.email)}."
+        if by_operator
+        else "někdo (nejspíš vy) požádal o nové heslo k účtu "
+        f"{b(user.email)} v aplikaci MojeNajemne.cz."
+    )
     mailing.send(
         Email(
             subject="Nové heslo · MojeNajemne.cz",
             preheader="Odkaz pro nastavení nového hesla.",
             paragraphs=[
-                "někdo (nejspíš vy) požádal o nové heslo k účtu "
-                f"{b(user.email)} v aplikaci MojeNajemne.cz.",
+                first,
                 f"Nové heslo si nastavíte přes odkaz níže. Odkaz platí {password_days()} dní.",
             ],
             action=Action("Nastavit nové heslo", password_link(user)),
