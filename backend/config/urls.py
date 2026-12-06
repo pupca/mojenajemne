@@ -5,6 +5,7 @@ from administration import api as admin_api
 from administration import leases as admin_leases
 from administration import ledger as admin_ledger
 from administration import properties as admin_properties
+from administration import tenants as admin_tenants
 from banking import api as banking_api
 from leasing import api as leasing_api
 from ledger import api as ledger_api
@@ -42,6 +43,7 @@ platform_org = SimpleRouter()
 platform_org.register("members", admin_api.OrganizationMemberViewSet, basename="admin-member")
 platform_org.register("leases", admin_leases.LeaseViewSet, basename="admin-lease")
 platform_org.register("properties", admin_properties.PropertyViewSet, basename="admin-property")
+platform_org.register("tenants", admin_tenants.TenantViewSet, basename="admin-tenant")
 platform_lease = SimpleRouter()
 platform_lease.register("rules", admin_leases.ChargeRuleViewSet, basename="admin-lease-rule")
 platform_lease.register("charges", admin_ledger.ChargeViewSet, basename="admin-lease-charge")

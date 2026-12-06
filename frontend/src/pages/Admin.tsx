@@ -25,6 +25,7 @@ import { AdminBankPage } from './AdminBank'
 import { AdminEmailsPage } from './AdminEmails'
 import { AdminLeasePage } from './AdminLease'
 import { AdminPropertyPage } from './AdminProperty'
+import { AdminTenantPage } from './AdminTenant'
 import { AdminSystemPage } from './AdminSystem'
 import { AdminOrganizationDetailPage, CreateOrganizationButton } from './AdminOrganization'
 
@@ -462,6 +463,7 @@ export function AdminApp() {
         <Route path="/admin/organizace/:orgId" element={<AdminOrganizationDetailPage />} />
         <Route path="/admin/organizace/:orgId/smlouvy/:leaseId" element={<AdminLeasePage />} />
         <Route path="/admin/organizace/:orgId/nemovitosti/:propertyId" element={<AdminPropertyPage />} />
+        <Route path="/admin/organizace/:orgId/najemnici/:tenantId" element={<AdminTenantPage />} />
         <Route
           path="/admin/uzivatele"
           element={

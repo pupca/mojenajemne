@@ -12,7 +12,21 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Administrace: nemovitosti organizace** (#119; větev `admin-properties`, čeká na merge, **nenasazeno**). Další krok: #120 nájemníci (poslední ze správy dat organizací).
+- **6. prosince 2026 — Administrace: nájemníci organizace** (#120; větev `admin-tenants`, **nenasazeno**). Tím je správa dat organizací v Administraci (#119–#122) hotová. Další krok: nasazení nahromaděných změn na pokyn zadavatele, pak smazat dvojitou smlouvu Byt 2 v produkci přes stránku smlouvy.
+  - API `/api/admin/organizations/<id>/tenants/` (`administration/tenants.py`, jen superadmin, i pro pozastavenou organizaci) se serializérem aplikace (`TenantSerializer`, stejná validace):
+    - seznam se saldy, detail se smlouvami;
+    - úprava údajů (kontakty, adresy, doklad, poznámka);
+    - pozvánka do portálu (`portal-invite/`; 409 u pozastavené organizace, 400 bez smlouvy);
+    - smazání jen bez smluv (jinak 409, smlouvy se smažou na stránce smlouvy).
+  - Nájemník se zakládá se smlouvou v aplikaci, v Administraci se nezakládá.
+  - Audit „Úprava nájemníka“ (migrace `administration.0010`) se změněnými poli; u data narození a dokladu jen „změněno“, bez hodnot.
+  - UI: sekce „Nájemníci“ v detailu organizace a stránka `/admin/organizace/<org>/najemnici/<id>` (`pages/AdminTenant.tsx`). Používá `EditTenantDialog` a `ContractDetailsPanel` z `TenantDetail.tsx` (nově exportované) s admin URL.
+  - *Ověření*:
+    - `tests/test_admin_tenants.py`: 404 a izolace, validace jako v aplikaci, audit bez osobních údajů, pozvánka a pozastavená organizace, smazání jen bez smluv.
+    - `uv run pytest` zelený, ruff čistý, `makemigrations --check` beze změn.
+    - E2E `admin-tenants.spec.ts`, desktop i mobile: validace e-mailu, úprava telefonu, pozvánka, odmítnuté smazání se smlouvou, smazání po smazání smlouvy, audit, axe. Celá sada `npx playwright test` → 82 passed.
+
+- **6. prosince 2026 — Administrace: nemovitosti organizace** (#119; větev `admin-properties`, mergnuto v PR #126, **nenasazeno**).
   - API `/api/admin/organizations/<id>/properties/` (`administration/properties.py`, jen superadmin, i pro pozastavenou organizaci) se serializérem aplikace (`PropertySerializer`):
     - seznam s obsazeností, počtem smluv a fotek;
     - detail se smlouvami;
