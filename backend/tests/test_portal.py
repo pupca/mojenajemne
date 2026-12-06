@@ -155,3 +155,36 @@ def test_password_reset(pilot, jana, django_capture_on_commit_callbacks):
     get_user_model().objects.create_user("jana@example.test", email="jana@example.test")
     public.post("/api/auth/password/reset/", {"email": "JANA@example.test"}, "application/json")
     assert mail.outbox[-1].to == ["jana@example.test"] and "/heslo/" in mail.outbox[-1].body
+
+
+def test_portal_qr_for_the_debt_else_the_monthly_payment(
+    pilot, jana, django_capture_on_commit_callbacks
+):
+    """#66: with nothing owed the QR pays the monthly payment, otherwise what is owed."""
+    p = pilot
+    invite(p, django_capture_on_commit_callbacks)
+    client = tenant_client()
+    url = f"/api/portal/leases/{p['lease'].pk}/"
+
+    detail = client.get(url).json()
+    assert detail["outstanding"] == 0
+    assert (detail["qr_for"], detail["qr_amount"]) == ("monthly", 28_000_00)
+    assert "*AM:28000.00*" in detail["qr_payment"] and "*X-VS:2026002" in detail["qr_payment"]
+
+    today = dt.date.today()
+    period = f"{today:%Y-%m}"
+    generated = p["client"].post(
+        f"/api/orgs/{p['org'].pk}/leases/{p['lease'].pk}/charges/generate/", {"period": period}
+    )
+    assert generated.status_code in (200, 201), generated.data
+    Payment.objects.create(
+        organization=p["org"], lease=p["lease"], received_on=today, amount=20_000_00
+    )
+    detail = client.get(url).json()
+    assert (detail["qr_for"], detail["qr_amount"]) == ("outstanding", detail["outstanding"])
+    assert detail["outstanding"] > 0
+
+    # No account: no QR at all.
+    Lease.objects.filter(pk=p["lease"].pk).update(bank_account="")
+    detail = client.get(url).json()
+    assert (detail["qr_payment"], detail["qr_for"], detail["qr_amount"]) == (None, None, None)

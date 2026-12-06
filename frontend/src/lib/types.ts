@@ -387,6 +387,9 @@ export type PortalLease = PortalLeaseSummary & {
   next_due: { date: string; amount: number } | null
   history: HistoryRow[]
   qr_payment: string | null
+  /** What the QR pays: the debt, or with nothing owed the monthly payment (#66). */
+  qr_for: 'outstanding' | 'monthly' | null
+  qr_amount: number | null
   payments: { id: string; received_on: string; amount: number }[]
   documents_to_sign: number
 }

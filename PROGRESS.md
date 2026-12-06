@@ -12,6 +12,10 @@
 
 ## Dokončené kroky
 
+- **6. prosince 2026 — QR v portálu i bez dluhu** (#66; větev `portal-qr-monthly`, nenasazeno).
+  - `portal/api.py`: při dluhu QR na dlužnou částku, bez dluhu na součet aktuálních měsíčních položek. API vrací `qr_for` (`outstanding` / `monthly`) a `qr_amount`. Bez účtu, s neplatným účtem nebo bez položek QR není.
+  - Portál: popisek „QR na dlužnou částku“ / „QR na měsíční platbu“ a řádek „Částka“ podle QR.
+  - *Ověření*: `tests/test_portal.py::test_portal_qr_for_the_debt_else_the_monthly_payment` (bez dluhu 28 000 Kč měsíčně, po předpisu a částečné platbě dluh, bez účtu nic), `uv run pytest` prošlo. `e2e/signing.spec.ts` kontroluje QR v portálu, `npx playwright test` → 36 passed.
 - **6. prosince 2026 — Oprava QR platby** (#68; větev `qr-spd-header`, nenasazeno).
   - `core/bank.py` `spayd()`: hlavička `SPD*1.0*` místo chybného `SPA*1.0*`, `MSG` bez diakritiky a vícenásobných mezer (nejvýš 60 znaků). Platí pro QR v portálu i v detailu smlouvy.
   - *Ověření*: nový `tests/test_spayd.py` (rozbor řetězce podle SPAYD: hlavička, klíče, IBAN, `AM` na dvě desetinná místa, `DT`, ASCII zpráva), opravený `test_pilot.py`, `uv run pytest` prošlo. Načtení v bankovní aplikaci čeká na nasazení.

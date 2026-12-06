@@ -58,12 +58,18 @@ def lease_detail(request, lease_id):
     rules = ChargeRule.objects.filter(lease=lease, valid_from__lte=today).filter(
         Q(valid_to__isnull=True) | Q(valid_to__gte=today)
     )
+    # QR Platba: the amount owed; with nothing owed, the monthly payment (decided 6. 12. 2026, #66).
+    monthly_total = sum(r.amount for r in rules)
     qr = None
-    if lease.bank_account and balance["outstanding"]:
+    if balance["outstanding"]:
+        qr_for, qr_amount = "outstanding", balance["outstanding"]
+    else:
+        qr_for, qr_amount = "monthly", monthly_total
+    if lease.bank_account and qr_amount > 0:
         try:
             qr = spayd(
                 lease.bank_account,
-                balance["outstanding"],
+                qr_amount,
                 lease.variable_symbol,
                 f"Najem {lease.property.name}",
             )
@@ -89,6 +95,8 @@ def lease_detail(request, lease_id):
             "next_due": balance["next_due"],
             "history": balance["history"],
             "qr_payment": qr,
+            "qr_for": qr_for if qr else None,
+            "qr_amount": qr_amount if qr else None,
             "payments": [
                 {"id": p.id, "received_on": p.received_on, "amount": p.amount} for p in payments
             ],
