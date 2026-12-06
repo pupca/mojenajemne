@@ -1,6 +1,6 @@
 # Stav projektu
 
-**Stav k 6. prosinci 2026** — Do `main` jsou mergnuté PR #1–#127 a produkce běží na `686a014` (nasazeno 6. 12. večer, běh [47691227797](https://github.com/pupca/mojenajemne/actions/runs/47691227797): backend, frontend, docker, e2e i production prošly; aplikace odpovídá, admin API vrací nepřihlášeným 404). Předtím `1f49aa3` (reset databáze 6. 12.). V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné. Po nasazení čeká na ruční ověření: QR v bankovní aplikaci (#68), náhled PDF v portálu (#65), Administrace v produkci (Systém ukazuje commit `686a014`).
+**Stav k 6. prosinci 2026** — Do `main` jsou mergnuté PR #1–#133 a produkce běží na `8528b45` (nasazeno 6. 12. večer, běh [47697595616](https://github.com/pupca/mojenajemne/actions/runs/47697595616): všechny joby prošly, e2e s pokrytím 84 passed za 7,1 min; aplikace odpovídá, API vyúčtování vrací nepřihlášeným 404). Předtím `686a014` (běh 47691227797); nasazení `3555667` spadlo na e2e (#132). Ještě předtím `1f49aa3` (reset databáze 6. 12.). V provozu: veřejný web https://mojenajemne.cz (úvod, ochrana osobních údajů), aplikace https://app.mojenajemne.cz, avíza přes SES, soubory v S3, přeposílání admin@mojenajemne.cz. Nasazuje se z GitHubu (`git push origin main:deploy`), přihlášení přes Google je zveřejněné. Po nasazení čeká na ruční ověření: QR v bankovní aplikaci (#68), náhled PDF v portálu (#65), Administrace v produkci (Systém ukazuje commit `686a014`).
 
 | Etapa | Stav | Nejbližší krok |
 |---|---|---|
@@ -12,9 +12,9 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — E2E s pokrytím v CI: delší timeout** (#132; větev `coverage-ci`). Nasazení 3555667 spadlo na e2e: `screens.spec.ts` s pokrytím překročil 30 s, produkce zůstala na 686a014. S `COVERAGE` je teď timeout testu 60 s a ukládají se jen moduly `/src/`. *Ověření*: `COVERAGE=1 npx playwright test --workers 2` → 84 passed (4,9 min), pokrytí frontendu 87,8 % příkazů. Další krok: znovu nasadit.
+- **6. prosince 2026 — E2E s pokrytím v CI: delší timeout** (#132; větev `coverage-ci`, mergnuto v PR #133, nasazeno v `8528b45`). Nasazení 3555667 spadlo na e2e: `screens.spec.ts` s pokrytím překročil 30 s, produkce zůstala na 686a014. S `COVERAGE` je teď timeout testu 60 s a ukládají se jen moduly `/src/`. *Ověření*: `COVERAGE=1 npx playwright test --workers 2` → 84 passed (4,9 min), pokrytí frontendu 87,8 % příkazů. 
 
-- **6. prosince 2026 — Vyúčtování jednoduše: soubor + nedoplatek nebo přeplatek** (#130; větev `settlement`, **nenasazeno**). Rozhodnutí zadavatele: plné vyúčtování ze specifikace je zbytečně složité. Nedoplatek se platí zvlášť a přijde e-mailem s QR, přeplatek se posílá zvlášť a saldo nemění. Položka „Vyúčtování“ v menu je zrušená.
+- **6. prosince 2026 — Vyúčtování jednoduše: soubor + nedoplatek nebo přeplatek** (#130; větev `settlement`, mergnuto v PR #131, nasazeno v `8528b45`). Rozhodnutí zadavatele: plné vyúčtování ze specifikace je zbytečně složité. Nedoplatek se platí zvlášť a přijde e-mailem s QR, přeplatek se posílá zvlášť a saldo nemění. Položka „Vyúčtování“ v menu je zrušená.
   - Model `ledger.Settlement` (migrace `ledger.0003`):
     - období, výsledek a částka;
     - vazba na dokument (PROTECT) a na předpis nedoplatku (SET_NULL);
@@ -37,7 +37,7 @@
     - E2E `settlements.spec.ts`, desktop i mobile: přidání nedoplatku, duplicitní období, přeplatek a jeho vrácení, odeslané e-maily, portál (dokument a předpis), smazání, axe. Celá sada `npx playwright test` → 84 passed.
   - *Zbývá*: QR z e-mailu ověřit ve skutečné bankovní aplikaci po nasazení (stejný SPAYD jako v portálu, #68).
 
-- **6. prosince 2026 — Pokrytí testy: backend a frontend** (#128; větev `coverage`, **nenasazeno**, tj. projeví se při dalším pushi do `deploy`).
+- **6. prosince 2026 — Pokrytí testy: backend a frontend** (#128; větev `coverage`, mergnuto v PR #129, nasazeno v `8528b45`).
   - Backend: `pytest-cov` (dev), nastavení v `backend/pyproject.toml`; `uv run pytest --cov`. Migrace, testy a vývojové příkazy se nepočítají.
   - Frontend z e2e: `COVERAGE=1 npx playwright test`. Fixture `jsCoverage` sbírá V8 pokrytí stránky `page` a `monocart-coverage-reports` ho přes source mapy Vite přiřadí souborům v `src/` (`frontend/e2e/coverage.ts`, `coverage-setup.ts`). Před `page.goto`/`reload` se pokrytí uloží (viz LEARNINGS). Report je v `frontend/coverage/e2e/`.
   - `deploy.yml`: oba souhrny jdou do přehledu běhu, HTML report frontendu je artefakt `frontend-coverage`. Minimální hranice zatím není.
