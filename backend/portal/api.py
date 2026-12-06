@@ -21,6 +21,25 @@ from signing import services as signing
 from signing.api import client_ip, user_agent
 from signing.models import SignatureRequest, Signer
 
+PAGE_SIZE = 10  # Portal lists grow every month: the newest ten, older ones page by page (#69).
+
+
+def _page(request, items) -> dict:
+    """One page of a newest-first list (queryset or list): ?page=1 is the newest."""
+    count = len(items) if isinstance(items, list) else items.count()
+    pages = max(1, -(-count // PAGE_SIZE))
+    try:
+        page = min(max(int(request.query_params.get("page", 1)), 1), pages)
+    except ValueError:
+        page = 1
+    start = (page - 1) * PAGE_SIZE
+    return {
+        "results": list(items[start : start + PAGE_SIZE]),
+        "count": count,
+        "page": page,
+        "pages": pages,
+    }
+
 
 def _leases(user):
     return Lease.objects.filter(contact__user=user).select_related(
@@ -75,9 +94,6 @@ def lease_detail(request, lease_id):
             )
         except BankAccountError:
             qr = None
-    payments = Payment.objects.filter(lease=lease, cancelled_at__isnull=True).order_by(
-        "-received_on", "-id"
-    )
     return Response(
         {
             **_lease_summary(lease),
@@ -93,13 +109,9 @@ def lease_detail(request, lease_id):
             "overdue": balance["overdue"],
             "credit": balance["credit"],
             "next_due": balance["next_due"],
-            "history": balance["history"],
             "qr_payment": qr,
             "qr_for": qr_for if qr else None,
             "qr_amount": qr_amount if qr else None,
-            "payments": [
-                {"id": p.id, "received_on": p.received_on, "amount": p.amount} for p in payments
-            ],
             "documents_to_sign": _documents(lease, request.user)
             .filter(
                 signature_requests__status=SignatureRequest.Status.PENDING,
@@ -109,6 +121,26 @@ def lease_detail(request, lease_id):
             .count(),
         }
     )
+
+
+@api_view(["GET"])
+def history(request, lease_id):
+    """Charges per month, newest first, a page at a time."""
+    lease = _lease(request.user, lease_id)
+    return Response(_page(request, ledger.monthly_history(lease)))
+
+
+@api_view(["GET"])
+def payments(request, lease_id):
+    lease = _lease(request.user, lease_id)
+    received = Payment.objects.filter(lease=lease, cancelled_at__isnull=True).order_by(
+        "-received_on", "-id"
+    )
+    data = _page(request, received)
+    data["results"] = [
+        {"id": p.id, "received_on": p.received_on, "amount": p.amount} for p in data["results"]
+    ]
+    return Response(data)
 
 
 def _documents(lease: Lease, user):
@@ -169,7 +201,16 @@ def _document_data(document: LeaseDocument, user) -> dict:
 def documents(request, lease_id):
     lease = _lease(request.user, lease_id)
     docs = _documents(lease, request.user).order_by("-created_at", "-id")
-    return Response([_document_data(d, request.user) for d in docs])
+    data = _page(request, docs)
+    data["results"] = [_document_data(d, request.user) for d in data["results"]]
+    # Whatever page is shown, the notice at the top lists every document to sign.
+    to_sign = docs.filter(
+        signature_requests__status=SignatureRequest.Status.PENDING,
+        signature_requests__signers__tenant__user=request.user,
+        signature_requests__signers__status=Signer.Status.PENDING,
+    )
+    data["to_sign"] = [_document_data(d, request.user) for d in to_sign]
+    return Response(data)
 
 
 def _document(request, lease_id, document_id) -> LeaseDocument:

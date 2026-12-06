@@ -166,13 +166,49 @@ test('nájemnice vidí v portálu platby a předpisy', async ({ page, demo }) =>
   await expect(page.getByRole('img', { name: /^QR platba na (dlužnou částku|měsíční platbu)$/ })).toBeVisible()
   await expect(page.getByText(/^QR na (dlužnou částku|měsíční platbu)$/)).toBeVisible()
   await expectAccessible(page)
-  await page.getByRole('tab', { name: 'Předpisy a platby' }).click()
-  // Charges exist only if an earlier test issued them; either way the tab shows its state.
-  await expect(page.getByRole('tabpanel')).toContainText(/Zatím žádné předpisy|Splatnost/)
-  await expectAccessible(page)
+  // No tabs: payments and documents are both on the page (#69).
+  await expect(page.getByRole('tab')).toHaveCount(0)
+  // Charges exist only if an earlier test issued them; either way the section shows its state.
+  await expect(page.getByRole('region', { name: 'Předpisy a platby' })).toContainText(/Zatím žádné předpisy|Splatnost/)
+  await expect(page.getByRole('region', { name: 'Dokumenty' })).toBeVisible()
   // No manager pages for a tenant.
   await page.goto('/prehled')
   await expect(page).toHaveURL(/\/portal\/[\da-f-]{36}/)
+})
+
+// Own demo data: the count of Jana's documents stays exact.
+test('portál stránkuje dokumenty po deseti', async ({ page, browser, freshDemo: demo }, testInfo) => {
+  const id = unique(testInfo)
+  await signIn(page, demo.manager)
+  await page.goto('/najemnici')
+  await page.getByRole('link', { name: 'Jana Nováková' }).click()
+  await page.getByRole('link', { name: 'Smlouva a platby Byt 2B' }).click()
+  await page.getByRole('region', { name: 'Dokumenty' }).getByRole('button', { name: 'Nahrát dokumenty' }).click()
+  const upload = page.getByRole('dialog', { name: 'Nahrát dokumenty' })
+  await upload.getByLabel('Typ').selectOption('other')
+  await upload
+    .getByLabel('Soubory')
+    .setInputFiles(
+      Array.from({ length: 11 }, (_, n) => ({ name: `Příloha ${n} ${id}.pdf`, mimeType: 'application/pdf', buffer: PDF })),
+    )
+  await upload.getByRole('button', { name: 'Nahrát', exact: true }).click()
+  await expect(upload).toBeHidden()
+
+  const tenantContext = await browser.newContext({ viewport: page.viewportSize() })
+  const tenant = await tenantContext.newPage()
+  await signIn(tenant, demo.email('jana.novakova@example.test'), '/')
+  const docs = tenant.getByRole('region', { name: 'Dokumenty' })
+  await expect(docs.getByRole('listitem')).toHaveCount(10)
+  await expect(docs.getByText(`Příloha 10 ${id}`)).toBeVisible()
+  const pager = docs.getByRole('navigation', { name: 'Stránky: Dokumenty' })
+  await expect(pager.getByRole('button', { name: 'Novější: Dokumenty' })).toBeDisabled()
+  await expectAccessible(tenant)
+  await pager.getByRole('button', { name: 'Starší: Dokumenty' }).click()
+  await expect(pager).toContainText('Strana 2 z 2')
+  await expect(docs.getByRole('listitem')).toHaveCount(1)
+  await expect(docs.getByText(`Příloha 0 ${id}`)).toBeVisible()
+  await expect(pager.getByRole('button', { name: 'Starší: Dokumenty' })).toBeDisabled()
+  await tenantContext.close()
 })
 
 test('správce nahraje dokument a rovnou vyžádá podpis', async ({ page, demo }, testInfo) => {
