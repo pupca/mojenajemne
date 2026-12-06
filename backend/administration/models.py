@@ -33,6 +33,7 @@ class AuditEntry(models.Model):
         CHANGE_LEASE_ITEM = "change_lease_item", "Úprava položky smlouvy"
         CHANGE_CHARGE = "change_charge", "Úprava předpisu"
         CHANGE_PAYMENT = "change_payment", "Úprava platby"
+        CHANGE_PROPERTY = "change_property", "Úprava nemovitosti"
 
     id = uuid_pk()
     created_at = models.DateTimeField(auto_now_add=True)

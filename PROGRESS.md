@@ -12,7 +12,21 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Administrace: předpisy a platby smlouvy** (#122; větev `admin-ledger`, čeká na merge, **nenasazeno**). Další krok: #119 nemovitosti, #120 nájemníci.
+- **6. prosince 2026 — Administrace: nemovitosti organizace** (#119; větev `admin-properties`, čeká na merge, **nenasazeno**). Další krok: #120 nájemníci (poslední ze správy dat organizací).
+  - API `/api/admin/organizations/<id>/properties/` (`administration/properties.py`, jen superadmin, i pro pozastavenou organizaci) se serializérem aplikace (`PropertySerializer`):
+    - seznam s obsazeností, počtem smluv a fotek;
+    - detail se smlouvami;
+    - založení a úprava;
+    - smazání jen bez smluv a položek (jinak 409), fotky se smažou se souborem.
+  - Audit „Úprava nemovitosti“ s popisem změněných polí (migrace `administration.0009`).
+  - UI: sekce „Nemovitosti“ v detailu organizace a stránka `/admin/organizace/<org>/nemovitosti/<id>` (`pages/AdminProperty.tsx`). Používá dialogy aplikace `PropertyDialog`, `PropertyParameters` a `DeletePropertyDialog` s admin URL; `PropertyParameters` teď bere typ `Property`. Smlouvy odkazují na stránku smlouvy v Administraci.
+  - *Ověření*:
+    - `tests/test_admin_properties.py`: 404, pozastavená organizace, izolace, založení, validace, úprava a smazání s auditem, nemovitost se smlouvou zůstane.
+    - `uv run pytest` zelený, ruff čistý, `makemigrations --check` beze změn.
+    - E2E `admin-properties.spec.ts`, desktop i mobile: neplatný název, založení, úprava, parametry, smazání, odmítnuté smazání se smlouvou, audit, axe. Celá sada `npx playwright test` → 80 passed.
+    - Seznam prohlédnutý lokálně.
+
+- **6. prosince 2026 — Administrace: předpisy a platby smlouvy** (#122; větev `admin-ledger`, mergnuto v PR #125, **nenasazeno**).
   - API pod admin smlouvou (`administration/ledger.py`, jen superadmin):
     - `…/charges/`: seznam, nový předpis libovolného druhu, úprava popisu, částky, splatnosti a poznámky (měsíc předpisu z položky změnit nejde), smazání, `generate/` za měsíc (`ledger.generate_charges`, opakování bezpečné).
     - `…/payments/`: seznam včetně stornovaných, zápis, úprava (u platby z banky se částka nemění), `cancel/` (`ledger.cancel_payment`, avízo zpět do fronty), `restore/` (jen ruční platba; avízo platby z banky už je ve frontě), smazání s avízem zpět ve frontě.

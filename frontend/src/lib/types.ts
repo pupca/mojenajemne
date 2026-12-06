@@ -765,3 +765,22 @@ export type AdminLease = Lease & {
   balance: { charged: number; paid: number; balance: number; overdue: number }
   properties: { id: string; name: string }[]
 }
+
+/** Administrace → nemovitosti organizace (#119). */
+export type AdminPropertyRow = {
+  id: string
+  name: string
+  address: string
+  kind: PropertyKind
+  status: 'active' | 'inactive'
+  occupancy: Occupancy
+  leases: number
+  photos: number
+}
+
+export type AdminProperty = Omit<Property, 'photo_count'> & {
+  organization: { id: string; name: string }
+  leases: LeaseSummary[]
+  photos: number
+  photo_count: number
+}
