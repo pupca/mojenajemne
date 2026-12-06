@@ -46,6 +46,8 @@ export type Me = {
   name: string
   /** Administrace (#96): the platform operator's section at /admin. */
   is_superuser: boolean
+  /** Přihlásit se jako (#88): the superadmin who switched into this session. */
+  impersonated_by: string | null
   /** The user is the contact person of a lease and uses the tenant portal. */
   portal: boolean
   organizations: Organization[]

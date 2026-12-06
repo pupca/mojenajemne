@@ -7,6 +7,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from administration.impersonation import deny_if_impersonating
 from signing import services as signing
 from signing.api import client_ip, signature_data, user_agent
 from signing.models import SignatureRequest
@@ -158,6 +159,8 @@ class LeaseDocumentViewSet(
         # Upload and ask for the signature at once; if the request fails, nothing is saved.
         ask = not signed and str(request.data.get("request_signature", "")).lower() in {"1", "true"}
         sign_now = str(request.data.get("sign_now", "")).lower() in {"1", "true"}
+        if sign_now:
+            deny_if_impersonating(request, "podepsat dokument")
         signed_on = None
         if signed and request.data.get("signed_on"):
             signed_on = serializers.DateField().run_validation(request.data["signed_on"])
@@ -217,6 +220,8 @@ class LeaseDocumentViewSet(
         the manager signs right away."""
         document = self.get_object()
         sign_now = request.data.get("sign_now") is True
+        if sign_now:
+            deny_if_impersonating(request, "podepsat dokument")
         co_tenants = request.data.get("co_tenants")  # Ids; absent = all co-tenants (#80).
         if co_tenants is not None and not isinstance(co_tenants, list):
             return Response({"co_tenants": "Očekává se seznam."}, status=400)
@@ -275,6 +280,7 @@ class LeaseDocumentViewSet(
     @action(detail=True, methods=["post"], url_path="signature/sign")
     def sign_signature(self, request, *args, **kwargs):
         """The manager signs as the landlord, confirmed by being logged in."""
+        deny_if_impersonating(request, "podepsat dokument")
         open_request = self._open_request()
         if open_request is None:
             return Response({"detail": "Žádná žádost nečeká."}, status=status.HTTP_409_CONFLICT)

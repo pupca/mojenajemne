@@ -1,6 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
-import { Search } from 'lucide-react'
+import { LogIn, Search } from 'lucide-react'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -9,6 +18,7 @@ import { Button, Notice, PageHeader, ToneBadge } from '../components/app-ui'
 import { AdminLayout } from '../components/AdminLayout'
 import { formatDateTime } from '../lib/format'
 import type { AdminOrganization, AdminUser, AuditEntry } from '../lib/types'
+import { ApiError, api } from '../lib/api'
 import { useApi } from '../lib/useApi'
 
 const ROLE = { owner: 'vlastník', manager: 'správce' } as const
@@ -73,6 +83,7 @@ function Users() {
     setSubmitted(query.trim())
   }
 
+  const [switching, setSwitching] = useState<AdminUser | null>(null)
   return (
     <div className="space-y-4">
       <form role="search" onSubmit={search} className="flex max-w-xl items-end gap-2">
@@ -105,6 +116,9 @@ function Users() {
                 <TableHead>Nájemník</TableHead>
                 <TableHead>Přihlášení</TableHead>
                 <TableHead>Naposledy</TableHead>
+                <TableHead>
+                  <span className="sr-only">Akce</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -128,6 +142,14 @@ function Users() {
                     {[u.google && 'Google', u.password && 'heslo'].filter(Boolean).join(', ') || 'zatím ne'}
                   </TableCell>
                   <TableCell className="tabular">{when(u.last_login)}</TableCell>
+                  <TableCell className="text-right">
+                    {!u.is_superuser && u.is_active && (
+                      <Button variant="secondary" size="sm" onClick={() => setSwitching(u)}>
+                        <LogIn aria-hidden="true" />
+                        Přihlásit se jako
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -135,7 +157,51 @@ function Users() {
           {data.more && <p className="mt-2 text-sm text-muted-foreground">Zobrazeno prvních 50, upřesněte hledání.</p>}
         </div>
       )}
+      <SwitchDialog user={switching} onClose={() => setSwitching(null)} />
     </div>
+  )
+}
+
+/** Přihlásit se jako (#88): confirm, switch, and reload the whole app as that user. */
+function SwitchDialog({ user, onClose }: { user: AdminUser | null; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function confirm() {
+    if (!user) return
+    setBusy(true)
+    setError('')
+    try {
+      await api(`/api/admin/users/${user.id}/impersonate/`, { method: 'POST' })
+      window.location.assign(user.organizations.length ? '/prehled' : '/')
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Přihlášení se nepodařilo.')
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Přihlásit se jako {user?.name || user?.email}?</DialogTitle>
+          <DialogDescription>
+            Uvidíte aplikaci přesně tak, jak ji vidí tento uživatel
+            {user && user.leases.length > 0 && user.organizations.length === 0 ? ' (portál nájemníka)' : ''}. Vaše
+            přihlášení do administrace skončí, zpět se dostanete odhlášením a novým přihlášením. Podepisovat dokumenty
+            ani nastavovat heslo za uživatele nepůjde. Přepnutí se zapíše do auditu.
+          </DialogDescription>
+        </DialogHeader>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="secondary">Zrušit</Button>
+          </DialogClose>
+          <Button disabled={busy} onClick={() => void confirm()}>
+            <LogIn aria-hidden="true" />
+            Přihlásit se
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
