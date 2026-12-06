@@ -30,6 +30,7 @@ from .common import (
     current_lease,
     lease_summary,
     occupancy,
+    upcoming_lease,
 )
 
 
@@ -53,6 +54,7 @@ class PropertyPhotoSerializer(serializers.ModelSerializer):
 class PropertySerializer(serializers.ModelSerializer):
     occupancy = serializers.SerializerMethodField()
     current_lease = serializers.SerializerMethodField()
+    upcoming_lease = serializers.SerializerMethodField()
     photo_count = serializers.SerializerMethodField()
     cover_photo = serializers.SerializerMethodField()
 
@@ -66,6 +68,7 @@ class PropertySerializer(serializers.ModelSerializer):
             "status",
             "occupancy",
             "current_lease",
+            "upcoming_lease",
             "area",
             "layout",
             "floor",
@@ -100,6 +103,10 @@ class PropertySerializer(serializers.ModelSerializer):
 
     def get_current_lease(self, obj):
         lease = current_lease(obj, timezone.localdate())
+        return lease_summary(lease) if lease else None
+
+    def get_upcoming_lease(self, obj):
+        lease = upcoming_lease(obj, timezone.localdate())
         return lease_summary(lease) if lease else None
 
 

@@ -18,7 +18,7 @@ import { Field, Notice, PageHeader, Panel, SelectField } from '../components/app
 import { OccupancyBadge, PROPERTY_KINDS, TenantLink, propertyKindLabel } from '../components/domain'
 import { useBreadcrumbs } from '../components/Layout'
 import { ApiError, api } from '../lib/api'
-import { formatCzk } from '../lib/format'
+import { formatCzk, formatDate } from '../lib/format'
 import type { Property } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useSubmit } from '../lib/useSubmit'
@@ -107,6 +107,11 @@ export function Properties() {
                   <TableCell className="hidden whitespace-normal lg:table-cell" onClick={(e) => e.stopPropagation()}>
                     {p.current_lease ? (
                       <TenantLink tenant={p.current_lease.tenant} names={p.current_lease.tenant_names} />
+                    ) : p.upcoming_lease ? (
+                      <>
+                        <TenantLink tenant={p.upcoming_lease.tenant} names={p.upcoming_lease.tenant_names} />
+                        <span className="text-muted-foreground"> od {formatDate(p.upcoming_lease.start_date)}</span>
+                      </>
                     ) : p.occupancy === 'vacant' && p.asking_rent !== null ? (
                       <span className="text-muted-foreground">Nabízeno za {formatCzk(p.asking_rent)}</span>
                     ) : (

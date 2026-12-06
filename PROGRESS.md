@@ -12,7 +12,12 @@
 
 ## Dokončené kroky
 
-- **6. prosince 2026 — Portál: Nastavení v menu u jména** (#102; větev `portal-settings`, čeká na merge, **nenasazeno**). Další krok: údaje pronajímatele v dokumentech #104 nebo kontakt u nemovitosti #105.
+- **6. prosince 2026 — Více smluv: překryv, budoucí nájem, přepínání v portálu** (#46; větev `lease-overlap`, čeká na merge, **nenasazeno**). #84 a #105 zavřené jako neplánované, #104 odložené do šablony smlouvy (zadavatel 6. 12. 2026). Další krok: nasazení nahromaděných změn (na pokyn zadavatele).
+  - Backend: `LeaseSerializer._validate_free` (`leasing/api/leases.py`) odmítne smlouvu nebo změnu termínu, která se překrývá s jinou neukončenou smlouvou téže nemovitosti, a řekne s kým a od kdy. `upcoming_lease()` v `leasing/api/common.py`, nemovitost vrací `upcoming_lease` (nejbližší spuštěný nájem po dnešku).
+  - Frontend: seznam nemovitostí ukáže budoucího nájemníka „od <datum>“; portál má v záhlaví smlouvy `LeaseSwitcher` „Přepnout smlouvu (N)“ (jen s více smlouvami), `LeaseView` je klíčovaný podle smlouvy.
+  - *Ověření*: `tests/test_lease_overlap.py` (stejný termín, smlouva na neurčito, navazující, ukončená, úprava sama se sebou, budoucí nájem); celý `pytest` prošel. `e2e/lease-overlap.spec.ts`; celé `npx playwright test` → 60 passed. Přepínání prohlédnuté lokálně jako Jana (lokálně jí přibyla smlouva Byt 3A od 1. 1. 2027).
+
+- **6. prosince 2026 — Portál: Nastavení v menu u jména** (#102; větev `portal-settings`, mergnuto v PR #110, **nenasazeno**).
   - Backend: `GET /api/portal/settings/` (`account_settings` v `portal/api.py`) vrací přihlašovací e-mail, `google` (SocialAccount), `has_password` a upozornění po záznamech nájemníka (pronajímatelích) s nájmy a `lease` pro PATCH na stávající `leases/<id>/notifications/`. Odkaz v e-mailech `portal_settings_url()` → `/portal/nastaveni`.
   - Frontend: `pages/portal/PortalSettings.tsx` (Přihlášení, Upozornění e-mailem, odkaz Zpět na smlouvu), menu `AccountMenu` v `PortalApp.tsx` (Nastavení, Odhlásit), panel upozornění z Přehledu i `NotificationsPanel` z `parts.tsx` pryč, `/portal/<id>#upozorneni` přesměruje na Nastavení.
   - *Ověření*: `tests/test_portal_settings.py` (seskupení po pronajímatelích, cizí nájemník u stejného pronajímatele skrytý, Google/heslo, uložení přepínače, nepřihlášený 403); celý `pytest` prošel, ruff čistý. E2E `notifications.spec.ts` (staré `#upozorneni` → Nastavení, menu u jména → Nastavení, odkaz na heslo, axe); celé `npx playwright test` → 58 passed. Prohlédnuto lokálně jako Jana (desktop i mobil, menu).

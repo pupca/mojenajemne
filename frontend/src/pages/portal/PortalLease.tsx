@@ -3,13 +3,28 @@
  * The layout loads the lease and what waits for a signature; the pages show their part.
  */
 import { createContext, useContext, useEffect, useState } from 'react'
-import { FileText, House, PenLine, Receipt } from 'lucide-react'
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
+import { Check, ChevronsUpDown, FileText, House, PenLine, Receipt } from 'lucide-react'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Amount, Button, Notice, Panel, ToneBadge } from '../../components/app-ui'
 import { PortalSkeleton } from '../../components/skeletons'
 import { cn } from '@/lib/utils'
 import { formatCzk, formatDate } from '../../lib/format'
-import type { PortalDocument, PortalDocuments, PortalLease as Lease, PortalPage, PortalPayment } from '../../lib/types'
+import type {
+  PortalDocument,
+  PortalDocuments,
+  PortalLease as Lease,
+  PortalLeaseSummary,
+  PortalPage,
+  PortalPayment,
+} from '../../lib/types'
 import { useApi } from '../../lib/useApi'
 import { ActionCard, LandlordPanel, PayDialog, SignDialog, type PayTarget } from './parts'
 import { PortalDocumentsPage } from './PortalDocuments'
@@ -42,9 +57,11 @@ const PAGES = [
 
 export function PortalLease() {
   const { hash } = useLocation()
+  const { leaseId } = useParams()
   // E-mails sent before #102 link the settings as /portal/<id>#upozorneni.
   if (hash === '#upozorneni') return <Navigate to="/portal/nastaveni" replace />
-  return <LeaseView />
+  // A fresh view per lease, so a message or open dialog does not carry over to another lease.
+  return <LeaseView key={leaseId} />
 }
 
 function LeaseView() {
@@ -72,7 +89,10 @@ function LeaseView() {
   return (
     <Context.Provider value={{ lease, base, toSign, sign: setSigning, pay: setPaying, version }}>
       <div>
-        <p className="text-sm text-muted-foreground">Dobrý den, {lease.tenant_name}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">Dobrý den, {lease.tenant_name}</p>
+          <LeaseSwitcher current={lease.id} />
+        </div>
         <h1 className="font-display text-2xl font-bold tracking-tight">{lease.property_name}</h1>
         <p className="text-muted-foreground">
           {[lease.address, `pronajímatel ${lease.landlord.name}`].filter(Boolean).join(' · ')}
@@ -89,6 +109,45 @@ function LeaseView() {
       <SignDialog document={current} base={base} onClose={() => setSigning(null)} onChanged={changed} />
       <PayDialog target={paying} onClose={() => setPaying(null)} />
     </Context.Provider>
+  )
+}
+
+/** With more than one lease (#46), a menu to move between them; nothing with one. */
+function LeaseSwitcher({ current }: { current: string }) {
+  const { data: leases } = useApi<PortalLeaseSummary[]>('/api/portal/leases/')
+  const navigate = useNavigate()
+  if (!leases || leases.length < 2) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="secondary" size="sm" className="min-h-10">
+          <ChevronsUpDown aria-hidden="true" />
+          Přepnout smlouvu ({leases.length})
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-64">
+        <DropdownMenuLabel className="font-normal text-muted-foreground">Vaše smlouvy</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {leases.map((item) => (
+          <DropdownMenuItem
+            key={item.id}
+            className="min-h-11"
+            aria-current={item.id === current ? 'true' : undefined}
+            onSelect={() => navigate(`/portal/${item.id}`)}
+          >
+            <span className="grid flex-1 leading-tight">
+              <span className="font-medium">{item.property_name}</span>
+              <span className="text-xs text-muted-foreground">
+                {[item.organization, `od ${formatDate(item.start_date)}`, item.status === 'ended' && item.status_label]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </span>
+            {item.id === current && <Check aria-hidden="true" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
