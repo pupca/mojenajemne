@@ -23,6 +23,7 @@ import { ApiError, api } from '../lib/api'
 import { formatCzk, formatDate, parseCzk, plural } from '../lib/format'
 import type { AdminLease, AdminLeaseRow, ChargeRule, ChargeRuleKind, LeaseStatus } from '../lib/types'
 import { useApi } from '../lib/useApi'
+import { AdminCharges, AdminPayments } from './AdminLeaseLedger'
 import { useSubmit } from '../lib/useSubmit'
 
 const STATUSES: [LeaseStatus, string][] = [
@@ -171,6 +172,9 @@ export function AdminLeasePage() {
               </dd>
             </dl>
           </Panel>
+
+          <AdminCharges url={url} onDone={done} />
+          <AdminPayments url={url} onDone={done} />
 
           <section aria-labelledby="items-heading" className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-3">
