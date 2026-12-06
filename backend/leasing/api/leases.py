@@ -19,7 +19,13 @@ from ..models import (
     Property,
     Tenant,
 )
-from .common import Conflict, LeaseChildViewSet, OrgModelViewSet, OrgRelatedField
+from .common import (
+    Conflict,
+    LeaseChildViewSet,
+    OrgModelViewSet,
+    OrgRelatedField,
+    missing_contact_fields,
+)
 from .properties import NewPropertySerializer
 from .tenants import NewTenantSerializer
 
@@ -69,7 +75,8 @@ class LeaseSerializer(serializers.ModelSerializer):
     new_tenants = NewTenantSerializer(many=True, write_only=True, required=False)
     tenant_names = serializers.CharField(read_only=True)
     tenant_list = serializers.SerializerMethodField()
-    contact = OrgRelatedField(queryset=Tenant.objects.all(), required=False, allow_null=True)
+    # Always the first tenant (decided 6. 12. 2026, #58); not chosen separately.
+    contact = serializers.PrimaryKeyRelatedField(read_only=True)
     contact_detail = serializers.SerializerMethodField()
     property_name = serializers.CharField(source="property.name", read_only=True)
     address = serializers.CharField(source="property.address", read_only=True)
@@ -110,7 +117,9 @@ class LeaseSerializer(serializers.ModelSerializer):
         return services.lease_locks(obj)
 
     def get_tenant_list(self, obj):
-        return [{"id": t.id, "name": t.name} for t in sorted(obj.tenants.all(), key=lambda t: t.id)]
+        """The contact person first, then the other tenants."""
+        ordered = sorted(obj.tenants.all(), key=lambda t: (t.id != obj.contact_id, t.id))
+        return [{"id": t.id, "name": t.name} for t in ordered]
 
     def get_contact_detail(self, obj):
         c = obj.contact
@@ -120,6 +129,7 @@ class LeaseSerializer(serializers.ModelSerializer):
             "id": c.id,
             "name": c.name,
             "email": c.email,
+            "phone": c.phone,
             "portal_status": invites.portal_status(c),
             "portal_invited_at": c.portal_invited_at,
         }
@@ -149,18 +159,11 @@ class LeaseSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"property": "Zadejte buď existující, nebo novou nemovitost."}
             )
-        contact = attrs.get("contact")
-        if contact is not None:
-            if "tenants" in attrs:
-                tenant_ids = {t.id for t in attrs["tenants"]}
-            elif self.instance is not None:
-                tenant_ids = set(self.instance.tenants.values_list("id", flat=True))
-            else:
-                tenant_ids = set()
-            if contact.id not in tenant_ids:
-                raise serializers.ValidationError(
-                    {"contact": "Kontaktní osoba musí být jeden z nájemníků smlouvy."}
-                )
+        if "contact" in self.initial_data:
+            raise serializers.ValidationError(
+                {"contact": "Kontaktní osoba je vždy první nájemník smlouvy."}
+            )
+        self._validate_contact(attrs)
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end < start:
@@ -179,6 +182,23 @@ class LeaseSerializer(serializers.ModelSerializer):
             )
         return attrs
 
+    def _validate_contact(self, attrs):
+        """The first tenant becomes the contact person and needs an e-mail and a phone."""
+        if attrs.get("tenants"):
+            first = attrs["tenants"][0]
+            if missing_contact_fields(first):
+                raise serializers.ValidationError(
+                    {
+                        "tenants": f"{first.name} bude kontaktní osoba a musí mít e-mail "
+                        "i telefon. Doplňte je u nájemníka."
+                    }
+                )
+        elif attrs.get("new_tenants"):
+            if errors := missing_contact_fields(attrs["new_tenants"][0]):
+                rows = [{} for _ in attrs["new_tenants"]]
+                rows[0] = {key: [message] for key, message in errors.items()}
+                raise serializers.ValidationError({"new_tenants": rows})
+
     @transaction.atomic
     def create(self, validated_data):
         new_property = validated_data.pop("new_property", None)
@@ -191,8 +211,8 @@ class LeaseSerializer(serializers.ModelSerializer):
             validated_data["property"] = Property.objects.create(
                 organization=organization, **new_property
             )
-        lease = Lease.objects.create(**validated_data)
-        lease.tenants.set(tenants)  # Sets the first tenant as the contact unless one was given.
+        lease = Lease.objects.create(**validated_data, contact=tenants[0] if tenants else None)
+        lease.tenants.set(tenants)
         taken: set[str] = set()
         for rule in rules:
             key = rule.get("item_key")
@@ -225,7 +245,11 @@ class LeaseSerializer(serializers.ModelSerializer):
             )
         except services.LeaseChangeError as exc:
             raise serializers.ValidationError({exc.field: [str(exc)]}) from exc
+        tenants = validated_data.get("tenants")
         lease = super().update(instance, validated_data)
+        if tenants:
+            Lease.objects.filter(pk=lease.pk).update(contact=tenants[0])
+            lease.contact = tenants[0]
         lease.ensure_contact()
         return lease
 

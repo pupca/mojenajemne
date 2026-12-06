@@ -186,18 +186,20 @@ export function TenantNew() {
                     error={errors[`new_tenants.${i}.name`] ?? (i === 0 ? errors.tenants : undefined)}
                   />
                   <Field
-                    label="E-mail (nepovinné)"
+                    label={i === 0 ? 'E-mail' : 'E-mail (nepovinné)'}
                     id={`person-${p.id}-email`}
                     type="email"
+                    required={i === 0}
                     autoComplete="off"
                     value={p.email}
                     onChange={(e) => setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, email: e.target.value } : x)))}
                     error={errors[`new_tenants.${i}.email`]}
                   />
                   <Field
-                    label="Telefon (nepovinné)"
+                    label={i === 0 ? 'Telefon' : 'Telefon (nepovinné)'}
                     id={`person-${p.id}-phone`}
                     type="tel"
+                    required={i === 0}
                     autoComplete="off"
                     value={p.phone}
                     onChange={(e) => setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, phone: e.target.value } : x)))}

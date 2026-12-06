@@ -12,6 +12,8 @@ test('nová smlouva je koncept bez předpisů, spuštěním vzniknou předpisy',
   await signIn(page, demo.manager)
   await page.goto('/najemnici/novy')
   await page.getByLabel('Jméno a příjmení').fill('Tereza Spouštěcí')
+  await page.getByLabel('E-mail', { exact: true }).fill('tereza@example.test')
+  await page.getByLabel('Telefon', { exact: true }).fill('777 000 003')
   await page.getByLabel('Nová nemovitost').check()
   await page.getByLabel('Název nemovitosti').fill(unit)
   await page.getByLabel('Adresa').fill('Krátká 2, 110 00 Praha 1')

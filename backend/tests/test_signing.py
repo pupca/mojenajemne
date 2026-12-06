@@ -184,6 +184,8 @@ def test_decline_remind_and_cancel(pilot, doc, django_capture_on_commit_callback
 
 def test_only_pdf_and_contact_with_email(pilot):
     p = pilot
+    # A contact without e-mail (data from before #58 made it required).
+    Tenant.objects.filter(pk=p["tenant"].pk).update(email="")
     jpg = upload(p, name="sken.jpg", content=b"\xff\xd8\xff\xe0" + b"0" * 20).data
     response = p["client"].post(doc_url(p, jpg, "signature/"), {}, format="json")
     assert response.status_code == 400 and "PDF" in response.data["detail"]
@@ -242,6 +244,7 @@ def test_already_signed_upload_and_mark(pilot):
 def test_upload_and_request_signature_at_once(pilot, django_capture_on_commit_callbacks):
     p = pilot
     # Without the contact's e-mail the request fails and nothing is stored.
+    Tenant.objects.filter(pk=p["tenant"].pk).update(email="")  # From before #58.
     response = upload(p, request_signature="1", sign_now="1")
     assert response.status_code == 400 and "e-mail" in response.data["signature"]
     assert not LeaseDocument.objects.filter(lease=p["lease"]).exists()

@@ -11,7 +11,14 @@ from ..models import (
     Lease,
     Tenant,
 )
-from .common import LEASES_FOR_SUMMARY, Conflict, OrgModelViewSet, is_current, lease_summary
+from .common import (
+    LEASES_FOR_SUMMARY,
+    Conflict,
+    OrgModelViewSet,
+    is_current,
+    lease_summary,
+    missing_contact_fields,
+)
 
 
 class TenantSerializer(serializers.ModelSerializer):
@@ -44,6 +51,14 @@ class TenantSerializer(serializers.ModelSerializer):
         if not value.strip():
             raise serializers.ValidationError("Zadejte jméno a příjmení.")
         return value.strip()
+
+    def validate(self, attrs):
+        if self.instance is not None and self.instance.contact_for.exists():
+            keys = ("email", "phone")
+            merged = {key: attrs.get(key, getattr(self.instance, key)) for key in keys}
+            if errors := missing_contact_fields(merged):
+                raise serializers.ValidationError(errors)
+        return attrs
 
     def _balances(self):
         # Filled by the viewset for lists; a single object computes its own.

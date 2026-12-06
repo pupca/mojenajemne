@@ -27,7 +27,9 @@ def pilot(db):
         variable_symbol="2026002",
         bank_account="19-2000145399/0800",
     )
-    tenant = Tenant.objects.create(organization=org, name="Jana Nováková")
+    tenant = Tenant.objects.create(
+        organization=org, name="Jana Nováková", email="jana@example.test", phone="777 000 001"
+    )
     lease.tenants.add(tenant)
     for key, kind, label, amount in [
         ("rent", "rent", "Nájemné", 25_000_00),

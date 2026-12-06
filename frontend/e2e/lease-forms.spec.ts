@@ -37,6 +37,12 @@ test('správce přidá nájemníka se smlouvou a potvrdí dodatek', async ({ pag
   await page.getByRole('button', { name: 'Uložit nájemníka a smlouvu' }).click()
   await expect(page.getByText('Variabilní symbol může obsahovat jen číslice.')).toBeVisible()
   await page.getByLabel('Variabilní symbol').fill('2027005')
+  // The first tenant is the contact person: e-mail and phone are required, co-tenants optional.
+  await expect(page.getByLabel('E-mail (nepovinné)')).toBeVisible()
+  await page.getByRole('button', { name: 'Uložit nájemníka a smlouvu' }).click()
+  await expect(page.getByText('Kontaktní osoba (první nájemník) musí mít telefon.')).toBeVisible()
+  await page.getByLabel('E-mail', { exact: true }).fill('kristyna@example.test')
+  await page.getByLabel('Telefon', { exact: true }).fill('+420 777 000 004')
   await page.getByRole('button', { name: 'Uložit nájemníka a smlouvu' }).click()
 
   await expect(page.getByRole('heading', { name: unit })).toBeVisible()
