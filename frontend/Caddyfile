@@ -7,7 +7,9 @@
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		X-Frame-Options "DENY"
+		# Only when the response has none: the backend allows its own pages to frame a document
+		# (SAMEORIGIN for the PDF preview in the signing dialog, #65); everything else stays DENY.
+		?X-Frame-Options "DENY"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}

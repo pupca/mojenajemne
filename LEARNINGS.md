@@ -4,6 +4,13 @@ Záznam přidej, pokud pomůže zabránit opakování chyby nebo zkrátí dalš�
 
 ## Stav
 
+### 6. prosince 2026 — Caddy přepisoval X-Frame-Options z backendu
+
+- **Příznak** — Náhled PDF v dialogu podpisu v portálu se v produkci nezobrazí (ikona chyby v `<iframe>`), lokálně funguje.
+- **Příčina** — `header { X-Frame-Options "DENY" }` v Caddy nastaví hlavičku všem odpovědím a přepíše `SAMEORIGIN` z Djanga (`@xframe_options_sameorigin`). Lokálně Caddy neběží, takže to vývoj nezachytí.
+- **Prevence** — Bezpečnostní hlavičky, které může backend u konkrétní odpovědi změnit, nastavuj v Caddy jako výchozí: `?X-Frame-Options "DENY"`. Při ručním testu posílej `GET` (`curl -D - -o /dev/null`); testovací backend z `http.server` na `HEAD` odpoví 501 a hlavičku nepošle.
+- **Důkaz** — `frontend/check-caddy-headers.sh` (CI job `docker`): se starou konfigurací `FAIL /api/frame: 'DENY'`, s novou `SAMEORIGIN`, ostatní odpovědi `DENY`.
+
 ### 5. prosince 2026 — Odkazy nad sebou v buňce tabulky porušují velikost cíle
 
 - **Příznak** — Axe hlásí `target-size` u odkazu na nemovitost a jména nájemníka v pracovním seznamu Přehledu.
