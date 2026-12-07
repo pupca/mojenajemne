@@ -151,6 +151,17 @@ class BankTransactionViewSet(
             return Response({"detail": str(exc)}, status=409)
         return self._done(tx)
 
+    @action(detail=False, methods=["post"])
+    def ignore_all(self, request, *args, **kwargs):
+        ids = request.data.get("ids")
+        if not isinstance(ids, list) or not ids:
+            return Response({"ids": ["Vyberte platby."]}, status=400)
+        parsed = [parse_id(x) for x in ids]
+        if None in parsed:
+            return Response({"ids": ["Neplatné ID platby."]}, status=400)
+        count = services.ignore_all(self.organization, parsed, request.user)
+        return Response({"ignored": count})
+
     @action(detail=True, methods=["post"])
     def unmatch(self, request, *args, **kwargs):
         """Cancels the payment; the transaction waits in the queue to be credited elsewhere."""

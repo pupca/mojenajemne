@@ -23,6 +23,7 @@ export function Bank() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [ignoringAll, setIgnoringAll] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   useBreadcrumbs([{ label: 'Platby a banka' }])
 
@@ -92,9 +93,45 @@ export function Bank() {
       <InboundPanel url={`${base}inbound/`} owner={organization?.role === 'owner'} />
 
       <Panel aria-labelledby="bank-open-heading">
-        <h2 id="bank-open-heading" className="font-display text-2xl font-bold">
-          Ke kontrole
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="bank-open-heading" className="font-display text-2xl font-bold">
+            Ke kontrole
+          </h2>
+          {(open.data?.length ?? 0) > 1 && !ignoringAll && (
+            <Button variant="outline" className="h-10 px-4" disabled={busy} onClick={() => setIgnoringAll(true)}>
+              Označit vše jako nesouvisející
+            </Button>
+          )}
+        </div>
+        {ignoringAll && open.data && (
+          <div className="mt-3 space-y-2">
+            <p className="rounded-md bg-warning-bg p-3 text-sm text-warning-fg">
+              Všechny platby ve frontě ({open.data.length}) označíme jako nesouvisející s nájmem. Každou jde později ve
+              Vyřízených vrátit ke kontrole.
+            </p>
+            <div className="flex gap-2">
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  const ids = open.data?.map((tx) => tx.id) ?? []
+                  setIgnoringAll(false)
+                  void run(async () => {
+                    const { ignored } = await api<{ ignored: number }>(`${base}transactions/ignore_all/`, {
+                      method: 'POST',
+                      json: { ids },
+                    })
+                    return `${ignored} ${plural(ignored, 'platba je označená', 'platby jsou označené', 'plateb je označených')} jako nesouvisející s nájmem.`
+                  })
+                }}
+              >
+                Označit vše
+              </Button>
+              <Button variant="outline" disabled={busy} onClick={() => setIgnoringAll(false)}>
+                Zpět
+              </Button>
+            </div>
+          </div>
+        )}
         {open.error && <Notice tone="danger">{open.error}</Notice>}
         {!open.data && !open.error && <Skeleton className="mt-4 h-24 w-full" />}
         {open.data?.length === 0 && <p className="mt-2 text-muted-foreground">Všechny platby jsou vyřízené.</p>}
@@ -202,6 +239,10 @@ export function Bank() {
       </Panel>
     </div>
   )
+}
+
+function plural(n: number, one: string, few: string, many: string) {
+  return n === 1 ? one : n >= 2 && n <= 4 ? few : many
 }
 
 function formatAmount(tx: BankTransaction) {

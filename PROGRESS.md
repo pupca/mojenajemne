@@ -12,6 +12,8 @@
 
 ## Dokončené kroky
 
+- **7. prosince 2026 — Banka: odchozí platby se ignorují, frontu jde vyřídit najednou** (#135; větev `bank-ignore-outgoing`, zatím nenasazeno). Odchozí avízo (i neověřené) se uloží rovnou jako „Nesouvisí s nájmem“ s důvodem „Odchozí platba, s nájmem nesouvisí.“ a e-mail „Platba ke kontrole“ neodejde (`banking/services.py`, `_decide_lease`/`ingest`). Migrace `banking.0005` takto označí odchozí platby, které čekají ve frontě. Ve frontě Ke kontrole je „Označit vše jako nesouvisející“ s potvrzením: `POST bank/transactions/ignore_all/ {ids}` označí jen otevřené platby organizace a vrátí počet. *Ověření*: `pytest tests/test_banking.py tests/test_admin_bank.py` prošlo, `npx playwright test e2e/bank.spec.ts` → 4 passed.
+
 - **6. prosince 2026 — E2E s pokrytím v CI: delší timeout** (#132; větev `coverage-ci`, mergnuto v PR #133, nasazeno v `8528b45`). Nasazení 3555667 spadlo na e2e: `screens.spec.ts` s pokrytím překročil 30 s, produkce zůstala na 686a014. S `COVERAGE` je teď timeout testu 60 s a ukládají se jen moduly `/src/`. *Ověření*: `COVERAGE=1 npx playwright test --workers 2` → 84 passed (4,9 min), pokrytí frontendu 87,8 % příkazů. 
 
 - **6. prosince 2026 — Vyúčtování jednoduše: soubor + nedoplatek nebo přeplatek** (#130; větev `settlement`, mergnuto v PR #131, nasazeno v `8528b45`). Rozhodnutí zadavatele: plné vyúčtování ze specifikace je zbytečně složité. Nedoplatek se platí zvlášť a přijde e-mailem s QR, přeplatek se posílá zvlášť a saldo nemění. Položka „Vyúčtování“ v menu je zrušená.

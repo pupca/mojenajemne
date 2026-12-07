@@ -3,6 +3,7 @@
 import datetime as dt
 
 import pytest
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from banking import accounts, airbank, services
@@ -91,7 +92,6 @@ def test_unknown_address_and_other_banks_are_rejected(pilot):
     [
         ({"tamper": True}, "nemá platný podpis banky"),
         ({"sign": False}, "nemá platný podpis banky"),  # Only a From header saying Air Bank.
-        ({"direction": "out"}, "Odchozí platba"),
         ({"own": "1000000005/3030"}, "který není u žádné smlouvy"),
         ({"vs": "777"}, "VS 777 nepatří žádné smlouvě"),
         ({"vs": ""}, "Platba bez VS a účet plátce neznáme"),
@@ -101,6 +101,44 @@ def test_doubtful_notices_wait_for_the_manager(pilot, kwargs, reason):
     tx, _ = services.ingest(notice(address(pilot), **kwargs))
     assert tx.status == "review" and reason in tx.reason
     assert not Payment.objects.exists()
+
+
+@pytest.mark.parametrize("sign", [True, False])
+def test_outgoing_payments_are_ignored_without_e_mail(
+    pilot, sign, django_capture_on_commit_callbacks
+):
+    with django_capture_on_commit_callbacks(execute=True):
+        tx, _ = services.ingest(notice(address(pilot), direction="out", sign=sign))
+    assert tx.status == "ignored" and tx.decided_at and tx.decided_by is None
+    assert tx.reason == "Odchozí platba, s nájmem nesouvisí."
+    assert not mail.outbox and not Payment.objects.exists()
+    assert pilot["client"].get(url(pilot, "transactions/?open=1")).data == []
+
+
+def test_ignore_all_takes_only_open_payments_of_the_organization(pilot, outsider):
+    p = pilot
+    first, _ = services.ingest(notice(address(p), vs="777"))
+    second, _ = services.ingest(notice(address(p), vs="778", message_id="<n2@x>", ref="2"))
+    matched, _ = services.ingest(notice(address(p), message_id="<n3@x>", ref="3"))
+    foreign, _ = services.ingest(notice(address(outsider), vs="777", message_id="<n4@x>", ref="4"))
+    ids = [str(x.pk) for x in (first, second, matched, foreign)]
+    assert (
+        p["client"].post(url(p, "transactions/ignore_all/"), {"ids": []}, format="json").status_code
+        == 400
+    )
+    bad = p["client"].post(url(p, "transactions/ignore_all/"), {"ids": ["12"]}, format="json")
+    assert bad.status_code == 400
+    done = p["client"].post(url(p, "transactions/ignore_all/"), {"ids": ids}, format="json")
+    assert done.status_code == 200 and done.data == {"ignored": 2}
+    statuses = dict(BankTransaction.objects.values_list("pk", "status"))
+    assert [statuses[x.pk] for x in (first, second, matched, foreign)] == [
+        "ignored",
+        "ignored",
+        "matched",
+        "review",
+    ]
+    assert BankTransaction.objects.get(pk=first.pk).decided_by == p["user"]
+    assert p["client"].get(url(p, "transactions/?open=1")).data == []
 
 
 def test_payer_account_from_history(pilot):
