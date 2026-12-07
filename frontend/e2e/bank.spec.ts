@@ -49,3 +49,27 @@ test('správce nahraje avízo, ověří ho a zapíše platbu ke smlouvě', async
   await expect(page.getByText('Přeplatek', { exact: true })).toBeVisible()
   await expect(page.getByRole('main')).toContainText('28 000')
 })
+
+test('frontu Ke kontrole jde vyřídit najednou (#135)', async ({ page, freshDemo }) => {
+  await signIn(page, freshDemo.manager, '/platby')
+  const queue = page.getByRole('region', { name: 'Ke kontrole' })
+  await expect(queue).toContainText('Všechny platby jsou vyřízené.')
+  for (const ref of ['900000000011', '900000000012']) {
+    const buffer = Buffer.from(notice(ref))
+    await page.locator('#notice-upload').setInputFiles({ name: `${ref}.eml`, mimeType: 'message/rfc822', buffer })
+    await expect(page.getByText('Avízo je načtené')).toBeVisible()
+  }
+  await expect(queue.getByRole('listitem')).toHaveCount(2)
+  await queue.getByRole('button', { name: 'Označit vše jako nesouvisející' }).click()
+  await expect(queue).toContainText('Všechny platby ve frontě (2) označíme jako nesouvisející')
+  await expectAccessible(page)
+  await queue.getByRole('button', { name: 'Zpět' }).click()
+  await expect(queue.getByRole('listitem')).toHaveCount(2)
+  await queue.getByRole('button', { name: 'Označit vše jako nesouvisející' }).click()
+  await queue.getByRole('button', { name: 'Označit vše', exact: true }).click()
+  await expect(page.getByText('2 platby jsou označené jako nesouvisející s nájmem.')).toBeVisible()
+  await expect(queue).toContainText('Všechny platby jsou vyřízené.')
+  await expect(
+    page.getByRole('region', { name: 'Vyřízené' }).getByRole('button', { name: 'Vrátit ke kontrole' }),
+  ).toHaveCount(2)
+})

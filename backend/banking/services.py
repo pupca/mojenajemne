@@ -88,6 +88,7 @@ def _pick_by_debt(leases: list[Lease], amount: int, today) -> tuple[Lease | None
     return None, ""
 
 
+OUTGOING_REASON = "Odchozí platba, s nájmem nesouvisí."
 DEPOSIT_NOTE = " Částka odpovídá nezaplacené jistotě, zapsáno jako její přijetí."
 
 
@@ -116,10 +117,10 @@ def _decide_lease(
     review = BankTransaction.Status.REVIEW
     matched = BankTransaction.Status.MATCHED
     today = today or timezone.localdate()
+    if notice.direction == "out":  # Never rent (#135): no queue, no e-mail, even unverified.
+        return BankTransaction.Status.IGNORED, None, OUTGOING_REASON
     if not verified:
         return review, None, "Avízo nemá platný podpis banky. Ověřte platbu v bankovnictví."
-    if notice.direction == "out":
-        return review, None, "Odchozí platba. Pokud se týká nájmu, zaznamenejte ji ručně."
     if notice.currency != "CZK":
         return review, None, f"Platba v měně {notice.currency}, přiřaďte ji ručně."
     own = accounts.normalize(notice.own_account)
@@ -227,6 +228,9 @@ def ingest(
                 suggested_lease=lease,
                 reason=reason[:300],
             )
+            if status == BankTransaction.Status.IGNORED:
+                tx.status, tx.decided_at = status, timezone.now()
+                tx.save(update_fields=["status", "decided_at"])
             if deposit is not None:
                 try:
                     with transaction.atomic():
@@ -237,7 +241,7 @@ def ingest(
                     tx.save(update_fields=["reason"])
             if deposit is None and status == BankTransaction.Status.MATCHED:
                 _record(tx, lease, None, auto=True)
-            elif status != BankTransaction.Status.MATCHED:
+            elif status == BankTransaction.Status.REVIEW:
                 notify.bank_review(tx)
     except IntegrityError:  # The same notice stored concurrently.
         return same.first(), False
@@ -386,6 +390,15 @@ def ignore(tx: BankTransaction, user) -> BankTransaction:
     tx.decided_at, tx.decided_by = timezone.now(), user
     tx.save(update_fields=["status", "decided_at", "decided_by"])
     return tx
+
+
+@transaction.atomic
+def ignore_all(organization, ids, user) -> int:
+    """ "Označit vše jako nesouvisející" (#135): the listed payments still open in the queue.
+    One handled meanwhile by someone else is skipped."""
+    return BankTransaction.objects.filter(
+        organization=organization, pk__in=ids, status__in=OPEN
+    ).update(status=BankTransaction.Status.IGNORED, decided_at=timezone.now(), decided_by=user)
 
 
 @transaction.atomic
